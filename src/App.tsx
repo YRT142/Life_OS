@@ -107,6 +107,9 @@ const AppShell: React.FC = () => {
     }
   })();
 
+  const closeOnboarding = useCallback(() => setOnboardingOpen(false), []);
+  const closeAuthModal = useCallback(() => setAuthModalOpen(false), [setAuthModalOpen]);
+
   return (
     <div className="min-h-screen flex flex-col bg-[#090C12] text-[#F5F5F5]">
       <Header timerLabel={timerLabel} timerRunning={timerRunning} />
@@ -122,11 +125,11 @@ const AppShell: React.FC = () => {
 
       <OnboardingModal
         open={onboardingOpen}
-        onClose={() => setOnboardingOpen(false)}
+        onClose={closeOnboarding}
       />
       <OnboardingModal
         open={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
+        onClose={closeAuthModal}
         isAuthOnly
       />
       <MergeDataModal />

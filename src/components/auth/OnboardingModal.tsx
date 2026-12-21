@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Cloud, Layers, Loader2, Mail, Sparkles, UserCheck } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { useLifeOS } from '../../store/LifeOSContext';
@@ -34,7 +34,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
-  const finishAsGuest = () => {
+  const finishAsGuest = useCallback(() => {
     if (loadSample) {
       dispatch({ type: 'LOAD_SAMPLE_TEMPLATE' });
       showToast('Sample template loaded — exploring in Guest Mode', 'success');
@@ -43,7 +43,12 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       showToast('Welcome to Life OS 2.0 (Guest Mode)', 'info');
     }
     onClose();
-  };
+  }, [dispatch, loadSample, onClose, showToast]);
+
+  const handleModalClose = useCallback(() => {
+    if (!isAuthOnly) finishAsGuest();
+    else onClose();
+  }, [isAuthOnly, finishAsGuest, onClose]);
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,10 +97,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   return (
     <Modal
       open={open}
-      onClose={() => {
-        if (!isAuthOnly) finishAsGuest();
-        else onClose();
-      }}
+      onClose={handleModalClose}
       title={
         effectiveMode === 'welcome'
           ? 'Welcome to Life OS 2.0'

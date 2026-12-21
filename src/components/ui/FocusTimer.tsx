@@ -87,8 +87,14 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
         e.preventDefault();
         setZenMode(false);
       } else if (e.key === ' ') {
-        const tag = (e.target as HTMLElement | null)?.tagName;
-        if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+        const target = e.target as HTMLElement | null;
+        const tag = target?.tagName;
+        if (
+          tag !== 'INPUT' &&
+          tag !== 'TEXTAREA' &&
+          tag !== 'SELECT' &&
+          !target?.isContentEditable
+        ) {
           e.preventDefault();
           setRunning((r) => !r);
         }
