@@ -1,0 +1,380 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Minus, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { useLifeOS } from '../../store/LifeOSContext';
+import { Modal } from '../ui/Modal';
+import type { MindMapNode } from '../../types/lifeos';
+import { cn } from '../../lib/utils';
+
+export const MapsView: React.FC = () => {
+  const { state, dispatch } = useLifeOS();
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 960, h: 560 });
+
+  const [panState, setPanState] = useState<{ startX: number; startY: number } | null>(null);
+  const [dragNode, setDragNode] = useState<{
+    id: string;
+    startX: number;
+    startY: number;
+    origOX: number;
+    origOY: number;
+    moved: boolean;
+  } | null>(null);
+
+  const [modalMode, setModalMode] = useState<'add' | 'edit' | null>(null);
+  const [targetNodeId, setTargetNodeId] = useState<string>('root');
+  const [nodeLabel, setNodeLabel] = useState('');
+
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const update = () => setSize({ w: el.clientWidth || 960, h: el.clientHeight || 560 });
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const nodes = state.maps.nodes;
+  const centerNode = nodes[state.maps.currentNodeId] ?? nodes.root;
+  const children = (centerNode.children ?? []).map((id) => nodes[id]).filter(Boolean);
+
+  // Breadcrumb trail
+  const trail: MindMapNode[] = [];
+  let ptr: MindMapNode | undefined = centerNode;
+  while (ptr) {
+    trail.unshift(ptr);
+    ptr = ptr.parentId ? nodes[ptr.parentId] : undefined;
+  }
+
+  const cx = size.w / 2;
+  const cy = size.h / 2;
+  const radius = Math.min(size.w, size.h) * 0.34;
+
+  const zoom = state.maps.zoom;
+  const panX = state.maps.panX;
+  const panY = state.maps.panY;
+
+  const zoomBy = (delta: number) => {
+    const next = Math.max(0.4, Math.min(2.0, Number((zoom + delta).toFixed(2))));
+    dispatch({ type: 'SET_MAP_VIEW', zoom: next });
+  };
+
+  const handleWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.1 : -0.1;
+    zoomBy(delta);
+  };
+
+  const handlePointerDownCanvas = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest('.map-node-el')) return;
+    setPanState({ startX: e.clientX - panX, startY: e.clientY - panY });
+  };
+
+  useEffect(() => {
+    if (!panState && !dragNode) return;
+
+    const onMove = (e: PointerEvent) => {
+      if (panState) {
+        dispatch({
+          type: 'SET_MAP_VIEW',
+          panX: e.clientX - panState.startX,
+          panY: e.clientY - panState.startY,
+        });
+      } else if (dragNode) {
+        const dx = (e.clientX - dragNode.startX) / zoom;
+        const dy = (e.clientY - dragNode.startY) / zoom;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+          dragNode.moved = true;
+        }
+        dispatch({
+          type: 'MOVE_MAP_NODE',
+          nodeId: dragNode.id,
+          offsetX: dragNode.origOX + dx,
+          offsetY: dragNode.origOY + dy,
+        });
+      }
+    };
+
+    const onUp = () => {
+      setPanState(null);
+      setDragNode(null);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+  }, [panState, dragNode, dispatch, zoom]);
+
+  const openAddModal = (parentId: string) => {
+    setTargetNodeId(parentId);
+    setNodeLabel('');
+    setModalMode('add');
+  };
+
+  const openEditModal = (node: MindMapNode) => {
+    setTargetNodeId(node.id);
+    setNodeLabel(node.label);
+    setModalMode('edit');
+  };
+
+  const handleSaveModal = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nodeLabel.trim() || !modalMode) return;
+    if (modalMode === 'add') {
+      dispatch({ type: 'ADD_MAP_NODE', parentId: targetNodeId, label: nodeLabel });
+    } else {
+      dispatch({ type: 'EDIT_MAP_NODE', nodeId: targetNodeId, label: nodeLabel });
+    }
+    setModalMode(null);
+  };
+
+  return (
+    <section>
+      <div className="bento-card overflow-hidden flex flex-col h-[calc(100vh-148px)] md:h-[calc(100vh-124px)] min-h-[500px] relative">
+        {/* Toolbar & Breadcrumbs */}
+        <div className="px-4 py-3 border-b border-white/[0.07] bg-[#0D111A]/90 backdrop-blur flex flex-wrap items-center justify-between gap-2 z-20">
+          <div className="flex items-center gap-1 text-xs sm:text-sm overflow-x-auto no-scrollbar">
+            {trail.map((n, idx) => (
+              <React.Fragment key={n.id}>
+                <button
+                  type="button"
+                  onClick={() => dispatch({ type: 'SET_MAP_CURRENT', nodeId: n.id })}
+                  className={cn(
+                    'px-2 py-1 rounded-md transition-colors whitespace-nowrap',
+                    idx === trail.length - 1
+                      ? 'bg-blue-500/20 text-blue-300 font-semibold'
+                      : 'text-muted hover:text-white'
+                  )}
+                >
+                  {n.label}
+                </button>
+                {idx < trail.length - 1 && <span className="text-slate-600">/</span>}
+              </React.Fragment>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openAddModal(centerNode.id)}
+              className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Child</span>
+            </button>
+            <div className="flex items-center bg-[#11151E] border border-white/[0.08] rounded-lg p-0.5">
+              <button
+                type="button"
+                onClick={() => zoomBy(-0.15)}
+                aria-label="Zoom out"
+                className="p-1.5 hover:bg-white/[0.08] rounded text-muted hover:text-white"
+              >
+                <Minus className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => dispatch({ type: 'SET_MAP_VIEW', zoom: 1, panX: 0, panY: 0 })}
+                className="px-2 py-1 text-[11px] font-mono text-muted hover:text-white tabular-nums"
+              >
+                {Math.round(zoom * 100)}%
+              </button>
+              <button
+                type="button"
+                onClick={() => zoomBy(0.15)}
+                aria-label="Zoom in"
+                className="p-1.5 hover:bg-white/[0.08] rounded text-muted hover:text-white"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => dispatch({ type: 'RESET_MAP_OFFSETS', nodeId: centerNode.id })}
+              title="Auto-layout & center"
+              aria-label="Auto-layout and center mind map"
+              className="p-1.5 rounded-lg bg-[#11151E] border border-white/[0.08] text-muted hover:text-white"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Infinite Pannable / Zoomable Canvas */}
+        <div
+          ref={canvasRef}
+          onWheel={handleWheel}
+          onPointerDown={handlePointerDownCanvas}
+          className="flex-1 relative dot-grid overflow-hidden cursor-grab active:cursor-grabbing select-none touch-none"
+        >
+          <div
+            className="absolute inset-0 origin-center"
+            style={{
+              transform: `translate(${panX}px, ${panY}px) scale(${zoom})`,
+              transition: panState || dragNode ? 'none' : 'transform 0.16s ease-out',
+            }}
+          >
+            {/* Bezier Connectors */}
+            <svg className="absolute inset-0 w-full h-full pointer-events-none overflow-visible">
+              {children.map((child, i) => {
+                const angle = (Math.PI * 2 * i) / Math.max(1, children.length) - Math.PI / 2;
+                const nx = cx + Math.cos(angle) * radius + (child.offsetX ?? 0);
+                const ny = cy + Math.sin(angle) * radius + (child.offsetY ?? 0);
+                const mx = (cx + nx) / 2;
+                const my = (cy + ny) / 2 - 22;
+                return (
+                  <path
+                    key={child.id}
+                    d={`M ${cx} ${cy} Q ${mx} ${my} ${nx} ${ny}`}
+                    fill="none"
+                    stroke={child.done ? 'rgba(16,185,129,0.55)' : 'rgba(96,165,250,0.38)'}
+                    strokeWidth="2"
+                  />
+                );
+              })}
+            </svg>
+
+            {/* Center Node */}
+            <div
+              className="map-node-el group absolute -translate-x-1/2 -translate-y-1/2 px-6 py-4 rounded-2xl bg-gradient-to-br from-blue-600/30 to-cyan-500/15 border border-blue-400/60 glow-blue-strong text-center min-w-[155px] z-10"
+              style={{ left: cx, top: cy }}
+            >
+              <div className="text-sm sm:text-base font-bold text-white">{centerNode.label}</div>
+              <div className="text-[10px] font-mono text-blue-300 mt-0.5">
+                {children.length} {children.length === 1 ? 'branch' : 'branches'}
+              </div>
+              <div className="opacity-0 group-hover:opacity-100 absolute -top-3 right-1 flex gap-1 transition-opacity">
+                <button
+                  type="button"
+                  onClick={() => openEditModal(centerNode)}
+                  aria-label="Edit center node"
+                  className="p-1 rounded-md bg-[#11151E] border border-white/15 text-blue-300 hover:text-white"
+                >
+                  <Pencil className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+
+            {/* Child Nodes */}
+            {children.map((child, i) => {
+              const angle = (Math.PI * 2 * i) / Math.max(1, children.length) - Math.PI / 2;
+              const nx = cx + Math.cos(angle) * radius + (child.offsetX ?? 0);
+              const ny = cy + Math.sin(angle) * radius + (child.offsetY ?? 0);
+              return (
+                <div
+                  key={child.id}
+                  onPointerDown={(e) => {
+                    if ((e.target as HTMLElement).closest('button')) return;
+                    e.stopPropagation();
+                    setDragNode({
+                      id: child.id,
+                      startX: e.clientX,
+                      startY: e.clientY,
+                      origOX: child.offsetX ?? 0,
+                      origOY: child.offsetY ?? 0,
+                      moved: false,
+                    });
+                  }}
+                  onClick={() => {
+                    if (dragNode?.moved) return;
+                    dispatch({ type: 'SET_MAP_CURRENT', nodeId: child.id });
+                  }}
+                  style={{ left: nx, top: ny }}
+                  className={cn(
+                    'map-node-el group absolute -translate-x-1/2 -translate-y-1/2 px-4 py-2.5 rounded-xl bg-[#11151E] border cursor-pointer transition-colors hover:scale-105 min-w-[120px] text-center',
+                    child.done
+                      ? 'border-emerald-500/50 text-emerald-300'
+                      : 'border-white/[0.14] hover:border-blue-400/60 text-white'
+                  )}
+                >
+                  <div className="text-xs sm:text-sm font-semibold">{child.label}</div>
+                  <div className="text-[10px] font-mono text-muted mt-0.5">
+                    {child.children.length} sub-nodes
+                  </div>
+                  <div className="opacity-0 group-hover:opacity-100 absolute -top-3 -right-2 flex gap-1 transition-opacity">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        dispatch({ type: 'TOGGLE_MAP_NODE_DONE', nodeId: child.id });
+                      }}
+                      aria-label="Toggle done"
+                      className="p-1 rounded-md bg-[#090C12] border border-white/15 text-emerald-400"
+                    >
+                      <Check className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openEditModal(child);
+                      }}
+                      aria-label="Edit node"
+                      className="p-1 rounded-md bg-[#090C12] border border-white/15 text-blue-300"
+                    >
+                      <Pencil className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        dispatch({ type: 'DELETE_MAP_NODE', nodeId: child.id });
+                      }}
+                      aria-label="Delete node"
+                      className="p-1 rounded-md bg-[#090C12] border border-white/15 text-rose-400"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="absolute bottom-3 left-3 right-3 sm:right-auto text-[10px] sm:text-[11px] font-mono text-muted bg-[#090C12]/85 px-2.5 py-1 rounded-lg border border-white/[0.06] pointer-events-none">
+            Wheel to zoom · Drag canvas to pan · Drag node to reposition · Click node to drill down
+          </div>
+        </div>
+      </div>
+
+      {/* Add/Edit Node Modal */}
+      <Modal
+        open={modalMode !== null}
+        onClose={() => setModalMode(null)}
+        title={modalMode === 'add' ? 'Add Child Node' : 'Edit Node'}
+        maxWidthClass="max-w-sm"
+      >
+        <form onSubmit={handleSaveModal} className="space-y-4">
+          <div>
+            <label className="block text-xs text-muted mb-1">Node Label</label>
+            <input
+              type="text"
+              required
+              value={nodeLabel}
+              onChange={(e) => setNodeLabel(e.target.value)}
+              placeholder="e.g. Marathon Training"
+              className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setModalMode(null)}
+              className="px-3.5 py-2 rounded-xl bg-white/[0.06] text-xs text-white"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white"
+            >
+              Save
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </section>
+  );
+};

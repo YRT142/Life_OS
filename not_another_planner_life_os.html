@@ -1,0 +1,2477 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Not Another Planner — Life OS</title>
+
+  <!-- Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            canvas: '#090C12',
+            card: '#11151E',
+            cardHover: '#151A25',
+            accent: '#3B82F6',
+            accentGlow: '#60A5FA',
+            muted: '#8B95A5',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      background-color: #090C12;
+      color: #F5F5F5;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Bento Card Styling */
+    .bento-card {
+      background: #11151E;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .bento-card:hover {
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    /* Subtle Glow Effects */
+    .glow-blue {
+      box-shadow: 0 0 24px rgba(59, 130, 246, 0.22);
+    }
+    .glow-blue-strong {
+      box-shadow: 0 0 36px rgba(59, 130, 246, 0.42), inset 0 0 18px rgba(96, 165, 250, 0.18);
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    /* Range Slider Styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.08);
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #60A5FA;
+      border: 2px solid #090C12;
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.6);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Dot Grid for Mind Map */
+    .dot-grid {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* Animated Strikethrough */
+    .task-done {
+      text-decoration: line-through;
+      color: #64748B;
+    }
+
+    /* Calendar Drag Over Highlight */
+    .cal-slot.drag-over {
+      background: rgba(59, 130, 246, 0.18) !important;
+      outline: 1px dashed #60A5FA;
+    }
+
+    /* Water liquid smooth transition */
+    #water-rect {
+      transition: y 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), height 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* Toast animation */
+    @keyframes slideUpFade {
+      from { opacity: 0; transform: translateY(12px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-enter {
+      animation: slideUpFade 0.22s ease forwards;
+    }
+
+    /* Hide scrollbar utility */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-blue-500/30 selection:text-blue-200">
+
+  <!-- ==================== STICKY TOP NAVIGATION ==================== -->
+  <header class="sticky top-0 z-40 backdrop-blur-xl bg-[#090C12]/80 border-b border-white/[0.07]">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand Logo -->
+      <button onclick="switchView('today')" class="flex items-center gap-2.5 group focus:outline-none">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/20 group-hover:scale-105 transition-transform">
+          <i data-lucide="layers" class="w-4 h-4 text-white"></i>
+        </div>
+        <div class="text-left hidden sm:block">
+          <div class="text-sm font-bold tracking-tight text-white leading-none">Not Another Planner</div>
+          <div class="text-[10px] font-mono text-muted tracking-wider uppercase mt-0.5">Life OS · 2027</div>
+        </div>
+      </button>
+
+      <!-- 5 Main View Tabs -->
+      <nav class="flex items-center bg-[#11151E] p-1 rounded-xl border border-white/[0.07] overflow-x-auto no-scrollbar" id="main-nav">
+        <button data-tab="today" onclick="switchView('today')" class="nav-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="sun" class="w-3.5 h-3.5"></i><span>Today</span>
+        </button>
+        <button data-tab="week" onclick="switchView('week')" class="nav-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="calendar-range" class="w-3.5 h-3.5"></i><span>Week</span>
+        </button>
+        <button data-tab="year2027" onclick="switchView('year2027')" class="nav-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="compass" class="w-3.5 h-3.5"></i><span>2027</span>
+        </button>
+        <button data-tab="maps" onclick="switchView('maps')" class="nav-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="git-fork" class="w-3.5 h-3.5"></i><span>Maps</span>
+        </button>
+        <button data-tab="me" onclick="switchView('me')" class="nav-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="user" class="w-3.5 h-3.5"></i><span>Me</span>
+        </button>
+      </nav>
+
+      <!-- Right Controls: Focus Timer -->
+      <div class="flex items-center gap-2">
+        <button onclick="toggleFocusTimer()" id="nav-focus-btn" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 text-blue-400 text-xs sm:text-sm font-medium transition-all">
+          <span class="w-2 h-2 rounded-full bg-blue-400" id="nav-timer-dot"></span>
+          <i data-lucide="timer" class="w-4 h-4"></i>
+          <span id="nav-timer-label" class="font-mono tabular-nums hidden md:inline">Focus</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT CONTAINER ==================== -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
+
+    <!-- ==================== VIEW 1: TODAY (BENTO GRID) ==================== -->
+    <section id="view-today" class="view-section">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
+
+        <!-- 1. HERO & COUNTDOWN CARD (lg:col-span-5) -->
+        <div class="bento-card p-5 lg:col-span-5 flex flex-col justify-between relative overflow-hidden">
+          <div class="absolute -top-16 -right-16 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <div class="text-xs font-mono uppercase tracking-widest text-blue-400 mb-1" id="hero-greeting">Good Afternoon, Alex</div>
+              <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-white font-mono tabular-nums" id="hero-date">DEC 21</h1>
+              <div class="text-xs text-muted mt-1" id="hero-day-full">Monday, December 21, 2026</div>
+            </div>
+            <div class="text-right">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[11px] font-mono text-muted">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                Next Up
+              </span>
+              <div class="mt-2 text-sm font-semibold text-white max-w-[170px] truncate" id="hero-next-task">All clear today</div>
+              <div class="text-xs font-mono text-blue-400" id="hero-next-time">—</div>
+            </div>
+          </div>
+
+          <!-- Year Countdown Progress Bar -->
+          <div class="mt-5 pt-4 border-t border-white/[0.06]">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="text-muted">Countdown to 2027</span>
+              <span class="font-mono font-semibold text-blue-400 tabular-nums" id="hero-countdown-text">10 days to 2027</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
+              <div id="hero-countdown-bar" class="h-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-400 transition-all duration-700" style="width: 97%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. LIVE DAILY RING (lg:col-span-3) -->
+        <div class="bento-card p-5 lg:col-span-3 flex flex-col items-center justify-between">
+          <div class="w-full flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-muted">Daily Pulse</span>
+            <span class="text-[11px] font-mono text-emerald-400" id="daily-ring-status">On Track</span>
+          </div>
+          <div class="relative w-32 h-32 my-2 flex items-center justify-center">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="10" />
+              <circle id="daily-ring-circle" cx="60" cy="60" r="50" fill="none" stroke="url(#ringGrad)" stroke-width="10" stroke-linecap="round"
+                stroke-dasharray="314.16" stroke-dashoffset="120" class="transition-all duration-700 ease-out" />
+              <defs>
+                <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#3B82F6" />
+                  <stop offset="100%" stop-color="#10B981" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span id="daily-ring-pct" class="text-3xl font-bold font-mono tabular-nums text-white">0%</span>
+              <span class="text-[10px] text-muted uppercase tracking-wider">Complete</span>
+            </div>
+          </div>
+          <div class="w-full text-center text-[11px] text-muted" id="daily-ring-breakdown">
+            Tasks, Habits &amp; Goals synced live
+          </div>
+        </div>
+
+        <!-- 3. CLEAR YOUR HEAD — SMART NLP BRAIN DUMP (lg:col-span-4) -->
+        <div class="bento-card p-5 lg:col-span-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <i data-lucide="sparkles" class="w-4 h-4 text-blue-400"></i>
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Clear Your Head</h2>
+            </div>
+            <span class="text-[10px] font-mono text-muted">NLP Auto-Sort</span>
+          </div>
+          <textarea id="brain-dump-input" rows="4"
+            placeholder="dentist tue 4pm&#10;deep work 9am 2h&#10;buy groceries&#10;call mom 6pm"
+            class="w-full flex-1 bg-[#090C12]/70 border border-white/[0.08] rounded-xl p-3 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500/50 resize-none font-mono leading-relaxed"></textarea>
+          <div class="flex items-center justify-between mt-3">
+            <span class="text-[11px] text-muted">Times → Plan/Week · Plain → List</span>
+            <button onclick="sortBrainDump()" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-lg shadow-blue-600/20">
+              <span>Sort</span>
+              <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4. TOP 3 PRIORITIES (lg:col-span-4) -->
+        <div class="bento-card p-5 lg:col-span-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="target" class="w-4 h-4 text-amber-400"></i>
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Top 3 Priorities</h2>
+            </div>
+            <span id="top3-badge" class="hidden px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-mono font-semibold">ALL 3 DONE</span>
+          </div>
+          <div id="top3-list" class="space-y-2.5 flex-1"></div>
+        </div>
+
+        <!-- 5. TODAY'S PLAN (lg:col-span-5) -->
+        <div class="bento-card p-5 lg:col-span-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="clock" class="w-4 h-4 text-blue-400"></i>
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Today's Plan</h2>
+            </div>
+            <span id="plan-count" class="text-[11px] font-mono text-muted">0/0</span>
+          </div>
+          <div id="today-plan-list" class="space-y-1.5 max-h-[240px] overflow-y-auto pr-1 flex-1"></div>
+          <form onsubmit="addTodayPlanNLP(event)" class="mt-3 flex gap-2">
+            <input id="plan-nlp-input" type="text" placeholder="Add block: e.g. 4pm Gym 60m"
+              class="flex-1 bg-[#090C12]/70 border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500/50" />
+            <button type="submit" class="px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-blue-600 text-white text-xs font-semibold transition-colors">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+            </button>
+          </form>
+        </div>
+
+        <!-- 6. WATER TRACKER (lg:col-span-3) -->
+        <div class="bento-card p-5 lg:col-span-3 flex flex-col items-center justify-between">
+          <div class="w-full flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="droplets" class="w-4 h-4 text-cyan-400"></i>
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Water</h2>
+            </div>
+            <span id="water-count-text" class="text-xs font-mono font-bold text-cyan-400 tabular-nums">5 / 8</span>
+          </div>
+
+          <!-- Interactive SVG Glass -->
+          <div class="my-2 flex items-center justify-center">
+            <svg width="76" height="104" viewBox="0 0 76 104" class="drop-shadow-[0_0_12px_rgba(34,211,238,0.2)]">
+              <defs>
+                <clipPath id="glass-clip">
+                  <path d="M10 10 L66 10 L58 94 Q57 98 52 98 L24 98 Q19 98 18 94 Z" />
+                </clipPath>
+                <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#38BDF8" />
+                  <stop offset="100%" stop-color="#0284C7" />
+                </linearGradient>
+              </defs>
+              <!-- Glass Background -->
+              <path d="M10 10 L66 10 L58 94 Q57 98 52 98 L24 98 Q19 98 18 94 Z" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.18)" stroke-width="2" />
+              <!-- Animated Liquid -->
+              <g clip-path="url(#glass-clip)">
+                <rect id="water-rect" x="0" y="50" width="76" height="54" fill="url(#waterGrad)" opacity="0.88" />
+              </g>
+              <!-- Glass Shine -->
+              <path d="M17 18 L22 86" stroke="rgba(255,255,255,0.18)" stroke-width="2.5" stroke-linecap="round" />
+            </svg>
+          </div>
+
+          <div class="flex items-center gap-3 w-full">
+            <button onclick="updateWater(-1)" class="flex-1 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-white font-mono text-sm font-bold transition-colors">−</button>
+            <button onclick="updateWater(1)" class="flex-1 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-mono text-sm font-bold transition-colors">+</button>
+          </div>
+        </div>
+
+        <!-- 7. SLEEP TRACKER (lg:col-span-4) -->
+        <div class="bento-card p-5 lg:col-span-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <i data-lucide="moon" class="w-4 h-4 text-indigo-400"></i>
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Sleep</h2>
+            </div>
+            <span class="text-[11px] font-mono text-muted">7d avg: <strong id="sleep-avg" class="text-indigo-300">7.4h</strong></span>
+          </div>
+
+          <div class="flex items-end justify-between my-2">
+            <div>
+              <div class="text-3xl font-bold font-mono tabular-nums text-white" id="sleep-selected-val">7.5h</div>
+              <div class="text-[11px] text-muted" id="sleep-selected-day">Selected: Sun</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="adjustSleep(-0.5)" class="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-mono text-white">-0.5h</button>
+              <button onclick="adjustSleep(0.5)" class="px-2.5 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-xs font-mono text-indigo-300">+0.5h</button>
+            </div>
+          </div>
+
+          <!-- 7-Bar Interactive Mini Chart -->
+          <div id="sleep-bars" class="grid grid-cols-7 gap-2 items-end h-20 pt-2 mt-1 border-t border-white/[0.06]"></div>
+        </div>
+
+        <!-- 8. MOVE (ACTIVITY RING) (lg:col-span-3) -->
+        <div class="bento-card p-5 lg:col-span-3 flex flex-col items-center justify-between">
+          <div class="w-full flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="flame" class="w-4 h-4 text-emerald-400"></i>
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Move</h2>
+            </div>
+            <span id="move-goal-label" class="text-[11px] font-mono text-muted">Goal 45m</span>
+          </div>
+
+          <div class="relative w-24 h-24 my-2 flex items-center justify-center">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="9" />
+              <circle id="move-ring-circle" cx="50" cy="50" r="40" fill="none" stroke="#10B981" stroke-width="9" stroke-linecap="round"
+                stroke-dasharray="251.33" stroke-dashoffset="100" class="transition-all duration-500" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span id="move-val" class="text-xl font-bold font-mono tabular-nums text-white">30</span>
+              <span class="text-[10px] text-muted">min</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-4 gap-1.5 w-full">
+            <button onclick="updateMove(-10)" class="py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] text-[11px] font-mono text-muted hover:text-white transition-colors">-10</button>
+            <button onclick="updateMove(-5)" class="py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] text-[11px] font-mono text-muted hover:text-white transition-colors">-5</button>
+            <button onclick="updateMove(5)" class="py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-mono text-emerald-300 transition-colors">+5</button>
+            <button onclick="updateMove(10)" class="py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-mono text-emerald-300 transition-colors">+10</button>
+          </div>
+        </div>
+
+        <!-- 9. HABITS (lg:col-span-5) -->
+        <div class="bento-card p-5 lg:col-span-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Habits</h2>
+            </div>
+            <span id="habits-pct" class="text-xs font-mono font-semibold text-emerald-400 tabular-nums">0%</span>
+          </div>
+          <div id="habits-list" class="space-y-2 max-h-[185px] overflow-y-auto pr-1 flex-1"></div>
+          <form onsubmit="addHabit(event)" class="mt-3 flex gap-2">
+            <input id="habit-new-input" type="text" placeholder="+ Add habit..."
+              class="flex-1 bg-[#090C12]/70 border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500/50" />
+            <button type="submit" class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-emerald-600 text-white text-xs font-semibold transition-colors">Add</button>
+          </form>
+        </div>
+
+        <!-- 10. READING (lg:col-span-4) -->
+        <div class="bento-card p-5 lg:col-span-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <i data-lucide="book-open" class="w-4 h-4 text-amber-400"></i>
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Reading</h2>
+            </div>
+            <span class="text-[11px] font-mono text-muted">Week: <strong id="reading-week" class="text-amber-300">84p</strong></span>
+          </div>
+
+          <div class="my-2">
+            <input id="reading-book-input" type="text" value="Atomic Habits" onchange="updateBookTitle(this.value)"
+              class="w-full bg-transparent text-base font-semibold text-white focus:outline-none border-b border-transparent focus:border-amber-400/50 pb-0.5" />
+            <div class="flex items-center justify-between text-xs mt-2 mb-1.5">
+              <span class="text-muted">Daily target</span>
+              <span id="reading-progress-text" class="font-mono text-amber-400 tabular-nums">12 / 20 pages</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
+              <div id="reading-bar" class="h-full rounded-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-500" style="width: 60%"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 mt-3">
+            <button onclick="logReading(1)" class="py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-xs font-mono text-amber-300 transition-colors">+1p</button>
+            <button onclick="logReading(5)" class="py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-xs font-mono text-amber-300 transition-colors">+5p</button>
+            <button onclick="logReading(10)" class="py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-xs font-mono text-amber-300 transition-colors">+10p</button>
+          </div>
+        </div>
+
+        <!-- 11. CHECK-IN (MOOD & ENERGY) (lg:col-span-4) -->
+        <div class="bento-card p-5 lg:col-span-4 flex flex-col justify-between">
+          <div class="flex items-center gap-2 mb-3">
+            <i data-lucide="activity" class="w-4 h-4 text-blue-400"></i>
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Daily Check-In</h2>
+          </div>
+
+          <div class="space-y-4">
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <span class="text-muted">Mood</span>
+                <span id="mood-label" class="font-mono text-blue-400">Good</span>
+              </div>
+              <div id="mood-selector" class="grid grid-cols-5 gap-1.5"></div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <span class="text-muted">Energy</span>
+                <span id="energy-label" class="font-mono text-emerald-400">Steady</span>
+              </div>
+              <div id="energy-selector" class="grid grid-cols-5 gap-1.5"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 15. 2027 ANCHOR CARD (lg:col-span-4) -->
+        <div class="bento-card p-5 lg:col-span-4 flex flex-col justify-between relative overflow-hidden">
+          <div class="absolute -bottom-12 -right-12 w-36 h-36 bg-blue-500/15 rounded-full blur-2xl pointer-events-none"></div>
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-muted">2027 North Star</span>
+            <button onclick="switchView('year2027')" class="text-[11px] font-mono text-blue-400 hover:underline">Open 2027 →</button>
+          </div>
+          <div class="my-2">
+            <input id="anchor-theme-input" type="text" value="STEADY" onchange="updateThemeWord(this.value)"
+              class="w-full bg-transparent text-3xl font-extrabold tracking-widest uppercase text-transparent bg-clip-text bg-gradient-to-r from-white via-blue-200 to-blue-400 focus:outline-none" />
+            <input id="anchor-northstar-input" type="text" value="Launch profitable product & run a half marathon" onchange="updateNorthStar(this.value)"
+              class="w-full bg-transparent text-xs text-muted mt-1 focus:outline-none focus:text-white border-b border-transparent focus:border-blue-500/40 pb-0.5" />
+          </div>
+          <div class="text-[10px] font-mono text-slate-500 uppercase tracking-wider">Synced with 2027 Dashboard</div>
+        </div>
+
+        <!-- 12. THE LIST (UNSCHEDULED TO-DOS) (lg:col-span-4) -->
+        <div class="bento-card p-5 lg:col-span-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="list-todo" class="w-4 h-4 text-blue-400"></i>
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-white">The List</h2>
+            </div>
+            <span id="the-list-count" class="text-[11px] font-mono text-muted">0 open</span>
+          </div>
+          <div id="the-list-items" class="space-y-1.5 max-h-[210px] overflow-y-auto pr-1 flex-1"></div>
+          <form onsubmit="addListItem(event)" class="mt-3 flex gap-2">
+            <input id="list-new-input" type="text" placeholder="Add unscheduled task..."
+              class="flex-1 bg-[#090C12]/70 border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500/50" />
+            <button type="submit" class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-blue-600 text-white text-xs font-semibold transition-colors">Add</button>
+          </form>
+        </div>
+
+        <!-- 13. STREAKS (DAYS SINCE) (lg:col-span-4) -->
+        <div class="bento-card p-5 lg:col-span-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="shield-check" class="w-4 h-4 text-rose-400"></i>
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Streaks (Days Since)</h2>
+            </div>
+          </div>
+          <div id="streaks-list" class="space-y-3 max-h-[210px] overflow-y-auto pr-1 flex-1"></div>
+          <form onsubmit="addStreak(event)" class="mt-3 flex gap-2">
+            <input id="streak-new-input" type="text" placeholder="+ Add streak (e.g. No caffeine after 2pm)"
+              class="flex-1 bg-[#090C12]/70 border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-500/50" />
+            <button type="submit" class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-rose-600 text-white text-xs font-semibold transition-colors">Add</button>
+          </form>
+        </div>
+
+        <!-- 14. ONE LINE A DAY (lg:col-span-4) -->
+        <div class="bento-card p-5 lg:col-span-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="pen-line" class="w-4 h-4 text-blue-400"></i>
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-white">One Line a Day</h2>
+            </div>
+            <span class="text-[10px] font-mono text-muted">Micro-Journal</span>
+          </div>
+          <form onsubmit="addJournalEntry(event)" class="mb-3 flex gap-2">
+            <input id="journal-input" type="text" placeholder="One honest sentence about today..."
+              class="flex-1 bg-[#090C12]/70 border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500/50" />
+            <button type="submit" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors">Save</button>
+          </form>
+          <div id="journal-feed" class="space-y-2 max-h-[180px] overflow-y-auto pr-1 flex-1"></div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: WEEK (DRAG-AND-DROP CALENDAR) ==================== -->
+    <section id="view-week" class="view-section hidden">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div>
+          <h1 class="text-xl font-bold text-white tracking-tight">Weekly Time Blocking</h1>
+          <p class="text-xs text-muted">Drag blocks to reschedule · Click empty slots to add · Drag unscheduled tasks onto the grid</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="toggleWeekSidebar()" class="px-3 py-1.5 rounded-xl bg-[#11151E] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-medium text-white flex items-center gap-1.5">
+            <i data-lucide="panel-left" class="w-3.5 h-3.5 text-blue-400"></i>
+            <span>Unscheduled</span>
+          </button>
+          <button onclick="toggleWeekend()" id="week-days-toggle" class="px-3 py-1.5 rounded-xl bg-[#11151E] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-medium text-white">
+            Mon–Fri
+          </button>
+          <button onclick="openBlockModal()" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white flex items-center gap-1.5 shadow-lg shadow-blue-600/20">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>New Block</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-col lg:flex-row gap-4">
+        <!-- Collapsible Unscheduled Sidebar -->
+        <aside id="week-unscheduled-sidebar" class="bento-card p-4 w-full lg:w-64 shrink-0 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-white">Unscheduled</span>
+            <span class="text-[10px] font-mono text-muted">Drag to grid</span>
+          </div>
+          <div id="week-unscheduled-list" class="space-y-2 flex-1 overflow-y-auto max-h-[560px]"></div>
+        </aside>
+
+        <!-- Calendar Grid -->
+        <div class="bento-card flex-1 overflow-x-auto">
+          <div id="week-calendar-grid" class="min-w-[680px]"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: 2027 (LIFE WHEEL & YEAR IN PIXELS) ==================== -->
+    <section id="view-year2027" class="view-section hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- 7-Axis Life Wheel Sliders + Radar Chart -->
+        <div class="bento-card p-6 lg:col-span-8">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+            <div>
+              <h1 class="text-lg font-bold text-white">2027 Life Wheel</h1>
+              <p class="text-xs text-muted">Rate each pillar from 1–10 to visualize balance</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-muted">Overall Avg:</span>
+              <span id="wheel-avg-badge" class="px-2.5 py-1 rounded-lg bg-blue-500/15 border border-blue-500/30 font-mono text-sm font-bold text-blue-400 tabular-nums">7.1 / 10</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+            <!-- Sliders -->
+            <div id="wheel-sliders" class="space-y-3.5"></div>
+
+            <!-- Glowing SVG Radar Chart -->
+            <div class="flex flex-col items-center justify-center">
+              <svg id="life-wheel-svg" viewBox="0 0 320 320" class="w-full max-w-[300px] h-auto overflow-visible"></svg>
+            </div>
+          </div>
+
+          <!-- Smart Lowest-Score Callout -->
+          <div class="mt-6 p-4 rounded-xl bg-amber-500/10 border border-amber-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-start gap-3">
+              <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5"></i>
+              <div>
+                <div id="wheel-lowest-text" class="text-sm font-semibold text-amber-200">Lowest right now: Money (5/10). Start there.</div>
+                <input id="wheel-lowest-action" type="text" placeholder="Write one concrete action to improve this pillar..."
+                  onchange="updateLowestAction(this.value)"
+                  class="mt-1.5 w-full sm:w-96 bg-[#090C12]/70 border border-white/[0.1] rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400/50" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Yearly Theme & Quarterly Milestones -->
+        <div class="bento-card p-6 lg:col-span-4 flex flex-col justify-between">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-muted">2027 Theme Word</span>
+            <input id="y2027-theme-input" type="text" onchange="updateThemeWord(this.value)"
+              class="w-full bg-transparent text-3xl font-extrabold tracking-widest uppercase text-blue-400 focus:outline-none border-b border-white/[0.08] focus:border-blue-400 pb-2 mt-1" />
+          </div>
+
+          <div class="mt-5 space-y-3 flex-1 overflow-y-auto max-h-[340px] pr-1" id="quarterly-milestones"></div>
+        </div>
+      </div>
+
+      <!-- Year in Pixels (365-Day Heatmap) -->
+      <div class="bento-card p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-sm font-bold text-white">Year in Pixels (365 Days)</h2>
+            <p class="text-xs text-muted">Click any cell to cycle intensity (0–4) · Hover to inspect date</p>
+          </div>
+          <div class="flex items-center gap-1.5 text-[11px] text-muted">
+            <span>Less</span>
+            <span class="w-3 h-3 rounded-sm bg-white/[0.05] border border-white/[0.06]"></span>
+            <span class="w-3 h-3 rounded-sm bg-blue-900/70"></span>
+            <span class="w-3 h-3 rounded-sm bg-blue-700/80"></span>
+            <span class="w-3 h-3 rounded-sm bg-blue-500"></span>
+            <span class="w-3 h-3 rounded-sm bg-cyan-400"></span>
+            <span>More</span>
+          </div>
+        </div>
+        <div class="overflow-x-auto pb-2">
+          <div id="pixels-grid" class="grid grid-flow-col grid-rows-7 gap-1 w-max"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: MAPS (ZOOMABLE INTERACTIVE MIND MAP) ==================== -->
+    <section id="view-maps" class="view-section hidden">
+      <div class="bento-card overflow-hidden flex flex-col h-[calc(100vh-128px)] min-h-[540px] relative">
+        <!-- Top Map Toolbar & Breadcrumbs -->
+        <div class="px-4 py-3 border-b border-white/[0.07] bg-[#0D111A]/90 backdrop-blur flex flex-wrap items-center justify-between gap-3 z-20">
+          <div class="flex items-center gap-1.5 text-xs sm:text-sm" id="map-breadcrumbs"></div>
+
+          <div class="flex items-center gap-2">
+            <button onclick="openMapNodeModal('add')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Add Child</span>
+            </button>
+            <div class="flex items-center bg-[#11151E] border border-white/[0.08] rounded-lg p-0.5">
+              <button onclick="zoomMap(-0.15)" class="p-1.5 hover:bg-white/[0.08] rounded text-muted hover:text-white" title="Zoom Out"><i data-lucide="minus" class="w-3.5 h-3.5"></i></button>
+              <button onclick="resetMapView()" class="px-2 py-1 text-[11px] font-mono text-muted hover:text-white" id="map-zoom-label">100%</button>
+              <button onclick="zoomMap(0.15)" class="p-1.5 hover:bg-white/[0.08] rounded text-muted hover:text-white" title="Zoom In"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pannable Zoomable Canvas -->
+        <div id="map-canvas" class="flex-1 relative dot-grid overflow-hidden cursor-grab active:cursor-grabbing select-none">
+          <div id="map-stage" class="absolute inset-0 origin-center transition-transform duration-150">
+            <svg id="map-svg" class="absolute inset-0 w-full h-full pointer-events-none"></svg>
+            <div id="map-nodes-layer" class="absolute inset-0"></div>
+          </div>
+          <div class="absolute bottom-3 left-4 text-[11px] font-mono text-muted bg-[#090C12]/80 px-2.5 py-1 rounded-lg border border-white/[0.06] pointer-events-none">
+            Drag to pan · Click a node to drill down · Hover node for edit/done/delete
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: ME (PROFILE, ANALYTICS & DATA) ==================== -->
+    <section id="view-me" class="view-section hidden space-y-5">
+      <!-- Summary Metric Cards -->
+      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4" id="me-metrics-grid"></div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Profile & Daily Targets -->
+        <div class="bento-card p-6 lg:col-span-7 space-y-5">
+          <div>
+            <h2 class="text-base font-bold text-white">Profile &amp; Daily Targets</h2>
+            <p class="text-xs text-muted">Changes immediately update your Today dashboard rings and bars</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs text-muted mb-1.5">Display Name</label>
+              <input id="me-name-input" type="text" onchange="updateProfileField('name', this.value)"
+                class="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-muted mb-1.5">Water Goal (glasses)</label>
+              <input id="me-water-input" type="number" min="1" max="20" onchange="updateTarget('water', +this.value)"
+                class="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3.5 py-2 text-sm font-mono text-white focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-muted mb-1.5">Reading Goal (pages/day)</label>
+              <input id="me-reading-input" type="number" min="1" max="200" onchange="updateTarget('reading', +this.value)"
+                class="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3.5 py-2 text-sm font-mono text-white focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-muted mb-1.5">Move Goal (minutes/day)</label>
+              <input id="me-move-input" type="number" min="5" max="300" onchange="updateTarget('move', +this.value)"
+                class="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3.5 py-2 text-sm font-mono text-white focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-muted mb-1.5">Sleep Goal (hours/night)</label>
+              <input id="me-sleep-input" type="number" step="0.5" min="4" max="12" onchange="updateTarget('sleep', +this.value)"
+                class="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3.5 py-2 text-sm font-mono text-white focus:outline-none focus:border-blue-500" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Data Controls -->
+        <div class="bento-card p-6 lg:col-span-5 flex flex-col justify-between space-y-4">
+          <div>
+            <h2 class="text-base font-bold text-white">Data &amp; Backup</h2>
+            <p class="text-xs text-muted mt-1">All data is stored locally in your browser via localStorage.</p>
+          </div>
+
+          <div class="space-y-2.5">
+            <button onclick="exportBackup()" class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Export JSON Backup</span>
+            </button>
+
+            <label class="w-full py-2.5 px-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors">
+              <i data-lucide="upload" class="w-4 h-4"></i>
+              <span>Import JSON Backup</span>
+              <input type="file" accept=".json" onchange="importBackup(event)" class="hidden" />
+            </label>
+
+            <button onclick="openResetModal()" class="w-full py-2.5 px-4 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-xs font-semibold flex items-center justify-center gap-2 transition-colors">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              <span>Reset to Demo Data</span>
+            </button>
+          </div>
+
+          <div class="text-[11px] font-mono text-slate-500 pt-2 border-t border-white/[0.06]">
+            Keyboard shortcuts: Press <span class="text-white">1–5</span> to switch views.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== FLOATING FOCUS TIMER OVERLAY ==================== -->
+  <div id="focus-timer-overlay" class="hidden fixed bottom-5 right-5 z-50 w-80 bento-card p-5 shadow-2xl glow-blue border-blue-500/30">
+    <div class="flex items-center justify-between mb-3">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-blue-400 animate-pulse"></span>
+        <span class="text-xs font-semibold uppercase tracking-wider text-white">Focus Timer</span>
+      </div>
+      <button onclick="toggleFocusTimer()" class="text-muted hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+
+    <div id="focus-task-label" class="text-xs text-blue-300 truncate mb-2">Deep Work Session</div>
+
+    <div class="text-center my-3">
+      <div id="focus-time-display" class="text-5xl font-bold font-mono tabular-nums text-white tracking-tight">25:00</div>
+    </div>
+
+    <!-- Presets -->
+    <div class="flex items-center justify-center gap-1.5 mb-4">
+      <button onclick="setFocusPreset(25)" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-blue-500/20 text-[11px] font-mono text-white">25m</button>
+      <button onclick="setFocusPreset(50)" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-blue-500/20 text-[11px] font-mono text-white">50m</button>
+      <input id="focus-custom-min" type="number" min="1" max="180" placeholder="Min" class="w-14 bg-[#090C12] border border-white/[0.1] rounded-lg px-2 py-1 text-[11px] font-mono text-white text-center focus:outline-none focus:border-blue-500" />
+      <button onclick="setCustomFocusPreset()" class="px-2 py-1 rounded-lg bg-white/[0.06] hover:bg-blue-500/20 text-[11px] font-mono text-blue-300">Set</button>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button onclick="toggleFocusRun()" id="focus-start-btn" class="flex-1 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors">Start</button>
+      <button onclick="resetFocusTimer()" class="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-white text-xs font-semibold transition-colors">Reset</button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: WEEK BLOCK ADD / EDIT ==================== -->
+  <div id="block-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bento-card w-full max-w-md p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="block-modal-title" class="text-base font-bold text-white">New Time Block</h3>
+        <button onclick="closeBlockModal()" class="text-muted hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="saveBlockModal(event)" class="space-y-3.5">
+        <input type="hidden" id="bm-id" />
+        <div>
+          <label class="block text-xs text-muted mb-1">Title</label>
+          <input id="bm-title" type="text" required placeholder="e.g. Deep Work: Product Spec"
+            class="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs text-muted mb-1">Day</label>
+            <select id="bm-day" class="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
+              <option value="0">Mon</option><option value="1">Tue</option><option value="2">Wed</option>
+              <option value="3">Thu</option><option value="4">Fri</option><option value="5">Sat</option><option value="6">Sun</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-muted mb-1">Start Hour</label>
+            <select id="bm-hour" class="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-2.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-blue-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-muted mb-1">Duration</label>
+            <select id="bm-duration" class="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-2.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-blue-500">
+              <option value="1">1h</option><option value="1.5">1.5h</option><option value="2">2h</option><option value="3">3h</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-muted mb-1">Category</label>
+          <select id="bm-category" class="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
+            <option value="deep">Deep Work (Blue)</option>
+            <option value="health">Health (Emerald)</option>
+            <option value="personal">Personal (Amber)</option>
+            <option value="admin">Admin (Rose)</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between pt-2">
+          <div class="flex items-center gap-2">
+            <button type="button" id="bm-done-btn" onclick="toggleBlockModalDone()" class="hidden px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-xs font-semibold">Toggle Done</button>
+            <button type="button" id="bm-delete-btn" onclick="deleteBlockModal()" class="hidden px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 text-xs font-semibold">Delete</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeBlockModal()" class="px-3.5 py-2 rounded-xl bg-white/[0.06] text-xs text-white">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white">Save</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: MIND MAP NODE ADD / EDIT ==================== -->
+  <div id="map-node-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bento-card w-full max-w-sm p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="map-modal-title" class="text-base font-bold text-white">Add Node</h3>
+        <button onclick="closeMapNodeModal()" class="text-muted hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="saveMapNodeModal(event)" class="space-y-4">
+        <input type="hidden" id="mm-mode" />
+        <input type="hidden" id="mm-node-id" />
+        <div>
+          <label class="block text-xs text-muted mb-1">Node Label</label>
+          <input id="mm-label" type="text" required placeholder="e.g. Marathon Training"
+            class="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeMapNodeModal()" class="px-3.5 py-2 rounded-xl bg-white/[0.06] text-xs text-white">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRM RESET ==================== -->
+  <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bento-card w-full max-w-sm p-6 shadow-2xl">
+      <h3 class="text-base font-bold text-white mb-2">Reset to Demo Data?</h3>
+      <p class="text-xs text-muted mb-5">This will overwrite your current tasks, habits, calendar blocks, and 2027 settings with the default demo dataset.</p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeResetModal()" class="px-3.5 py-2 rounded-xl bg-white/[0.06] text-xs text-white">Cancel</button>
+        <button onclick="confirmResetDemo()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white">Reset Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST CONTAINER ==================== -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== APPLICATION LOGIC ==================== -->
+  <script>
+    const STORAGE_KEY = 'nap_lifeos_v1';
+
+    // Default Demo State
+    function getDemoState() {
+      const pixels = Array.from({ length: 365 }, (_, i) => {
+        if (i > 354) return 0;
+        const r = Math.sin(i * 12.9898) * 43758.5453;
+        const frac = r - Math.floor(r);
+        if (frac < 0.18) return 0;
+        if (frac < 0.42) return 1;
+        if (frac < 0.68) return 2;
+        if (frac < 0.88) return 3;
+        return 4;
+      });
+
+      return {
+        activeView: 'today',
+        profile: {
+          name: 'Alex',
+          targets: { water: 8, reading: 20, move: 45, sleep: 7.5 },
+          focusMinutes: 145
+        },
+        today: {
+          top3: [
+            { id: 't1', text: 'Ship v2.0 landing page & pricing', done: true },
+            { id: 't2', text: '45 min strength training session', done: false },
+            { id: 't3', text: 'Review Q1 2027 financial roadmap', done: false }
+          ],
+          plan: [
+            { id: 'p1', time: '7:15am', hour: 7.25, duration: '45m', title: 'Morning pages & coffee', category: 'personal', done: true },
+            { id: 'p2', time: '8:15am', hour: 8.25, duration: '2h', title: 'Deep work: Core product build', category: 'deep', done: true },
+            { id: 'p3', time: '11:00am', hour: 11, duration: '45m', title: 'Design sync & PR reviews', category: 'admin', done: false },
+            { id: 'p4', time: '2:00pm', hour: 14, duration: '90m', title: 'Deep work: Analytics dashboard', category: 'deep', done: false },
+            { id: 'p5', time: '5:30pm', hour: 17.5, duration: '60m', title: 'Gym: Upper body push', category: 'health', done: false }
+          ],
+          water: 5,
+          sleep: {
+            days: [7.0, 6.5, 7.5, 8.0, 7.0, 8.5, 7.5],
+            selectedIndex: 6
+          },
+          move: 30,
+          habits: [
+            { id: 'h1', name: 'Morning sunlight (15m)', streak: [true, true, true, false, true, true, true] },
+            { id: 'h2', name: 'No phone first 30m', streak: [true, false, true, true, true, true, false] },
+            { id: 'h3', name: 'Creatine & vitamins', streak: [true, true, true, true, true, true, true] },
+            { id: 'h4', name: 'Read before bed', streak: [false, true, true, true, false, true, false] }
+          ],
+          reading: {
+            book: 'Atomic Habits',
+            pagesToday: 12,
+            pagesWeek: 84
+          },
+          checkin: { mood: 4, energy: 3 },
+          list: [
+            { id: 'l1', text: 'Book flights for February retreat', done: false },
+            { id: 'l2', text: 'Renew passport before March', done: false },
+            { id: 'l3', text: 'Order ergonomic keyboard wrist rest', done: true },
+            { id: 'l4', text: 'Send invoice to design client', done: false }
+          ],
+          streaks: [
+            { id: 's1', name: 'No scrolling in bed', days: 14, milestone: 30 },
+            { id: 's2', name: 'No sugar on weekdays', days: 9, milestone: 21 }
+          ],
+          journal: [
+            { date: 'Dec 21', text: 'Deep work morning felt effortless once I silenced notifications.' },
+            { date: 'Dec 20', text: 'Long Sunday walk cleared my head for the final sprint of 2026.' },
+            { date: 'Dec 19', text: 'Hit a new personal best on bench press and cooked dinner from scratch.' }
+          ]
+        },
+        week: {
+          showWeekend: false,
+          sidebarOpen: true,
+          blocks: [
+            { id: 'wb1', day: 0, startHour: 8, duration: 2, title: 'Deep Work: Core Build', category: 'deep', done: true },
+            { id: 'wb2', day: 0, startHour: 14, duration: 1.5, title: 'Analytics Dashboard', category: 'deep', done: false },
+            { id: 'wb3', day: 0, startHour: 17, duration: 1, title: 'Gym: Push Day', category: 'health', done: false },
+            { id: 'wb4', day: 1, startHour: 9, duration: 2, title: 'Product Strategy', category: 'deep', done: false },
+            { id: 'wb5', day: 1, startHour: 16, duration: 1, title: 'Dentist Appointment', category: 'admin', done: false },
+            { id: 'wb6', day: 2, startHour: 8, duration: 2, title: 'Write Weekly Newsletter', category: 'deep', done: false },
+            { id: 'wb7', day: 2, startHour: 12, duration: 1, title: 'Run 5K', category: 'health', done: false },
+            { id: 'wb8', day: 3, startHour: 10, duration: 2, title: 'Client Workshop', category: 'admin', done: false },
+            { id: 'wb9', day: 4, startHour: 9, duration: 2, title: 'Weekly Review & Ship', category: 'personal', done: false }
+          ]
+        },
+        year2027: {
+          theme: 'STEADY',
+          northStar: 'Launch profitable product & run a half marathon',
+          wheel: {
+            Mind: 8,
+            Money: 5,
+            Family: 8,
+            Growth: 7,
+            Body: 7,
+            Work: 8,
+            Love: 7
+          },
+          lowestAction: 'Automate 20% monthly savings & launch Q1 paid tier',
+          pixels: pixels,
+          quarters: [
+            { q: 'Q1', items: [{ text: 'Launch v2.0 publicly', done: false }, { text: 'Run 10K under 50 min', done: false }] },
+            { q: 'Q2', items: [{ text: 'Hit $5k MRR milestone', done: false }, { text: 'Family trip to Japan', done: false }] },
+            { q: 'Q3', items: [{ text: 'Complete Half Marathon', done: false }, { text: 'Publish 24 deep essays', done: false }] },
+            { q: 'Q4', items: [{ text: '6-month emergency fund', done: false }, { text: 'Annual life audit retreat', done: false }] }
+          ]
+        },
+        maps: {
+          currentNodeId: 'root',
+          zoom: 1,
+          panX: 0,
+          panY: 0,
+          nodes: {
+            root: { id: 'root', label: '2027 Focus', done: false, parentId: null, children: ['gym', 'business', 'learning', 'finance', 'travel'] },
+            gym: { id: 'gym', label: 'Gym', done: false, parentId: 'root', children: ['gym-chest', 'gym-back', 'gym-legs', 'gym-abs'] },
+            'gym-chest': { id: 'gym-chest', label: 'Chest', done: true, parentId: 'gym', children: [] },
+            'gym-back': { id: 'gym-back', label: 'Back', done: false, parentId: 'gym', children: [] },
+            'gym-legs': { id: 'gym-legs', label: 'Legs', done: false, parentId: 'gym', children: [] },
+            'gym-abs': { id: 'gym-abs', label: 'Abs', done: false, parentId: 'gym', children: [] },
+
+            business: { id: 'business', label: 'Business', done: false, parentId: 'root', children: ['biz-content', 'biz-product', 'biz-systems', 'biz-rev'] },
+            'biz-content': { id: 'biz-content', label: 'Content', done: false, parentId: 'business', children: [] },
+            'biz-product': { id: 'biz-product', label: 'Product', done: true, parentId: 'business', children: [] },
+            'biz-systems': { id: 'biz-systems', label: 'Systems', done: false, parentId: 'business', children: [] },
+            'biz-rev': { id: 'biz-rev', label: 'Revenue', done: false, parentId: 'business', children: [] },
+
+            learning: { id: 'learning', label: 'Learning', done: false, parentId: 'root', children: ['learn-ai', 'learn-design', 'learn-books'] },
+            'learn-ai': { id: 'learn-ai', label: 'AI Engineering', done: false, parentId: 'learning', children: [] },
+            'learn-design': { id: 'learn-design', label: 'UI Craft', done: true, parentId: 'learning', children: [] },
+            'learn-books': { id: 'learn-books', label: '24 Books', done: false, parentId: 'learning', children: [] },
+
+            finance: { id: 'finance', label: 'Finance', done: false, parentId: 'root', children: ['fin-index', 'fin-save', 'fin-tax'] },
+            'fin-index': { id: 'fin-index', label: 'Index Funds', done: true, parentId: 'finance', children: [] },
+            'fin-save': { id: 'fin-save', label: '20% Auto-Save', done: false, parentId: 'finance', children: [] },
+            'fin-tax': { id: 'fin-tax', label: 'Tax Planning', done: false, parentId: 'finance', children: [] },
+
+            travel: { id: 'travel', label: 'Travel', done: false, parentId: 'root', children: ['trv-japan', 'trv-alps'] },
+            'trv-japan': { id: 'trv-japan', label: 'Japan (Spring)', done: false, parentId: 'travel', children: [] },
+            'trv-alps': { id: 'trv-alps', label: 'Swiss Alps', done: false, parentId: 'travel', children: [] }
+          }
+        }
+      };
+    }
+
+    // Load State safely
+    let state;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      state = saved ? JSON.parse(saved) : getDemoState();
+    } catch (e) {
+      state = getDemoState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Failed to save state', e);
+      }
+    }
+
+    // ==================== TOAST NOTIFICATIONS ====================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        info: 'border-blue-500/40 text-blue-200 bg-[#11151E]/95',
+        success: 'border-emerald-500/40 text-emerald-200 bg-[#11151E]/95',
+        warn: 'border-amber-500/40 text-amber-200 bg-[#11151E]/95'
+      };
+      el.className = `toast-enter px-4 py-2.5 rounded-xl border text-xs font-medium shadow-2xl backdrop-blur-md flex items-center gap-2 ${colors[type] || colors.info}`;
+      el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${type === 'success' ? 'bg-emerald-400' : type === 'warn' ? 'bg-amber-400' : 'bg-blue-400'}"></span><span>${escapeHTML(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        el.style.transition = 'all 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function escapeHTML(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    // ==================== NAVIGATION & KEYBOARD SHORTCUTS ====================
+    function switchView(viewId) {
+      state.activeView = viewId;
+      saveState();
+
+      document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById(`view-${viewId}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        const isActive = btn.dataset.tab === viewId;
+        btn.className = `nav-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 whitespace-nowrap ${
+          isActive
+            ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
+            : 'text-muted hover:text-white hover:bg-white/[0.05]'
+        }`;
+      });
+
+      if (viewId === 'today') renderToday();
+      if (viewId === 'week') renderWeek();
+      if (viewId === 'year2027') render2027();
+      if (viewId === 'maps') renderMaps();
+      if (viewId === 'me') renderMe();
+
+      lucide.createIcons();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const map = { '1': 'today', '2': 'week', '3': 'year2027', '4': 'maps', '5': 'me' };
+      if (map[e.key]) {
+        switchView(map[e.key]);
+      }
+    });
+
+    // ==================== VIEW 1: TODAY RENDERING & LOGIC ====================
+    function renderToday() {
+      renderHero();
+      renderDailyRing();
+      renderTop3();
+      renderTodayPlan();
+      renderWater();
+      renderSleep();
+      renderMove();
+      renderHabits();
+      renderReading();
+      renderCheckin();
+      renderTheList();
+      renderStreaks();
+      renderJournal();
+      renderAnchorCard();
+      lucide.createIcons();
+    }
+
+    function renderHero() {
+      const now = new Date();
+      const hour = now.getHours();
+      const greet = hour < 12 ? 'Good Morning' : hour < 18 ? 'Good Afternoon' : 'Good Evening';
+      document.getElementById('hero-greeting').textContent = `${greet}, ${state.profile.name}`;
+
+      const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+      document.getElementById('hero-date').textContent = `${months[now.getMonth()]} ${now.getDate()}`;
+      document.getElementById('hero-day-full').textContent = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+
+      // Next upcoming task
+      const nextTask = state.today.plan.find(p => !p.done);
+      document.getElementById('hero-next-task').textContent = nextTask ? nextTask.title : 'All blocks complete!';
+      document.getElementById('hero-next-time').textContent = nextTask ? `${nextTask.time} · ${nextTask.duration}` : 'Nice work';
+
+      // Countdown to 2027
+      const target2027 = new Date('2027-01-01T00:00:00');
+      const start2026 = new Date('2026-01-01T00:00:00');
+      const diffDays = Math.max(0, Math.ceil((target2027 - now) / (1000 * 60 * 60 * 24)));
+      const pctYear = Math.min(100, Math.max(0, ((now - start2026) / (target2027 - start2026)) * 100));
+      document.getElementById('hero-countdown-text').textContent = diffDays === 0 ? 'Welcome to 2027!' : `${diffDays} days to 2027`;
+      document.getElementById('hero-countdown-bar').style.width = `${pctYear.toFixed(1)}%`;
+    }
+
+    function calculateDailyPulse() {
+      const top3Score = state.today.top3.length ? state.today.top3.filter(t => t.done).length / state.today.top3.length : 1;
+      const planScore = state.today.plan.length ? state.today.plan.filter(p => p.done).length / state.today.plan.length : 1;
+      const habitsScore = state.today.habits.length ? state.today.habits.filter(h => h.streak[6]).length / state.today.habits.length : 1;
+      const waterScore = Math.min(1, state.today.water / Math.max(1, state.profile.targets.water));
+      const moveScore = Math.min(1, state.today.move / Math.max(1, state.profile.targets.move));
+      const readScore = Math.min(1, state.today.reading.pagesToday / Math.max(1, state.profile.targets.reading));
+
+      const total = (top3Score * 0.25) + (planScore * 0.25) + (habitsScore * 0.20) + (waterScore * 0.10) + (moveScore * 0.10) + (readScore * 0.10);
+      return Math.round(total * 100);
+    }
+
+    function renderDailyRing() {
+      const pct = calculateDailyPulse();
+      const circ = 2 * Math.PI * 50; // 314.16
+      const offset = circ - (pct / 100) * circ;
+      document.getElementById('daily-ring-circle').style.strokeDashoffset = offset;
+      document.getElementById('daily-ring-pct').textContent = `${pct}%`;
+
+      const status = pct >= 85 ? 'Crushing It' : pct >= 55 ? 'On Track' : pct >= 25 ? 'Building Momentum' : 'Fresh Start';
+      document.getElementById('daily-ring-status').textContent = status;
+    }
+
+    // 3. Smart NLP Brain Dump
+    function sortBrainDump() {
+      const textarea = document.getElementById('brain-dump-input');
+      const lines = textarea.value.split('\n').map(l => l.trim()).filter(Boolean);
+      if (!lines.length) {
+        showToast('Write a few thoughts first to sort them.', 'warn');
+        return;
+      }
+
+      let toPlan = 0, toWeek = 0, toList = 0;
+      const dayMap = { mon: 0, monday: 0, tue: 1, tuesday: 1, wed: 2, wednesday: 2, thu: 3, thursday: 3, fri: 4, friday: 4, sat: 5, saturday: 5, sun: 6, sunday: 6 };
+
+      lines.forEach(line => {
+        const dayMatch = line.match(/\b(mon|monday|tue|tuesday|wed|wednesday|thu|thursday|fri|friday|sat|saturday|sun|sunday)\b/i);
+        const timeMatch = line.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
+        const durMatch = line.match(/\b(\d+(?:\.\d+)?)\s*(h|hr|hrs|m|min|mins)\b/i);
+
+        let cleanTitle = line
+          .replace(/\b(mon|monday|tue|tuesday|wed|wednesday|thu|thursday|fri|friday|sat|saturday|sun|sunday)\b/gi, '')
+          .replace(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/gi, '')
+          .replace(/\b(\d+(?:\.\d+)?)\s*(h|hr|hrs|m|min|mins)\b/gi, '')
+          .replace(/\s+/g, ' ').trim();
+        if (!cleanTitle) cleanTitle = line;
+
+        let hour24 = 9;
+        let timeStr = '9:00am';
+        if (timeMatch) {
+          let h = parseInt(timeMatch[1], 10);
+          const m = timeMatch[2] ? parseInt(timeMatch[2], 10) : 0;
+          const mer = timeMatch[3].toLowerCase();
+          if (mer === 'pm' && h < 12) h += 12;
+          if (mer === 'am' && h === 12) h = 0;
+          hour24 = h + m / 60;
+          timeStr = `${timeMatch[1]}:${m.toString().padStart(2, '0')}${mer}`;
+        }
+
+        let durHours = 1;
+        let durLabel = '60m';
+        if (durMatch) {
+          const val = parseFloat(durMatch[1]);
+          const unit = durMatch[2].toLowerCase();
+          if (unit.startsWith('h')) {
+            durHours = val;
+            durLabel = `${val}h`;
+          } else {
+            durHours = Math.max(0.5, Math.round((val / 60) * 2) / 2);
+            durLabel = `${val}m`;
+          }
+        }
+
+        if (dayMatch) {
+          const dayIdx = dayMap[dayMatch[1].toLowerCase()];
+          state.week.blocks.push({
+            id: 'wb_' + Date.now() + Math.random().toString(36).slice(2, 6),
+            day: dayIdx,
+            startHour: Math.max(6, Math.min(21, Math.floor(hour24))),
+            duration: Math.max(1, Math.min(4, durHours)),
+            title: cleanTitle,
+            category: 'deep',
+            done: false
+          });
+          toWeek++;
+        } else if (timeMatch) {
+          state.today.plan.push({
+            id: 'p_' + Date.now() + Math.random().toString(36).slice(2, 6),
+            time: timeStr,
+            hour: hour24,
+            duration: durLabel,
+            title: cleanTitle,
+            category: 'deep',
+            done: false
+          });
+          state.today.plan.sort((a, b) => a.hour - b.hour);
+          toPlan++;
+        } else {
+          state.today.list.unshift({
+            id: 'l_' + Date.now() + Math.random().toString(36).slice(2, 6),
+            text: cleanTitle,
+            done: false
+          });
+          toList++;
+        }
+      });
+
+      textarea.value = '';
+      saveState();
+      renderToday();
+      const parts = [];
+      if (toPlan) parts.push(`${toPlan} to Today's Plan`);
+      if (toWeek) parts.push(`${toWeek} to Week Calendar`);
+      if (toList) parts.push(`${toList} to The List`);
+      showToast(`Sorted: ${parts.join(', ')}`, 'success');
+    }
+
+    // 4. Top 3 Priorities
+    function renderTop3() {
+      const container = document.getElementById('top3-list');
+      const allDone = state.today.top3.length > 0 && state.today.top3.every(t => t.done);
+      document.getElementById('top3-badge').classList.toggle('hidden', !allDone);
+
+      container.innerHTML = state.today.top3.map((item, idx) => `
+        <div class="flex items-center gap-3 p-2.5 rounded-xl bg-[#090C12]/60 border border-white/[0.06] hover:border-white/[0.12] transition-colors">
+          <button onclick="toggleTop3('${item.id}')" class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-all ${
+            item.done ? 'bg-amber-500 border-amber-500 text-black' : 'border-white/25 hover:border-amber-400'
+          }">
+            ${item.done ? '<i data-lucide="check" class="w-3.5 h-3.5 stroke-[3]"></i>' : `<span class="text-[10px] font-mono text-muted">${idx + 1}</span>`}
+          </button>
+          <input type="text" value="${escapeHTML(item.text)}" onchange="editTop3('${item.id}', this.value)"
+            class="flex-1 bg-transparent text-xs sm:text-sm focus:outline-none ${item.done ? 'task-done' : 'text-white'}" />
+        </div>
+      `).join('');
+    }
+
+    function toggleTop3(id) {
+      const item = state.today.top3.find(t => t.id === id);
+      if (item) item.done = !item.done;
+      saveState();
+      renderTop3();
+      renderDailyRing();
+      lucide.createIcons();
+    }
+
+    function editTop3(id, val) {
+      const item = state.today.top3.find(t => t.id === id);
+      if (item) item.text = val.trim() || item.text;
+      saveState();
+    }
+
+    // 5. Today's Plan
+    function renderTodayPlan() {
+      const container = document.getElementById('today-plan-list');
+      const doneCount = state.today.plan.filter(p => p.done).length;
+      document.getElementById('plan-count').textContent = `${doneCount}/${state.today.plan.length}`;
+
+      container.innerHTML = state.today.plan.map(p => `
+        <div class="group flex items-center gap-2.5 p-2 rounded-xl hover:bg-white/[0.04] transition-colors">
+          <button onclick="togglePlanItem('${p.id}')" class="w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
+            p.done ? 'bg-blue-500 border-blue-500 text-white' : 'border-white/25 hover:border-blue-400'
+          }">
+            ${p.done ? '<i data-lucide="check" class="w-3 h-3 stroke-[3]"></i>' : ''}
+          </button>
+          <span class="text-[11px] font-mono text-blue-400 w-14 shrink-0 tabular-nums">${escapeHTML(p.time)}</span>
+          <span class="text-xs sm:text-sm flex-1 truncate ${p.done ? 'task-done' : 'text-white'}">${escapeHTML(p.title)}</span>
+          <span class="px-2 py-0.5 rounded-md bg-white/[0.05] text-[10px] font-mono text-muted">${escapeHTML(p.duration)}</span>
+          <button onclick="startFocusForTask('${escapeHTML(p.title).replace(/'/g, "\\'")}')" title="Start Focus Timer" class="opacity-0 group-hover:opacity-100 p-1 rounded-lg hover:bg-blue-500/20 text-blue-400 transition-opacity">
+            <i data-lucide="play" class="w-3.5 h-3.5"></i>
+          </button>
+          <button onclick="deletePlanItem('${p.id}')" title="Delete" class="opacity-0 group-hover:opacity-100 p-1 rounded-lg hover:bg-rose-500/20 text-rose-400 transition-opacity">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function togglePlanItem(id) {
+      const p = state.today.plan.find(x => x.id === id);
+      if (p) p.done = !p.done;
+      saveState();
+      renderTodayPlan();
+      renderHero();
+      renderDailyRing();
+      lucide.createIcons();
+    }
+
+    function deletePlanItem(id) {
+      state.today.plan = state.today.plan.filter(x => x.id !== id);
+      saveState();
+      renderTodayPlan();
+      renderHero();
+      renderDailyRing();
+      lucide.createIcons();
+    }
+
+    function addTodayPlanNLP(e) {
+      e.preventDefault();
+      const input = document.getElementById('plan-nlp-input');
+      const raw = input.value.trim();
+      if (!raw) return;
+
+      const timeMatch = raw.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
+      const durMatch = raw.match(/\b(\d+(?:\.\d+)?)\s*(h|hr|hrs|m|min|mins)\b/i);
+      let hour24 = 12, timeStr = '12:00pm';
+      if (timeMatch) {
+        let h = parseInt(timeMatch[1], 10);
+        const m = timeMatch[2] ? parseInt(timeMatch[2], 10) : 0;
+        const mer = timeMatch[3].toLowerCase();
+        if (mer === 'pm' && h < 12) h += 12;
+        if (mer === 'am' && h === 12) h = 0;
+        hour24 = h + m / 60;
+        timeStr = `${timeMatch[1]}:${m.toString().padStart(2, '0')}${mer}`;
+      }
+      const durLabel = durMatch ? `${durMatch[1]}${durMatch[2].toLowerCase().startsWith('h') ? 'h' : 'm'}` : '45m';
+      let title = raw
+        .replace(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/gi, '')
+        .replace(/\b(\d+(?:\.\d+)?)\s*(h|hr|hrs|m|min|mins)\b/gi, '')
+        .replace(/\s+/g, ' ').trim() || raw;
+
+      state.today.plan.push({
+        id: 'p_' + Date.now(),
+        time: timeStr,
+        hour: hour24,
+        duration: durLabel,
+        title,
+        category: 'deep',
+        done: false
+      });
+      state.today.plan.sort((a, b) => a.hour - b.hour);
+      input.value = '';
+      saveState();
+      renderTodayPlan();
+      renderHero();
+      renderDailyRing();
+      lucide.createIcons();
+    }
+
+    // 6. Water Tracker
+    function renderWater() {
+      const goal = state.profile.targets.water || 8;
+      const cur = state.today.water;
+      document.getElementById('water-count-text').textContent = `${cur} / ${goal}`;
+      const ratio = Math.min(1, cur / goal);
+      const maxH = 88;
+      const h = Math.round(ratio * maxH);
+      const y = 98 - h;
+      const rect = document.getElementById('water-rect');
+      rect.setAttribute('y', y);
+      rect.setAttribute('height', h);
+    }
+
+    function updateWater(delta) {
+      const goal = state.profile.targets.water || 8;
+      state.today.water = Math.max(0, Math.min(goal + 4, state.today.water + delta));
+      saveState();
+      renderWater();
+      renderDailyRing();
+    }
+
+    // 7. Sleep Tracker
+    function renderSleep() {
+      const labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+      const fullLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      const days = state.today.sleep.days;
+      const sel = state.today.sleep.selectedIndex;
+      const avg = (days.reduce((a, b) => a + b, 0) / days.length).toFixed(1);
+
+      document.getElementById('sleep-avg').textContent = `${avg}h`;
+      document.getElementById('sleep-selected-val').textContent = `${days[sel].toFixed(1)}h`;
+      document.getElementById('sleep-selected-day').textContent = `Selected: ${fullLabels[sel]}`;
+
+      const barsEl = document.getElementById('sleep-bars');
+      barsEl.innerHTML = days.map((hrs, idx) => {
+        const hPct = Math.min(100, Math.max(15, (hrs / 10) * 100));
+        const active = idx === sel;
+        return `
+          <button onclick="selectSleepDay(${idx})" class="flex flex-col items-center gap-1 h-full justify-end group focus:outline-none">
+            <div class="w-full rounded-t-md transition-all ${active ? 'bg-indigo-400 shadow-[0_0_12px_rgba(129,140,248,0.5)]' : 'bg-white/[0.1] group-hover:bg-indigo-400/50'}" style="height: ${hPct}%"></div>
+            <span class="text-[10px] font-mono ${active ? 'text-indigo-300 font-bold' : 'text-muted'}">${labels[idx]}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectSleepDay(idx) {
+      state.today.sleep.selectedIndex = idx;
+      saveState();
+      renderSleep();
+    }
+
+    function adjustSleep(delta) {
+      const idx = state.today.sleep.selectedIndex;
+      state.today.sleep.days[idx] = Math.max(0, Math.min(14, +(state.today.sleep.days[idx] + delta).toFixed(1)));
+      saveState();
+      renderSleep();
+    }
+
+    // 8. Move
+    function renderMove() {
+      const goal = state.profile.targets.move || 45;
+      const val = state.today.move;
+      document.getElementById('move-goal-label').textContent = `Goal ${goal}m`;
+      document.getElementById('move-val').textContent = val;
+
+      const circ = 2 * Math.PI * 40; // 251.33
+      const ratio = Math.min(1, val / goal);
+      document.getElementById('move-ring-circle').style.strokeDashoffset = circ - ratio * circ;
+    }
+
+    function updateMove(delta) {
+      state.today.move = Math.max(0, state.today.move + delta);
+      saveState();
+      renderMove();
+      renderDailyRing();
+    }
+
+    // 9. Habits
+    function renderHabits() {
+      const container = document.getElementById('habits-list');
+      const total = state.today.habits.length;
+      const doneToday = state.today.habits.filter(h => h.streak[6]).length;
+      document.getElementById('habits-pct').textContent = total ? `${Math.round((doneToday / total) * 100)}%` : '0%';
+
+      container.innerHTML = state.today.habits.map(h => `
+        <div class="group flex items-center justify-between gap-2 p-2 rounded-xl bg-[#090C12]/50 border border-white/[0.05]">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button onclick="toggleHabitDay('${h.id}', 6)" class="w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
+              h.streak[6] ? 'bg-emerald-500 border-emerald-500 text-black' : 'border-white/25 hover:border-emerald-400'
+            }">
+              ${h.streak[6] ? '<i data-lucide="check" class="w-3 h-3 stroke-[3]"></i>' : ''}
+            </button>
+            <span class="text-xs sm:text-sm truncate ${h.streak[6] ? 'text-white' : 'text-slate-300'}">${escapeHTML(h.name)}</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            ${h.streak.map((done, dIdx) => `
+              <button onclick="toggleHabitDay('${h.id}', ${dIdx})" title="Toggle day ${dIdx + 1}"
+                class="w-2.5 h-2.5 rounded-full transition-transform hover:scale-125 ${done ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)]' : 'bg-white/[0.1]'}"></button>
+            `).join('')}
+            <button onclick="deleteHabit('${h.id}')" class="opacity-0 group-hover:opacity-100 ml-1 text-rose-400 hover:text-rose-300 transition-opacity">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleHabitDay(id, dayIdx) {
+      const h = state.today.habits.find(x => x.id === id);
+      if (h) h.streak[dayIdx] = !h.streak[dayIdx];
+      saveState();
+      renderHabits();
+      renderDailyRing();
+      lucide.createIcons();
+    }
+
+    function addHabit(e) {
+      e.preventDefault();
+      const input = document.getElementById('habit-new-input');
+      const name = input.value.trim();
+      if (!name) return;
+      state.today.habits.push({ id: 'h_' + Date.now(), name, streak: [false, false, false, false, false, false, false] });
+      input.value = '';
+      saveState();
+      renderHabits();
+      renderDailyRing();
+      lucide.createIcons();
+    }
+
+    function deleteHabit(id) {
+      state.today.habits = state.today.habits.filter(h => h.id !== id);
+      saveState();
+      renderHabits();
+      renderDailyRing();
+      lucide.createIcons();
+    }
+
+    // 10. Reading
+    function renderReading() {
+      const goal = state.profile.targets.reading || 20;
+      const cur = state.today.reading.pagesToday;
+      document.getElementById('reading-book-input').value = state.today.reading.book;
+      document.getElementById('reading-week').textContent = `${state.today.reading.pagesWeek}p`;
+      document.getElementById('reading-progress-text').textContent = `${cur} / ${goal} pages`;
+      document.getElementById('reading-bar').style.width = `${Math.min(100, (cur / goal) * 100)}%`;
+    }
+
+    function updateBookTitle(val) {
+      state.today.reading.book = val.trim() || 'Untitled Book';
+      saveState();
+    }
+
+    function logReading(pages) {
+      state.today.reading.pagesToday += pages;
+      state.today.reading.pagesWeek += pages;
+      saveState();
+      renderReading();
+      renderDailyRing();
+    }
+
+    // 11. Check-In (Mood & Energy)
+    const MOOD_LABELS = ['Rough', 'Low', 'Okay', 'Good', 'Great'];
+    const ENERGY_LABELS = ['Empty', 'Drained', 'Steady', 'High', 'Full'];
+
+    function renderCheckin() {
+      document.getElementById('mood-label').textContent = MOOD_LABELS[state.today.checkin.mood - 1];
+      document.getElementById('energy-label').textContent = ENERGY_LABELS[state.today.checkin.energy - 1];
+
+      document.getElementById('mood-selector').innerHTML = [1, 2, 3, 4, 5].map(n => `
+        <button onclick="setCheckin('mood', ${n})" class="py-2 rounded-lg text-xs font-mono font-semibold transition-all ${
+          state.today.checkin.mood === n
+            ? 'bg-blue-500 text-white shadow-md shadow-blue-500/30'
+            : 'bg-white/[0.04] hover:bg-white/[0.09] text-muted'
+        }">${n}</button>
+      `).join('');
+
+      document.getElementById('energy-selector').innerHTML = [1, 2, 3, 4, 5].map(n => `
+        <button onclick="setCheckin('energy', ${n})" class="py-2 rounded-lg text-xs font-mono font-semibold transition-all ${
+          state.today.checkin.energy === n
+            ? 'bg-emerald-500 text-black shadow-md shadow-emerald-500/30'
+            : 'bg-white/[0.04] hover:bg-white/[0.09] text-muted'
+        }">${n}</button>
+      `).join('');
+    }
+
+    function setCheckin(key, val) {
+      state.today.checkin[key] = val;
+      saveState();
+      renderCheckin();
+    }
+
+    // 12. The List
+    function renderTheList() {
+      const container = document.getElementById('the-list-items');
+      const openCount = state.today.list.filter(i => !i.done).length;
+      document.getElementById('the-list-count').textContent = `${openCount} open`;
+
+      container.innerHTML = state.today.list.map(item => `
+        <div class="group flex items-center gap-2 p-2 rounded-xl hover:bg-white/[0.04] transition-colors">
+          <button onclick="toggleListItem('${item.id}')" class="w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+            item.done ? 'bg-blue-500 border-blue-500 text-white' : 'border-white/25 hover:border-blue-400'
+          }">
+            ${item.done ? '<i data-lucide="check" class="w-3 h-3 stroke-[3]"></i>' : ''}
+          </button>
+          <span class="text-xs sm:text-sm flex-1 truncate ${item.done ? 'task-done' : 'text-white'}">${escapeHTML(item.text)}</span>
+          ${!item.done ? `
+            <button onclick="scheduleFromList('${item.id}')" title="Schedule into Today's Plan" class="opacity-0 group-hover:opacity-100 px-2 py-0.5 rounded-md bg-blue-500/15 hover:bg-blue-500/30 text-blue-300 text-[10px] font-mono transition-opacity">
+              Schedule →
+            </button>
+          ` : ''}
+          <button onclick="deleteListItem('${item.id}')" class="opacity-0 group-hover:opacity-100 text-rose-400 hover:text-rose-300 transition-opacity">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function addListItem(e) {
+      e.preventDefault();
+      const input = document.getElementById('list-new-input');
+      const text = input.value.trim();
+      if (!text) return;
+      state.today.list.unshift({ id: 'l_' + Date.now(), text, done: false });
+      input.value = '';
+      saveState();
+      renderTheList();
+      lucide.createIcons();
+    }
+
+    function toggleListItem(id) {
+      const item = state.today.list.find(i => i.id === id);
+      if (item) item.done = !item.done;
+      saveState();
+      renderTheList();
+      lucide.createIcons();
+    }
+
+    function deleteListItem(id) {
+      state.today.list = state.today.list.filter(i => i.id !== id);
+      saveState();
+      renderTheList();
+      lucide.createIcons();
+    }
+
+    function scheduleFromList(id) {
+      const idx = state.today.list.findIndex(i => i.id === id);
+      if (idx === -1) return;
+      const [item] = state.today.list.splice(idx, 1);
+      state.today.plan.push({
+        id: 'p_' + Date.now(),
+        time: '4:00pm',
+        hour: 16,
+        duration: '45m',
+        title: item.text,
+        category: 'personal',
+        done: false
+      });
+      state.today.plan.sort((a, b) => a.hour - b.hour);
+      saveState();
+      renderTheList();
+      renderTodayPlan();
+      renderHero();
+      renderDailyRing();
+      lucide.createIcons();
+      showToast(`Scheduled "${item.text}" at 4:00pm`, 'success');
+    }
+
+    // 13. Streaks
+    function renderStreaks() {
+      const container = document.getElementById('streaks-list');
+      container.innerHTML = state.today.streaks.map(s => {
+        const pct = Math.min(100, Math.round((s.days / s.milestone) * 100));
+        return `
+          <div class="p-3 rounded-xl bg-[#090C12]/60 border border-white/[0.06]">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="text-xs font-medium text-white truncate">${escapeHTML(s.name)}</span>
+              <span class="text-sm font-bold font-mono text-rose-400 tabular-nums">${s.days}d</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden mb-2.5">
+              <div class="h-full rounded-full bg-gradient-to-r from-rose-500 to-amber-400 transition-all" style="width: ${pct}%"></div>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono text-muted">Milestone: ${s.milestone}d</span>
+              <div class="flex items-center gap-1.5">
+                <button onclick="incStreak('${s.id}')" class="px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[10px] font-mono">+1d</button>
+                <button onclick="slipStreak('${s.id}')" class="px-2 py-0.5 rounded bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-[10px] font-mono">Slipped</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function incStreak(id) {
+      const s = state.today.streaks.find(x => x.id === id);
+      if (s) s.days += 1;
+      saveState();
+      renderStreaks();
+    }
+
+    function slipStreak(id) {
+      const s = state.today.streaks.find(x => x.id === id);
+      if (s) s.days = 0;
+      saveState();
+      renderStreaks();
+      showToast('Streak reset. Tomorrow is Day 1.', 'warn');
+    }
+
+    function addStreak(e) {
+      e.preventDefault();
+      const input = document.getElementById('streak-new-input');
+      const name = input.value.trim();
+      if (!name) return;
+      state.today.streaks.push({ id: 's_' + Date.now(), name, days: 0, milestone: 30 });
+      input.value = '';
+      saveState();
+      renderStreaks();
+    }
+
+    // 14. One Line a Day
+    function renderJournal() {
+      const feed = document.getElementById('journal-feed');
+      feed.innerHTML = state.today.journal.map(entry => `
+        <div class="p-2.5 rounded-xl bg-[#090C12]/50 border border-white/[0.05]">
+          <div class="text-[10px] font-mono text-blue-400 mb-0.5">${escapeHTML(entry.date)}</div>
+          <div class="text-xs text-slate-200 leading-relaxed">${escapeHTML(entry.text)}</div>
+        </div>
+      `).join('');
+    }
+
+    function addJournalEntry(e) {
+      e.preventDefault();
+      const input = document.getElementById('journal-input');
+      const text = input.value.trim();
+      if (!text) return;
+      const dateStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      state.today.journal.unshift({ date: dateStr, text });
+      input.value = '';
+      saveState();
+      renderJournal();
+      showToast('Saved to One Line a Day', 'success');
+    }
+
+    // 15. 2027 Anchor Card
+    function renderAnchorCard() {
+      document.getElementById('anchor-theme-input').value = state.year2027.theme;
+      document.getElementById('anchor-northstar-input').value = state.year2027.northStar;
+    }
+
+    function updateThemeWord(val) {
+      state.year2027.theme = val.trim().toUpperCase() || 'STEADY';
+      saveState();
+      document.getElementById('anchor-theme-input').value = state.year2027.theme;
+      const yInput = document.getElementById('y2027-theme-input');
+      if (yInput) yInput.value = state.year2027.theme;
+    }
+
+    function updateNorthStar(val) {
+      state.year2027.northStar = val.trim();
+      saveState();
+    }
+
+    // ==================== VIEW 2: WEEK (DRAG-AND-DROP CALENDAR) ====================
+    const CAT_STYLES = {
+      deep: 'bg-blue-500/20 border-blue-500/50 text-blue-200',
+      health: 'bg-emerald-500/20 border-emerald-500/50 text-emerald-200',
+      personal: 'bg-amber-500/20 border-amber-500/50 text-amber-200',
+      admin: 'bg-rose-500/20 border-rose-500/50 text-rose-200'
+    };
+
+    function renderWeek() {
+      const daysCount = state.week.showWeekend ? 7 : 5;
+      const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].slice(0, daysCount);
+      document.getElementById('week-days-toggle').textContent = state.week.showWeekend ? 'Mon–Sun' : 'Mon–Fri';
+      document.getElementById('week-unscheduled-sidebar').classList.toggle('hidden', !state.week.sidebarOpen);
+
+      // Unscheduled sidebar from The List
+      const unsched = state.today.list.filter(i => !i.done);
+      document.getElementById('week-unscheduled-list').innerHTML = unsched.length ? unsched.map(item => `
+        <div draggable="true" ondragstart="onDragUnscheduled(event, '${item.id}')"
+          class="p-2.5 rounded-xl bg-[#090C12]/80 border border-white/[0.08] hover:border-blue-500/50 cursor-grab active:cursor-grabbing text-xs text-white flex items-center gap-2">
+          <i data-lucide="grip-vertical" class="w-3.5 h-3.5 text-muted shrink-0"></i>
+          <span class="truncate">${escapeHTML(item.text)}</span>
+        </div>
+      `).join('') : '<div class="text-xs text-muted italic">No open items in The List.</div>';
+
+      // Build Calendar Grid (6 AM to 10 PM -> 6..21)
+      const hours = Array.from({ length: 16 }, (_, i) => i + 6);
+      const nowHour = new Date().getHours();
+
+      let html = `
+        <div class="grid border-b border-white/[0.07] bg-[#0D111A]" style="grid-template-columns: 64px repeat(${daysCount}, 1fr)">
+          <div class="p-3 text-[10px] font-mono text-muted text-right">TIME</div>
+          ${dayNames.map((d, i) => `
+            <div class="p-3 text-xs font-semibold text-center border-l border-white/[0.06] ${i === 0 ? 'text-blue-400' : 'text-white'}">${d}</div>
+          `).join('')}
+        </div>
+      `;
+
+      hours.forEach(h => {
+        const label = h === 12 ? '12 PM' : h > 12 ? `${h - 12} PM` : `${h} AM`;
+        const isNow = h === nowHour;
+        html += `<div class="grid border-b border-white/[0.05] relative" style="grid-template-columns: 64px repeat(${daysCount}, 1fr); min-height: 52px;">`;
+        html += `<div class="p-2 text-[10px] font-mono text-muted text-right pr-2.5">${label}</div>`;
+
+        for (let d = 0; d < daysCount; d++) {
+          const blocksHere = state.week.blocks.filter(b => b.day === d && b.startHour === h);
+          html += `
+            <div class="cal-slot border-l border-white/[0.05] p-1 relative transition-colors hover:bg-white/[0.02] cursor-pointer"
+              ondragover="onCalDragOver(event)" ondragleave="onCalDragLeave(event)" ondrop="onCalDrop(event, ${d}, ${h})"
+              onclick="onEmptySlotClick(event, ${d}, ${h})">
+              ${isNow ? '<div class="absolute left-0 right-0 top-1/2 h-[2px] bg-blue-500/80 pointer-events-none z-10"><span class="absolute -left-1 -top-1 w-2 h-2 rounded-full bg-blue-400"></span></div>' : ''}
+              ${blocksHere.map(b => `
+                <div draggable="true" ondragstart="onDragBlock(event, '${b.id}')" onclick="openBlockModal('${b.id}', event)"
+                  class="rounded-lg border px-2 py-1.5 text-xs font-medium cursor-grab active:cursor-grabbing shadow-md mb-1 ${CAT_STYLES[b.category] || CAT_STYLES.deep} ${b.done ? 'opacity-50 line-through' : ''}">
+                  <div class="truncate font-semibold">${escapeHTML(b.title)}</div>
+                  <div class="text-[10px] font-mono opacity-80">${b.duration}h</div>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        }
+        html += `</div>`;
+      });
+
+      document.getElementById('week-calendar-grid').innerHTML = html;
+      lucide.createIcons();
+    }
+
+    function toggleWeekend() {
+      state.week.showWeekend = !state.week.showWeekend;
+      saveState();
+      renderWeek();
+    }
+
+    function toggleWeekSidebar() {
+      state.week.sidebarOpen = !state.week.sidebarOpen;
+      saveState();
+      renderWeek();
+    }
+
+    // Drag & Drop Handlers
+    function onDragBlock(e, blockId) {
+      e.dataTransfer.setData('text/plain', JSON.stringify({ type: 'block', id: blockId }));
+    }
+
+    function onDragUnscheduled(e, listId) {
+      e.dataTransfer.setData('text/plain', JSON.stringify({ type: 'list', id: listId }));
+    }
+
+    function onCalDragOver(e) {
+      e.preventDefault();
+      e.currentTarget.classList.add('drag-over');
+    }
+
+    function onCalDragLeave(e) {
+      e.currentTarget.classList.remove('drag-over');
+    }
+
+    function onCalDrop(e, day, hour) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('drag-over');
+      try {
+        const payload = JSON.parse(e.dataTransfer.getData('text/plain'));
+        if (payload.type === 'block') {
+          const b = state.week.blocks.find(x => x.id === payload.id);
+          if (b) {
+            b.day = day;
+            b.startHour = hour;
+            saveState();
+            renderWeek();
+            showToast(`Moved "${b.title}"`, 'info');
+          }
+        } else if (payload.type === 'list') {
+          const idx = state.today.list.findIndex(x => x.id === payload.id);
+          if (idx !== -1) {
+            const [item] = state.today.list.splice(idx, 1);
+            state.week.blocks.push({
+              id: 'wb_' + Date.now(),
+              day,
+              startHour: hour,
+              duration: 1,
+              title: item.text,
+              category: 'deep',
+              done: false
+            });
+            saveState();
+            renderWeek();
+            showToast(`Scheduled "${item.text}"`, 'success');
+          }
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function onEmptySlotClick(e, day, hour) {
+      if (e.target.closest('[draggable="true"]')) return;
+      openBlockModal(null, null, day, hour);
+    }
+
+    // Block Modal
+    function populateHourSelect() {
+      const sel = document.getElementById('bm-hour');
+      if (sel.options.length) return;
+      for (let h = 6; h <= 21; h++) {
+        const opt = document.createElement('option');
+        opt.value = h;
+        opt.textContent = h === 12 ? '12:00 PM' : h > 12 ? `${h - 12}:00 PM` : `${h}:00 AM`;
+        sel.appendChild(opt);
+      }
+    }
+
+    function openBlockModal(blockId = null, e = null, defaultDay = 0, defaultHour = 9) {
+      if (e) e.stopPropagation();
+      populateHourSelect();
+      const modal = document.getElementById('block-modal');
+      const isEdit = Boolean(blockId);
+      document.getElementById('block-modal-title').textContent = isEdit ? 'Edit Time Block' : 'New Time Block';
+      document.getElementById('bm-done-btn').classList.toggle('hidden', !isEdit);
+      document.getElementById('bm-delete-btn').classList.toggle('hidden', !isEdit);
+
+      if (isEdit) {
+        const b = state.week.blocks.find(x => x.id === blockId);
+        document.getElementById('bm-id').value = b.id;
+        document.getElementById('bm-title').value = b.title;
+        document.getElementById('bm-day').value = b.day;
+        document.getElementById('bm-hour').value = b.startHour;
+        document.getElementById('bm-duration').value = b.duration;
+        document.getElementById('bm-category').value = b.category;
+      } else {
+        document.getElementById('bm-id').value = '';
+        document.getElementById('bm-title').value = '';
+        document.getElementById('bm-day').value = defaultDay;
+        document.getElementById('bm-hour').value = defaultHour;
+        document.getElementById('bm-duration').value = 1;
+        document.getElementById('bm-category').value = 'deep';
+      }
+
+      modal.classList.remove('hidden');
+      document.getElementById('bm-title').focus();
+    }
+
+    function closeBlockModal() {
+      document.getElementById('block-modal').classList.add('hidden');
+    }
+
+    function saveBlockModal(e) {
+      e.preventDefault();
+      const id = document.getElementById('bm-id').value;
+      const data = {
+        title: document.getElementById('bm-title').value.trim(),
+        day: parseInt(document.getElementById('bm-day').value, 10),
+        startHour: parseInt(document.getElementById('bm-hour').value, 10),
+        duration: parseFloat(document.getElementById('bm-duration').value),
+        category: document.getElementById('bm-category').value
+      };
+
+      if (id) {
+        const b = state.week.blocks.find(x => x.id === id);
+        if (b) Object.assign(b, data);
+      } else {
+        state.week.blocks.push({ id: 'wb_' + Date.now(), ...data, done: false });
+      }
+      saveState();
+      closeBlockModal();
+      renderWeek();
+    }
+
+    function toggleBlockModalDone() {
+      const id = document.getElementById('bm-id').value;
+      const b = state.week.blocks.find(x => x.id === id);
+      if (b) b.done = !b.done;
+      saveState();
+      closeBlockModal();
+      renderWeek();
+    }
+
+    function deleteBlockModal() {
+      const id = document.getElementById('bm-id').value;
+      state.week.blocks = state.week.blocks.filter(x => x.id !== id);
+      saveState();
+      closeBlockModal();
+      renderWeek();
+      showToast('Time block deleted', 'info');
+    }
+
+    // ==================== VIEW 3: 2027 (LIFE WHEEL & PIXELS) ====================
+    function render2027() {
+      const pillars = Object.keys(state.year2027.wheel);
+      const values = pillars.map(k => state.year2027.wheel[k]);
+      const avg = (values.reduce((a, b) => a + b, 0) / values.length).toFixed(1);
+      document.getElementById('wheel-avg-badge').textContent = `${avg} / 10`;
+
+      // Lowest pillar callout
+      let lowestKey = pillars[0], lowestVal = values[0];
+      pillars.forEach(k => {
+        if (state.year2027.wheel[k] < lowestVal) {
+          lowestVal = state.year2027.wheel[k];
+          lowestKey = k;
+        }
+      });
+      document.getElementById('wheel-lowest-text').textContent = `Lowest right now: ${lowestKey} (${lowestVal}/10). Start there.`;
+      document.getElementById('wheel-lowest-action').value = state.year2027.lowestAction || '';
+
+      // Sliders
+      document.getElementById('wheel-sliders').innerHTML = pillars.map(k => `
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="font-medium ${k === lowestKey ? 'text-amber-300' : 'text-white'}">${k}</span>
+            <span class="font-mono font-bold tabular-nums ${k === lowestKey ? 'text-amber-400' : 'text-blue-400'}">${state.year2027.wheel[k]}</span>
+          </div>
+          <input type="range" min="1" max="10" value="${state.year2027.wheel[k]}" oninput="updateWheelPillar('${k}', +this.value)" class="w-full" />
+        </div>
+      `).join('');
+
+      renderRadarChart(pillars, values);
+
+      // Theme & Quarters
+      document.getElementById('y2027-theme-input').value = state.year2027.theme;
+      document.getElementById('quarterly-milestones').innerHTML = state.year2027.quarters.map((qObj, qIdx) => `
+        <div class="p-3 rounded-xl bg-[#090C12]/60 border border-white/[0.06]">
+          <div class="text-xs font-mono font-bold text-blue-400 mb-2">${qObj.q} Milestones</div>
+          <div class="space-y-1.5">
+            ${qObj.items.map((item, iIdx) => `
+              <label class="flex items-center gap-2 text-xs cursor-pointer">
+                <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleQuarterItem(${qIdx}, ${iIdx})"
+                  class="rounded border-white/20 bg-transparent text-blue-500 focus:ring-0" />
+                <span class="${item.done ? 'task-done' : 'text-slate-200'}">${escapeHTML(item.text)}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      // 365-Day Year in Pixels
+      const pixelColors = [
+        'bg-white/[0.05] border border-white/[0.05]',
+        'bg-blue-900/70',
+        'bg-blue-700/80',
+        'bg-blue-500',
+        'bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.5)]'
+      ];
+      const start2026 = new Date('2026-01-01T00:00:00');
+      document.getElementById('pixels-grid').innerHTML = state.year2027.pixels.map((lvl, idx) => {
+        const d = new Date(start2026.getTime() + idx * 86400000);
+        const dateStr = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        return `<button onclick="cyclePixel(${idx})" title="${dateStr} · Level ${lvl}/4" class="w-3 h-3 rounded-[3px] transition-transform hover:scale-125 ${pixelColors[lvl]}"></button>`;
+      }).join('');
+    }
+
+    function renderRadarChart(labels, values) {
+      const svg = document.getElementById('life-wheel-svg');
+      const cx = 160, cy = 160, maxR = 112;
+      const n = labels.length;
+
+      let rings = '';
+      [0.25, 0.5, 0.75, 1].forEach(r => {
+        const pts = labels.map((_, i) => {
+          const angle = (Math.PI * 2 * i) / n - Math.PI / 2;
+          return `${(cx + Math.cos(angle) * maxR * r).toFixed(1)},${(cy + Math.sin(angle) * maxR * r).toFixed(1)}`;
+        }).join(' ');
+        rings += `<polygon points="${pts}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1" />`;
+      });
+
+      let axes = '';
+      let textLabels = '';
+      const dataPts = [];
+      labels.forEach((label, i) => {
+        const angle = (Math.PI * 2 * i) / n - Math.PI / 2;
+        const x2 = cx + Math.cos(angle) * maxR;
+        const y2 = cy + Math.sin(angle) * maxR;
+        axes += `<line x1="${cx}" y1="${cy}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="rgba(255,255,255,0.08)" stroke-width="1" />`;
+
+        const lx = cx + Math.cos(angle) * (maxR + 22);
+        const ly = cy + Math.sin(angle) * (maxR + 22);
+        textLabels += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#94A3B8" font-size="11" font-family="Inter, sans-serif" font-weight="600">${label}</text>`;
+
+        const rVal = (values[i] / 10) * maxR;
+        dataPts.push([cx + Math.cos(angle) * rVal, cy + Math.sin(angle) * rVal]);
+      });
+
+      const polyStr = dataPts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+      const dots = dataPts.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4" fill="#60A5FA" stroke="#090C12" stroke-width="1.5" />`).join('');
+
+      svg.innerHTML = `
+        <defs>
+          <radialGradient id="radarFill" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.45" />
+            <stop offset="100%" stop-color="#60A5FA" stop-opacity="0.18" />
+          </radialGradient>
+        </defs>
+        ${rings}
+        ${axes}
+        <polygon points="${polyStr}" fill="url(#radarFill)" stroke="#60A5FA" stroke-width="2.2" class="transition-all duration-200" />
+        ${dots}
+        ${textLabels}
+      `;
+    }
+
+    function updateWheelPillar(key, val) {
+      state.year2027.wheel[key] = val;
+      saveState();
+      render2027();
+    }
+
+    function updateLowestAction(val) {
+      state.year2027.lowestAction = val.trim();
+      saveState();
+    }
+
+    function toggleQuarterItem(qIdx, iIdx) {
+      state.year2027.quarters[qIdx].items[iIdx].done = !state.year2027.quarters[qIdx].items[iIdx].done;
+      saveState();
+      render2027();
+    }
+
+    function cyclePixel(idx) {
+      state.year2027.pixels[idx] = (state.year2027.pixels[idx] + 1) % 5;
+      saveState();
+      render2027();
+    }
+
+    // ==================== VIEW 4: MAPS (ZOOMABLE MIND MAP) ====================
+    let isPanning = false, panStartX = 0, panStartY = 0;
+
+    function initMapPanning() {
+      const canvas = document.getElementById('map-canvas');
+      canvas.addEventListener('mousedown', (e) => {
+        if (e.target.closest('.map-node')) return;
+        isPanning = true;
+        panStartX = e.clientX - state.maps.panX;
+        panStartY = e.clientY - state.maps.panY;
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!isPanning) return;
+        state.maps.panX = e.clientX - panStartX;
+        state.maps.panY = e.clientY - panStartY;
+        applyMapTransform();
+      });
+      window.addEventListener('mouseup', () => {
+        if (isPanning) {
+          isPanning = false;
+          saveState();
+        }
+      });
+    }
+
+    function applyMapTransform() {
+      const stage = document.getElementById('map-stage');
+      stage.style.transform = `translate(${state.maps.panX}px, ${state.maps.panY}px) scale(${state.maps.zoom})`;
+      document.getElementById('map-zoom-label').textContent = `${Math.round(state.maps.zoom * 100)}%`;
+    }
+
+    function zoomMap(delta) {
+      state.maps.zoom = Math.max(0.5, Math.min(1.8, +(state.maps.zoom + delta).toFixed(2)));
+      saveState();
+      applyMapTransform();
+    }
+
+    function resetMapView() {
+      state.maps.zoom = 1;
+      state.maps.panX = 0;
+      state.maps.panY = 0;
+      saveState();
+      applyMapTransform();
+    }
+
+    function renderMaps() {
+      const nodes = state.maps.nodes;
+      const curId = state.maps.currentNodeId;
+      const centerNode = nodes[curId] || nodes.root;
+
+      // Breadcrumbs
+      const trail = [];
+      let ptr = centerNode;
+      while (ptr) {
+        trail.unshift(ptr);
+        ptr = ptr.parentId ? nodes[ptr.parentId] : null;
+      }
+      document.getElementById('map-breadcrumbs').innerHTML = trail.map((n, idx) => `
+        <button onclick="focusMapNode('${n.id}')" class="px-2 py-1 rounded-md transition-colors ${
+          idx === trail.length - 1 ? 'bg-blue-500/20 text-blue-300 font-semibold' : 'text-muted hover:text-white'
+        }">${escapeHTML(n.label)}</button>
+        ${idx < trail.length - 1 ? '<span class="text-slate-600">/</span>' : ''}
+      `).join('');
+
+      const canvas = document.getElementById('map-canvas');
+      const W = canvas.clientWidth || 900;
+      const H = canvas.clientHeight || 540;
+      const cx = W / 2;
+      const cy = H / 2;
+      const radius = Math.min(W, H) * 0.34;
+
+      const children = (centerNode.children || []).map(id => nodes[id]).filter(Boolean);
+      const svgEl = document.getElementById('map-svg');
+      const layer = document.getElementById('map-nodes-layer');
+
+      let pathsHTML = '';
+      let nodesHTML = `
+        <div class="map-node group absolute -translate-x-1/2 -translate-y-1/2 px-6 py-4 rounded-2xl bg-gradient-to-br from-blue-600/30 to-cyan-500/15 border border-blue-400/60 glow-blue-strong text-center min-w-[150px] z-10"
+          style="left: ${cx}px; top: ${cy}px;">
+          <div class="text-sm sm:text-base font-bold text-white">${escapeHTML(centerNode.label)}</div>
+          <div class="text-[10px] font-mono text-blue-300 mt-0.5">${children.length} branches</div>
+          <div class="opacity-0 group-hover:opacity-100 absolute -top-3 right-1 flex gap-1 transition-opacity">
+            <button onclick="openMapNodeModal('edit', '${centerNode.id}', event)" class="p-1 rounded-md bg-[#11151E] border border-white/15 text-blue-300 hover:text-white"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+          </div>
+        </div>
+      `;
+
+      children.forEach((child, i) => {
+        const angle = (Math.PI * 2 * i) / children.length - Math.PI / 2;
+        const nx = cx + Math.cos(angle) * radius;
+        const ny = cy + Math.sin(angle) * radius;
+        const mx = (cx + nx) / 2;
+        const my = (cy + ny) / 2 - 18;
+
+        pathsHTML += `<path d="M ${cx} ${cy} Q ${mx} ${my} ${nx} ${ny}" fill="none" stroke="${child.done ? 'rgba(16,185,129,0.5)' : 'rgba(96,165,250,0.35)'}" stroke-width="2" />`;
+
+        nodesHTML += `
+          <div onclick="focusMapNode('${child.id}')"
+            class="map-node group absolute -translate-x-1/2 -translate-y-1/2 px-4 py-2.5 rounded-xl bg-[#11151E] border cursor-pointer transition-all hover:scale-105 min-w-[115px] text-center ${
+              child.done ? 'border-emerald-500/50 text-emerald-300' : 'border-white/[0.12] hover:border-blue-400/60 text-white'
+            }"
+            style="left: ${nx}px; top: ${ny}px;">
+            <div class="text-xs sm:text-sm font-semibold">${escapeHTML(child.label)}</div>
+            <div class="text-[10px] font-mono text-muted mt-0.5">${(child.children || []).length} sub-nodes</div>
+            <div class="opacity-0 group-hover:opacity-100 absolute -top-3 -right-2 flex gap-1 transition-opacity">
+              <button onclick="toggleMapNodeDone('${child.id}', event)" title="Toggle Done" class="p-1 rounded-md bg-[#090C12] border border-white/15 text-emerald-400"><i data-lucide="check" class="w-3 h-3"></i></button>
+              <button onclick="openMapNodeModal('edit', '${child.id}', event)" title="Edit" class="p-1 rounded-md bg-[#090C12] border border-white/15 text-blue-300"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+              <button onclick="deleteMapNode('${child.id}', event)" title="Delete" class="p-1 rounded-md bg-[#090C12] border border-white/15 text-rose-400"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+            </div>
+          </div>
+        `;
+      });
+
+      svgEl.innerHTML = pathsHTML;
+      layer.innerHTML = nodesHTML;
+      applyMapTransform();
+      lucide.createIcons();
+    }
+
+    function focusMapNode(id) {
+      state.maps.currentNodeId = id;
+      state.maps.panX = 0;
+      state.maps.panY = 0;
+      saveState();
+      renderMaps();
+    }
+
+    function toggleMapNodeDone(id, e) {
+      e.stopPropagation();
+      if (state.maps.nodes[id]) state.maps.nodes[id].done = !state.maps.nodes[id].done;
+      saveState();
+      renderMaps();
+    }
+
+    function deleteMapNode(id, e) {
+      e.stopPropagation();
+      const node = state.maps.nodes[id];
+      if (!node || !node.parentId) return;
+      const parent = state.maps.nodes[node.parentId];
+      if (parent) parent.children = parent.children.filter(c => c !== id);
+      delete state.maps.nodes[id];
+      saveState();
+      renderMaps();
+    }
+
+    function openMapNodeModal(mode, nodeId = null, e = null) {
+      if (e) e.stopPropagation();
+      document.getElementById('mm-mode').value = mode;
+      document.getElementById('mm-node-id').value = nodeId || state.maps.currentNodeId;
+      document.getElementById('map-modal-title').textContent = mode === 'add' ? 'Add Child Node' : 'Edit Node';
+      document.getElementById('mm-label').value = mode === 'edit' ? state.maps.nodes[nodeId].label : '';
+      document.getElementById('map-node-modal').classList.remove('hidden');
+      document.getElementById('mm-label').focus();
+    }
+
+    function closeMapNodeModal() {
+      document.getElementById('map-node-modal').classList.add('hidden');
+    }
+
+    function saveMapNodeModal(e) {
+      e.preventDefault();
+      const mode = document.getElementById('mm-mode').value;
+      const targetId = document.getElementById('mm-node-id').value;
+      const label = document.getElementById('mm-label').value.trim();
+      if (!label) return;
+
+      if (mode === 'add') {
+        const newId = 'n_' + Date.now();
+        state.maps.nodes[newId] = { id: newId, label, done: false, parentId: targetId, children: [] };
+        state.maps.nodes[targetId].children.push(newId);
+      } else {
+        state.maps.nodes[targetId].label = label;
+      }
+      saveState();
+      closeMapNodeModal();
+      renderMaps();
+    }
+
+    // ==================== VIEW 5: ME (PROFILE, ANALYTICS & DATA) ====================
+    function renderMe() {
+      const tasksDone = state.today.top3.filter(t => t.done).length + state.today.plan.filter(p => p.done).length + state.today.list.filter(l => l.done).length;
+      const activeHabits = state.today.habits.length;
+      const bestStreak = state.today.streaks.reduce((max, s) => Math.max(max, s.days), 0);
+      const moodEnergy = `${state.today.checkin.mood}/5 · ${state.today.checkin.energy}/5`;
+
+      const cards = [
+        { label: 'Tasks Completed', val: tasksDone, icon: 'check-square', color: 'text-blue-400' },
+        { label: 'Active Habits', val: activeHabits, icon: 'repeat', color: 'text-emerald-400' },
+        { label: 'Best Streak', val: `${bestStreak}d`, icon: 'flame', color: 'text-rose-400' },
+        { label: 'Mood & Energy', val: moodEnergy, icon: 'activity', color: 'text-amber-400' },
+        { label: 'Focus Logged', val: `${state.profile.focusMinutes}m`, icon: 'timer', color: 'text-cyan-400' }
+      ];
+
+      document.getElementById('me-metrics-grid').innerHTML = cards.map(c => `
+        <div class="bento-card p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] text-muted">${c.label}</span>
+            <i data-lucide="${c.icon}" class="w-4 h-4 ${c.color}"></i>
+          </div>
+          <div class="text-2xl font-bold font-mono tabular-nums text-white">${c.val}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('me-name-input').value = state.profile.name;
+      document.getElementById('me-water-input').value = state.profile.targets.water;
+      document.getElementById('me-reading-input').value = state.profile.targets.reading;
+      document.getElementById('me-move-input').value = state.profile.targets.move;
+      document.getElementById('me-sleep-input').value = state.profile.targets.sleep;
+      lucide.createIcons();
+    }
+
+    function updateProfileField(key, val) {
+      state.profile[key] = val.trim() || 'Alex';
+      saveState();
+      showToast('Profile updated', 'success');
+    }
+
+    function updateTarget(key, val) {
+      if (!val || val <= 0) return;
+      state.profile.targets[key] = val;
+      saveState();
+      showToast('Daily target updated', 'success');
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `not-another-planner-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON backup exported', 'success');
+    }
+
+    function importBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed && parsed.today && parsed.year2027) {
+            state = parsed;
+            saveState();
+            switchView(state.activeView || 'today');
+            showToast('Backup imported successfully', 'success');
+          } else {
+            showToast('Invalid backup file format', 'warn');
+          }
+        } catch (err) {
+          showToast('Could not parse JSON file', 'warn');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function openResetModal() { document.getElementById('reset-modal').classList.remove('hidden'); }
+    function closeResetModal() { document.getElementById('reset-modal').classList.add('hidden'); }
+    function confirmResetDemo() {
+      state = getDemoState();
+      saveState();
+      closeResetModal();
+      switchView('today');
+      showToast('Reset to demo data complete', 'info');
+    }
+
+    // ==================== FLOATING FOCUS TIMER ====================
+    let focusTotalSec = 25 * 60;
+    let focusRemainingSec = 25 * 60;
+    let focusInterval = null;
+    let focusRunning = false;
+
+    function toggleFocusTimer() {
+      document.getElementById('focus-timer-overlay').classList.toggle('hidden');
+    }
+
+    function startFocusForTask(title) {
+      document.getElementById('focus-task-label').textContent = title;
+      document.getElementById('focus-timer-overlay').classList.remove('hidden');
+      if (!focusRunning) toggleFocusRun();
+    }
+
+    function setFocusPreset(mins) {
+      pauseFocus();
+      focusTotalSec = mins * 60;
+      focusRemainingSec = focusTotalSec;
+      updateFocusDisplay();
+    }
+
+    function setCustomFocusPreset() {
+      const val = parseInt(document.getElementById('focus-custom-min').value, 10);
+      if (val && val > 0 && val <= 180) {
+        setFocusPreset(val);
+        document.getElementById('focus-custom-min').value = '';
+      }
+    }
+
+    function updateFocusDisplay() {
+      const m = Math.floor(focusRemainingSec / 60).toString().padStart(2, '0');
+      const s = (focusRemainingSec % 60).toString().padStart(2, '0');
+      const str = `${m}:${s}`;
+      document.getElementById('focus-time-display').textContent = str;
+      document.getElementById('nav-timer-label').textContent = focusRunning ? str : 'Focus';
+    }
+
+    function toggleFocusRun() {
+      if (focusRunning) {
+        pauseFocus();
+      } else {
+        focusRunning = true;
+        document.getElementById('focus-start-btn').textContent = 'Pause';
+        document.getElementById('nav-timer-dot').classList.add('animate-ping');
+        focusInterval = setInterval(() => {
+          focusRemainingSec--;
+          updateFocusDisplay();
+          if (focusRemainingSec <= 0) {
+            pauseFocus();
+            const loggedMins = Math.round(focusTotalSec / 60);
+            state.profile.focusMinutes += loggedMins;
+            saveState();
+            showToast(`Focus session complete! +${loggedMins}m logged.`, 'success');
+            focusRemainingSec = focusTotalSec;
+            updateFocusDisplay();
+          }
+        }, 1000);
+      }
+    }
+
+    function pauseFocus() {
+      focusRunning = false;
+      clearInterval(focusInterval);
+      document.getElementById('focus-start-btn').textContent = 'Start';
+      document.getElementById('nav-timer-dot').classList.remove('animate-ping');
+      updateFocusDisplay();
+    }
+
+    function resetFocusTimer() {
+      pauseFocus();
+      focusRemainingSec = focusTotalSec;
+      updateFocusDisplay();
+    }
+
+    // ==================== INITIALIZE ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      initMapPanning();
+      switchView(state.activeView || 'today');
+      updateFocusDisplay();
+    });
+  </script>
+</body>
+</html>

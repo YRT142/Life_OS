@@ -1,0 +1,76 @@
+# DEPLOYMENT.md — Deploy Life OS 2.0 in Under 5 Minutes
+
+Follow these steps to give every user their own private, cloud-synced, installable **Not Another Planner — Life OS 2.0** account on free tiers.
+
+---
+
+## Step 1: Create a Free Supabase Project & Run the Database Schema
+
+1. Go to [https://supabase.com](https://supabase.com) and sign in (free tier works great).
+2. Click **New Project**, choose a name (e.g., `life-os-prod`), a strong database password, and a region close to your users.
+3. Once the project is ready, open **SQL Editor** in the left sidebar and click **New query**.
+4. Open [`supabase/schema.sql`](./supabase/schema.sql), copy the **entire** contents, paste into the SQL Editor, and click **Run**.
+   - This creates `public.profiles` and `public.user_life_os_state`, enables **Row-Level Security (RLS)** so users can only access their own rows, and sets up auto-profile and `updated_at` triggers.
+5. Go to **Project Settings → API** and copy:
+   - **Project URL** (`VITE_SUPABASE_URL`)
+   - **anon / public key** (`VITE_SUPABASE_ANON_KEY`) — *never* use the `service_role` key on the frontend!
+
+---
+
+## Step 2: Configure Authentication & Redirect URLs
+
+1. In Supabase, go to **Authentication → Providers**:
+   - **Email** is enabled by default (supports Email+Password and Magic Link).
+   - *(Optional)* **Google OAuth:** Enable **Google**, paste your Google Cloud OAuth Client ID & Secret, and add the Supabase callback URL shown on that screen to your Google Cloud Console.
+2. Go to **Authentication → URL Configuration**:
+   - Set **Site URL** to your live domain (e.g., `https://your-life-os.vercel.app`).
+   - Under **Redirect URLs**, add:
+     - `http://localhost:5173/**` (for local testing)
+     - `https://your-life-os.vercel.app/**` (for production)
+     - `https://*.vercel.app/**` *(optional, for preview deploys)*
+
+---
+
+## Step 3: Deploy to Vercel or Netlify
+
+### Option A — Vercel (Recommended)
+1. Push this repository to GitHub/GitLab/Bitbucket.
+2. Go to [https://vercel.com/new](https://vercel.com/new) and import the repo.
+3. Framework Preset will auto-detect **Vite** (`Build Command: npm run build`, `Output Directory: dist`).
+4. Expand **Environment Variables** and add:
+   - `VITE_SUPABASE_URL` = your Supabase Project URL
+   - `VITE_SUPABASE_ANON_KEY` = your Supabase anon public key
+5. Click **Deploy**. `vercel.json` automatically configures SPA fallback rewrites and security headers.
+
+### Option B — Netlify
+1. Push this repository to GitHub and open [https://app.netlify.com](https://app.netlify.com).
+2. Click **Add new site → Import an existing project**.
+3. `netlify.toml` auto-configures the build command, publish directory (`dist`), SPA fallback, and security headers.
+4. Go to **Site settings → Environment variables** and add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+5. Click **Deploy site**.
+
+---
+
+## Step 4: Test Local Development
+
+```bash
+cp .env.example .env.local
+# Fill in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (optional — Guest Mode works without them!)
+npm install
+npm run dev
+```
+
+---
+
+## Step 5: Verify Multi-User Privacy & Isolation
+
+1. Open your live URL in **Browser Window A** (normal):
+   - Sign up as `user1@example.com`.
+   - Add a task (e.g., `"Private User 1 Task"`) and log water.
+   - Verify the top bar badge reads **Synced**.
+2. Open your live URL in **Browser Window B** (incognito):
+   - Sign up as `user2@example.com`.
+   - Confirm you see a **clean slate** — `"Private User 1 Task"` is NOT visible.
+   - Add `"Private User 2 Task"`.
+3. Refresh Window A and Window B: each user sees only their own private data.
+4. Sign in as `user1@example.com` on your phone (and tap **Add to Home Screen** to install the PWA) — your exact progress appears instantly!

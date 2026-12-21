@@ -1,0 +1,998 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
+import type {
+  CalendarBlock,
+  EisenhowerQuadrant,
+  LifeOSState,
+  LifeWheelPillar,
+  PlanItem,
+  ProfileTargets,
+  TaskCategory,
+  TaskItem,
+  TaskStatus,
+  ToastItem,
+  ToastType,
+  WorkspaceView,
+} from '../types/lifeos';
+import { getCleanState, getSampleState } from '../lib/defaults';
+import { loadInitialState, normalizeToV2, saveStateToLocal } from '../lib/migration';
+import { createId, formatShortDate, getTodayKey } from '../lib/utils';
+
+export type LifeOSAction =
+  | { type: 'SET_STATE'; payload: LifeOSState; preserveTimestamp?: boolean }
+  | { type: 'SET_VIEW'; view: WorkspaceView }
+  | { type: 'SET_ONBOARDED'; value: boolean }
+  | { type: 'LOAD_SAMPLE_TEMPLATE' }
+  | { type: 'RESET_CLEAN' }
+  | { type: 'UPDATE_PROFILE_NAME'; name: string }
+  | { type: 'UPDATE_TARGET'; key: keyof ProfileTargets; value: number }
+  | { type: 'TOGGLE_TOP3'; id: string }
+  | { type: 'EDIT_TOP3'; id: string; text: string }
+  | { type: 'ADD_PLAN_ITEM'; item: PlanItem }
+  | { type: 'TOGGLE_PLAN_ITEM'; id: string }
+  | { type: 'DELETE_PLAN_ITEM'; id: string }
+  | { type: 'ADD_BRAIN_DUMP'; plan: PlanItem[]; blocks: CalendarBlock[]; tasks: TaskItem[] }
+  | { type: 'UPDATE_WATER'; delta: number }
+  | { type: 'RESET_WATER' }
+  | { type: 'UNDO_WATER' }
+  | { type: 'SELECT_SLEEP_DAY'; index: number }
+  | { type: 'ADJUST_SLEEP'; delta: number }
+  | { type: 'UPDATE_MOVE'; delta: number }
+  | { type: 'ADD_HABIT'; name: string; category?: TaskCategory }
+  | { type: 'TOGGLE_HABIT_DAY'; id: string; dayIndex: number }
+  | { type: 'DELETE_HABIT'; id: string }
+  | { type: 'UPDATE_BOOK_TITLE'; book: string }
+  | { type: 'LOG_READING'; pages: number }
+  | { type: 'SET_CHECKIN'; key: 'mood' | 'energy'; value: number }
+  | { type: 'ADD_STREAK'; name: string; milestone?: number }
+  | { type: 'INC_STREAK'; id: string }
+  | { type: 'SLIP_STREAK'; id: string }
+  | { type: 'DELETE_STREAK'; id: string }
+  | { type: 'ADD_JOURNAL'; text: string }
+  | { type: 'DELETE_JOURNAL'; id: string }
+  | { type: 'LOG_FOCUS_SESSION'; minutes: number; taskTitle: string }
+  | { type: 'ADD_TASK'; task: TaskItem }
+  | { type: 'UPDATE_TASK'; id: string; patch: Partial<TaskItem> }
+  | { type: 'TOGGLE_TASK'; id: string }
+  | { type: 'DELETE_TASK'; id: string }
+  | { type: 'MOVE_TASK_STATUS'; id: string; status: TaskStatus }
+  | { type: 'MOVE_TASK_QUADRANT'; id: string; quadrant: EisenhowerQuadrant }
+  | { type: 'SCHEDULE_TASK_TODAY'; id: string; time?: string; hour?: number; duration?: string }
+  | { type: 'SCHEDULE_TASK_WEEK'; taskId: string; day: number; startHour: number }
+  | { type: 'TOGGLE_WEEKEND' }
+  | { type: 'TOGGLE_WEEK_SIDEBAR' }
+  | { type: 'ADD_BLOCK'; block: CalendarBlock }
+  | { type: 'UPDATE_BLOCK'; id: string; patch: Partial<CalendarBlock> }
+  | { type: 'DELETE_BLOCK'; id: string }
+  | { type: 'UPDATE_THEME'; theme: string }
+  | { type: 'UPDATE_NORTH_STAR'; northStar: string }
+  | { type: 'UPDATE_WHEEL'; pillar: LifeWheelPillar; value: number }
+  | { type: 'UPDATE_LOWEST_ACTION'; text: string }
+  | { type: 'CYCLE_PIXEL'; index: number }
+  | { type: 'TOGGLE_QUARTER_ITEM'; quarterId: string; itemId: string }
+  | { type: 'ADD_QUARTER_ITEM'; quarterId: string; text: string }
+  | { type: 'DELETE_QUARTER_ITEM'; quarterId: string; itemId: string }
+  | { type: 'ADD_CASCADE_ACTION'; quarterId: string; itemId: string; text: string }
+  | { type: 'TOGGLE_CASCADE_ACTION'; quarterId: string; itemId: string; actionId: string }
+  | { type: 'DELETE_CASCADE_ACTION'; quarterId: string; itemId: string; actionId: string }
+  | { type: 'SET_MAP_CURRENT'; nodeId: string }
+  | { type: 'SET_MAP_VIEW'; zoom?: number; panX?: number; panY?: number }
+  | { type: 'ADD_MAP_NODE'; parentId: string; label: string }
+  | { type: 'EDIT_MAP_NODE'; nodeId: string; label: string }
+  | { type: 'TOGGLE_MAP_NODE_DONE'; nodeId: string }
+  | { type: 'MOVE_MAP_NODE'; nodeId: string; offsetX: number; offsetY: number }
+  | { type: 'RESET_MAP_OFFSETS'; nodeId: string }
+  | { type: 'DELETE_MAP_NODE'; nodeId: string }
+  | { type: 'MARK_SYNCED'; syncedAt: string };
+
+function touch(state: LifeOSState): LifeOSState {
+  return {
+    ...state,
+    meta: {
+      ...state.meta,
+      updatedAt: new Date().toISOString(),
+    },
+  };
+}
+
+function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
+  const nowIso = new Date().toISOString();
+  const todayKey = getTodayKey();
+
+  switch (action.type) {
+    case 'SET_STATE':
+      return action.preserveTimestamp ? action.payload : touch(action.payload);
+
+    case 'SET_VIEW':
+      return touch({ ...state, activeView: action.view });
+
+    case 'SET_ONBOARDED':
+      return touch({
+        ...state,
+        meta: { ...state.meta, onboarded: action.value },
+      });
+
+    case 'LOAD_SAMPLE_TEMPLATE': {
+      const sample = getSampleState(state.profile.name !== 'Explorer' ? state.profile.name : 'Alex');
+      return touch({ ...sample, activeView: state.activeView });
+    }
+
+    case 'RESET_CLEAN': {
+      const clean = getCleanState(state.profile.name);
+      clean.meta.onboarded = true;
+      return touch(clean);
+    }
+
+    case 'UPDATE_PROFILE_NAME':
+      return touch({
+        ...state,
+        profile: { ...state.profile, name: action.name.trim() || 'Explorer' },
+      });
+
+    case 'UPDATE_TARGET':
+      return touch({
+        ...state,
+        profile: {
+          ...state.profile,
+          targets: {
+            ...state.profile.targets,
+            [action.key]: Math.max(1, action.value),
+          },
+        },
+      });
+
+    case 'TOGGLE_TOP3':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          top3: state.today.top3.map((t) => (t.id === action.id ? { ...t, done: !t.done } : t)),
+        },
+      });
+
+    case 'EDIT_TOP3':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          top3: state.today.top3.map((t) => (t.id === action.id ? { ...t, text: action.text } : t)),
+        },
+      });
+
+    case 'ADD_PLAN_ITEM': {
+      const plan = [...state.today.plan, action.item].sort((a, b) => a.hour - b.hour);
+      return touch({ ...state, today: { ...state.today, plan } });
+    }
+
+    case 'TOGGLE_PLAN_ITEM':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          plan: state.today.plan.map((p) => (p.id === action.id ? { ...p, done: !p.done } : p)),
+        },
+      });
+
+    case 'DELETE_PLAN_ITEM':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          plan: state.today.plan.filter((p) => p.id !== action.id),
+        },
+      });
+
+    case 'ADD_BRAIN_DUMP':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          plan: [...state.today.plan, ...action.plan].sort((a, b) => a.hour - b.hour),
+        },
+        week: {
+          ...state.week,
+          blocks: [...state.week.blocks, ...action.blocks],
+        },
+        tasks: [...action.tasks, ...state.tasks],
+      });
+
+    case 'UPDATE_WATER': {
+      const goal = state.profile.targets.water || 8;
+      const next = Math.max(0, Math.min(goal + 6, state.today.water + action.delta));
+      if (next === state.today.water) return state;
+      const actualDelta = next - state.today.water;
+      const entry = {
+        id: createId('wh'),
+        timestamp: nowIso,
+        amount: actualDelta,
+        ml: actualDelta * (state.profile.targets.waterMlPerGlass || 250),
+      };
+      const crossedGoal = state.today.water < goal && next >= goal;
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          water: next,
+          waterHistory: [entry, ...state.today.waterHistory].slice(0, 40),
+          waterStreak: crossedGoal ? state.today.waterStreak + 1 : state.today.waterStreak,
+        },
+      });
+    }
+
+    case 'UNDO_WATER': {
+      if (state.today.waterHistory.length === 0) return state;
+      const [latest, ...rest] = state.today.waterHistory;
+      const next = Math.max(0, state.today.water - latest.amount);
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          water: next,
+          waterHistory: rest,
+        },
+      });
+    }
+
+    case 'RESET_WATER':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          water: 0,
+          waterHistory: [],
+        },
+      });
+
+    case 'SELECT_SLEEP_DAY':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          sleep: { ...state.today.sleep, selectedIndex: Math.max(0, Math.min(6, action.index)) },
+        },
+      });
+
+    case 'ADJUST_SLEEP': {
+      const idx = state.today.sleep.selectedIndex;
+      const nextDays = [...state.today.sleep.days];
+      nextDays[idx] = Math.max(0, Math.min(14, Number((nextDays[idx] + action.delta).toFixed(1))));
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          sleep: { ...state.today.sleep, days: nextDays },
+        },
+      });
+    }
+
+    case 'UPDATE_MOVE':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          move: Math.max(0, state.today.move + action.delta),
+        },
+      });
+
+    case 'ADD_HABIT':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          habits: [
+            ...state.today.habits,
+            {
+              id: createId('h'),
+              name: action.name.trim(),
+              streak: [false, false, false, false, false, false, false],
+              category: action.category ?? 'health',
+            },
+          ],
+        },
+      });
+
+    case 'TOGGLE_HABIT_DAY':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          habits: state.today.habits.map((h) => {
+            if (h.id !== action.id) return h;
+            const nextStreak = [...h.streak];
+            nextStreak[action.dayIndex] = !nextStreak[action.dayIndex];
+            return { ...h, streak: nextStreak };
+          }),
+        },
+      });
+
+    case 'DELETE_HABIT':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          habits: state.today.habits.filter((h) => h.id !== action.id),
+        },
+      });
+
+    case 'UPDATE_BOOK_TITLE':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          reading: { ...state.today.reading, book: action.book },
+        },
+      });
+
+    case 'LOG_READING':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          reading: {
+            ...state.today.reading,
+            pagesToday: Math.max(0, state.today.reading.pagesToday + action.pages),
+            pagesWeek: Math.max(0, state.today.reading.pagesWeek + action.pages),
+          },
+        },
+      });
+
+    case 'SET_CHECKIN': {
+      const nextCheckin = { ...state.today.checkin, [action.key]: action.value };
+      const existingIdx = state.today.checkinHistory.findIndex((c) => c.date === todayKey);
+      const nextHistory = [...state.today.checkinHistory];
+      if (existingIdx >= 0) {
+        nextHistory[existingIdx] = { date: todayKey, ...nextCheckin };
+      } else {
+        nextHistory.push({ date: todayKey, ...nextCheckin });
+      }
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          checkin: nextCheckin,
+          checkinHistory: nextHistory.slice(-30),
+        },
+      });
+    }
+
+    case 'ADD_STREAK':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          streaks: [
+            ...state.today.streaks,
+            { id: createId('s'), name: action.name.trim(), days: 0, milestone: action.milestone ?? 30 },
+          ],
+        },
+      });
+
+    case 'INC_STREAK':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          streaks: state.today.streaks.map((s) => (s.id === action.id ? { ...s, days: s.days + 1 } : s)),
+        },
+      });
+
+    case 'SLIP_STREAK':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          streaks: state.today.streaks.map((s) => (s.id === action.id ? { ...s, days: 0 } : s)),
+        },
+      });
+
+    case 'DELETE_STREAK':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          streaks: state.today.streaks.filter((s) => s.id !== action.id),
+        },
+      });
+
+    case 'ADD_JOURNAL':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          journal: [
+            { id: createId('j'), date: formatShortDate(), isoDate: todayKey, text: action.text.trim() },
+            ...state.today.journal,
+          ],
+        },
+      });
+
+    case 'DELETE_JOURNAL':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          journal: state.today.journal.filter((j) => j.id !== action.id),
+        },
+      });
+
+    case 'LOG_FOCUS_SESSION':
+      return touch({
+        ...state,
+        profile: {
+          ...state.profile,
+          focusMinutes: state.profile.focusMinutes + action.minutes,
+        },
+        today: {
+          ...state.today,
+          focusHistory: [
+            {
+              id: createId('f'),
+              date: todayKey,
+              minutes: action.minutes,
+              taskTitle: action.taskTitle,
+              completedAt: nowIso,
+            },
+            ...state.today.focusHistory,
+          ].slice(0, 100),
+        },
+      });
+
+    case 'ADD_TASK':
+      return touch({ ...state, tasks: [action.task, ...state.tasks] });
+
+    case 'UPDATE_TASK':
+      return touch({
+        ...state,
+        tasks: state.tasks.map((t) => {
+          if (t.id !== action.id) return t;
+          const next = { ...t, ...action.patch };
+          if (action.patch.status === 'done') {
+            next.done = true;
+            next.completedAt = next.completedAt ?? nowIso;
+          } else if (action.patch.status) {
+            next.done = false;
+            next.completedAt = undefined;
+          }
+          return next;
+        }),
+      });
+
+    case 'TOGGLE_TASK':
+      return touch({
+        ...state,
+        tasks: state.tasks.map((t) => {
+          if (t.id !== action.id) return t;
+          const done = !t.done;
+          return {
+            ...t,
+            done,
+            status: done ? 'done' : 'todo',
+            completedAt: done ? nowIso : undefined,
+          };
+        }),
+      });
+
+    case 'DELETE_TASK':
+      return touch({ ...state, tasks: state.tasks.filter((t) => t.id !== action.id) });
+
+    case 'MOVE_TASK_STATUS':
+      return touch({
+        ...state,
+        tasks: state.tasks.map((t) => {
+          if (t.id !== action.id) return t;
+          const done = action.status === 'done';
+          return {
+            ...t,
+            status: action.status,
+            done,
+            completedAt: done ? t.completedAt ?? nowIso : undefined,
+          };
+        }),
+      });
+
+    case 'MOVE_TASK_QUADRANT':
+      return touch({
+        ...state,
+        tasks: state.tasks.map((t) => (t.id === action.id ? { ...t, quadrant: action.quadrant } : t)),
+      });
+
+    case 'SCHEDULE_TASK_TODAY': {
+      const target = state.tasks.find((t) => t.id === action.id);
+      if (!target) return state;
+      const planItem: PlanItem = {
+        id: createId('p'),
+        time: action.time ?? '4:00pm',
+        hour: action.hour ?? 16,
+        duration: action.duration ?? (target.estimateMin ? `${target.estimateMin}m` : '45m'),
+        title: target.text,
+        category: target.category,
+        done: false,
+      };
+      return touch({
+        ...state,
+        tasks: state.tasks.filter((t) => t.id !== action.id),
+        today: {
+          ...state.today,
+          plan: [...state.today.plan, planItem].sort((a, b) => a.hour - b.hour),
+        },
+      });
+    }
+
+    case 'SCHEDULE_TASK_WEEK': {
+      const target = state.tasks.find((t) => t.id === action.taskId);
+      if (!target) return state;
+      const block: CalendarBlock = {
+        id: createId('wb'),
+        day: action.day,
+        startHour: action.startHour,
+        duration: target.estimateMin ? Math.max(0.5, Math.round((target.estimateMin / 60) * 2) / 2) : 1,
+        title: target.text,
+        category: target.category,
+        done: false,
+      };
+      return touch({
+        ...state,
+        tasks: state.tasks.filter((t) => t.id !== action.taskId),
+        week: { ...state.week, blocks: [...state.week.blocks, block] },
+      });
+    }
+
+    case 'TOGGLE_WEEKEND':
+      return touch({
+        ...state,
+        week: { ...state.week, showWeekend: !state.week.showWeekend },
+      });
+
+    case 'TOGGLE_WEEK_SIDEBAR':
+      return touch({
+        ...state,
+        week: { ...state.week, sidebarOpen: !state.week.sidebarOpen },
+      });
+
+    case 'ADD_BLOCK':
+      return touch({
+        ...state,
+        week: { ...state.week, blocks: [...state.week.blocks, action.block] },
+      });
+
+    case 'UPDATE_BLOCK':
+      return touch({
+        ...state,
+        week: {
+          ...state.week,
+          blocks: state.week.blocks.map((b) => (b.id === action.id ? { ...b, ...action.patch } : b)),
+        },
+      });
+
+    case 'DELETE_BLOCK':
+      return touch({
+        ...state,
+        week: { ...state.week, blocks: state.week.blocks.filter((b) => b.id !== action.id) },
+      });
+
+    case 'UPDATE_THEME':
+      return touch({
+        ...state,
+        year2027: { ...state.year2027, theme: action.theme.trim().toUpperCase() || 'FOCUS' },
+      });
+
+    case 'UPDATE_NORTH_STAR':
+      return touch({
+        ...state,
+        year2027: { ...state.year2027, northStar: action.northStar },
+      });
+
+    case 'UPDATE_WHEEL':
+      return touch({
+        ...state,
+        year2027: {
+          ...state.year2027,
+          wheel: { ...state.year2027.wheel, [action.pillar]: action.value },
+        },
+      });
+
+    case 'UPDATE_LOWEST_ACTION':
+      return touch({
+        ...state,
+        year2027: { ...state.year2027, lowestAction: action.text },
+      });
+
+    case 'CYCLE_PIXEL': {
+      const nextPixels = [...state.year2027.pixels];
+      nextPixels[action.index] = ((nextPixels[action.index] ?? 0) + 1) % 5;
+      return touch({
+        ...state,
+        year2027: { ...state.year2027, pixels: nextPixels },
+      });
+    }
+
+    case 'TOGGLE_QUARTER_ITEM':
+      return touch({
+        ...state,
+        year2027: {
+          ...state.year2027,
+          quarters: state.year2027.quarters.map((q) =>
+            q.id === action.quarterId
+              ? {
+                  ...q,
+                  items: q.items.map((it) =>
+                    it.id === action.itemId ? { ...it, done: !it.done } : it
+                  ),
+                }
+              : q
+          ),
+        },
+      });
+
+    case 'ADD_QUARTER_ITEM':
+      return touch({
+        ...state,
+        year2027: {
+          ...state.year2027,
+          quarters: state.year2027.quarters.map((q) =>
+            q.id === action.quarterId
+              ? {
+                  ...q,
+                  items: [...q.items, { id: createId('qi'), text: action.text.trim(), done: false, actions: [] }],
+                }
+              : q
+          ),
+        },
+      });
+
+    case 'DELETE_QUARTER_ITEM':
+      return touch({
+        ...state,
+        year2027: {
+          ...state.year2027,
+          quarters: state.year2027.quarters.map((q) =>
+            q.id === action.quarterId
+              ? { ...q, items: q.items.filter((it) => it.id !== action.itemId) }
+              : q
+          ),
+        },
+      });
+
+    case 'ADD_CASCADE_ACTION':
+      return touch({
+        ...state,
+        year2027: {
+          ...state.year2027,
+          quarters: state.year2027.quarters.map((q) =>
+            q.id === action.quarterId
+              ? {
+                  ...q,
+                  items: q.items.map((it) =>
+                    it.id === action.itemId
+                      ? {
+                          ...it,
+                          actions: [
+                            ...(it.actions ?? []),
+                            { id: createId('qa'), text: action.text.trim(), done: false },
+                          ],
+                        }
+                      : it
+                  ),
+                }
+              : q
+          ),
+        },
+      });
+
+    case 'TOGGLE_CASCADE_ACTION':
+      return touch({
+        ...state,
+        year2027: {
+          ...state.year2027,
+          quarters: state.year2027.quarters.map((q) =>
+            q.id === action.quarterId
+              ? {
+                  ...q,
+                  items: q.items.map((it) =>
+                    it.id === action.itemId
+                      ? {
+                          ...it,
+                          actions: (it.actions ?? []).map((a) =>
+                            a.id === action.actionId ? { ...a, done: !a.done } : a
+                          ),
+                        }
+                      : it
+                  ),
+                }
+              : q
+          ),
+        },
+      });
+
+    case 'DELETE_CASCADE_ACTION':
+      return touch({
+        ...state,
+        year2027: {
+          ...state.year2027,
+          quarters: state.year2027.quarters.map((q) =>
+            q.id === action.quarterId
+              ? {
+                  ...q,
+                  items: q.items.map((it) =>
+                    it.id === action.itemId
+                      ? {
+                          ...it,
+                          actions: (it.actions ?? []).filter((a) => a.id !== action.actionId),
+                        }
+                      : it
+                  ),
+                }
+              : q
+          ),
+        },
+      });
+
+    case 'SET_MAP_CURRENT':
+      if (!state.maps.nodes[action.nodeId]) return state;
+      return touch({
+        ...state,
+        maps: { ...state.maps, currentNodeId: action.nodeId, panX: 0, panY: 0 },
+      });
+
+    case 'SET_MAP_VIEW':
+      return {
+        ...state,
+        maps: {
+          ...state.maps,
+          zoom: action.zoom ?? state.maps.zoom,
+          panX: action.panX ?? state.maps.panX,
+          panY: action.panY ?? state.maps.panY,
+        },
+      };
+
+    case 'ADD_MAP_NODE': {
+      const parent = state.maps.nodes[action.parentId];
+      if (!parent) return state;
+      const newId = createId('node');
+      return touch({
+        ...state,
+        maps: {
+          ...state.maps,
+          nodes: {
+            ...state.maps.nodes,
+            [parent.id]: { ...parent, children: [...parent.children, newId] },
+            [newId]: {
+              id: newId,
+              label: action.label.trim(),
+              done: false,
+              parentId: parent.id,
+              children: [],
+              offsetX: 0,
+              offsetY: 0,
+            },
+          },
+        },
+      });
+    }
+
+    case 'EDIT_MAP_NODE': {
+      const node = state.maps.nodes[action.nodeId];
+      if (!node) return state;
+      return touch({
+        ...state,
+        maps: {
+          ...state.maps,
+          nodes: {
+            ...state.maps.nodes,
+            [node.id]: { ...node, label: action.label.trim() || node.label },
+          },
+        },
+      });
+    }
+
+    case 'TOGGLE_MAP_NODE_DONE': {
+      const node = state.maps.nodes[action.nodeId];
+      if (!node) return state;
+      return touch({
+        ...state,
+        maps: {
+          ...state.maps,
+          nodes: {
+            ...state.maps.nodes,
+            [node.id]: { ...node, done: !node.done },
+          },
+        },
+      });
+    }
+
+    case 'MOVE_MAP_NODE': {
+      const node = state.maps.nodes[action.nodeId];
+      if (!node) return state;
+      return touch({
+        ...state,
+        maps: {
+          ...state.maps,
+          nodes: {
+            ...state.maps.nodes,
+            [node.id]: { ...node, offsetX: action.offsetX, offsetY: action.offsetY },
+          },
+        },
+      });
+    }
+
+    case 'RESET_MAP_OFFSETS': {
+      const parent = state.maps.nodes[action.nodeId];
+      if (!parent) return state;
+      const nextNodes = { ...state.maps.nodes };
+      for (const childId of parent.children) {
+        if (nextNodes[childId]) {
+          nextNodes[childId] = { ...nextNodes[childId], offsetX: 0, offsetY: 0 };
+        }
+      }
+      return touch({
+        ...state,
+        maps: { ...state.maps, panX: 0, panY: 0, zoom: 1, nodes: nextNodes },
+      });
+    }
+
+    case 'DELETE_MAP_NODE': {
+      const node = state.maps.nodes[action.nodeId];
+      if (!node || !node.parentId) return state;
+      const nextNodes = { ...state.maps.nodes };
+      const parent = nextNodes[node.parentId];
+      if (parent) {
+        nextNodes[parent.id] = {
+          ...parent,
+          children: parent.children.filter((id) => id !== node.id),
+        };
+      }
+      const removeSubtree = (id: string) => {
+        const cur = nextNodes[id];
+        if (!cur) return;
+        for (const c of cur.children) removeSubtree(c);
+        delete nextNodes[id];
+      };
+      removeSubtree(node.id);
+      return touch({
+        ...state,
+        maps: {
+          ...state.maps,
+          currentNodeId: nextNodes[state.maps.currentNodeId] ? state.maps.currentNodeId : 'root',
+          nodes: nextNodes,
+        },
+      });
+    }
+
+    case 'MARK_SYNCED':
+      return {
+        ...state,
+        meta: { ...state.meta, lastSyncedAt: action.syncedAt },
+      };
+
+    default:
+      return state;
+  }
+}
+
+interface LifeOSContextValue {
+  state: LifeOSState;
+  dispatch: React.Dispatch<LifeOSAction>;
+  toasts: ToastItem[];
+  showToast: (message: string, type?: ToastType) => void;
+  dismissToast: (id: string) => void;
+  exportBackup: () => void;
+  importBackupFile: (file: File) => Promise<boolean>;
+  focusOpen: boolean;
+  setFocusOpen: (open: boolean) => void;
+  focusTaskTitle: string;
+  launchFocusForTask: (title: string) => void;
+  commandOpen: boolean;
+  setCommandOpen: React.Dispatch<React.SetStateAction<boolean>>;
+}
+
+const LifeOSContext = createContext<LifeOSContextValue | null>(null);
+
+export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const initRef = useRef<{ state: LifeOSState; migratedFromV1: boolean } | null>(null);
+  if (!initRef.current) {
+    initRef.current = loadInitialState();
+  }
+
+  const [state, dispatch] = useReducer(reducer, initRef.current.state);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [focusOpen, setFocusOpen] = useState(false);
+  const [focusTaskTitle, setFocusTaskTitle] = useState('Deep Work Session');
+  const [commandOpen, setCommandOpen] = useState(false);
+
+  const showToast = useCallback((message: string, type: ToastType = 'info') => {
+    const id = createId('toast');
+    setToasts((prev) => [...prev.slice(-3), { id, message, type }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3200);
+  }, []);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  // Notify once if legacy v1 data was migrated seamlessly
+  useEffect(() => {
+    if (initRef.current?.migratedFromV1) {
+      showToast('Migrated your Life OS v1 data to v2.0!', 'success');
+    }
+  }, [showToast]);
+
+  // Persist synchronously on every state change (0ms perceived latency)
+  useEffect(() => {
+    saveStateToLocal(state);
+  }, [state]);
+
+  const exportBackup = useCallback(() => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `not-another-planner-backup-${getTodayKey()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('JSON backup exported', 'success');
+  }, [state, showToast]);
+
+  const importBackupFile = useCallback(
+    async (file: File): Promise<boolean> => {
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text) as unknown;
+        const normalized = normalizeToV2(parsed, true);
+        if (!normalized) {
+          showToast('Invalid backup file format', 'warn');
+          return false;
+        }
+        normalized.meta.onboarded = true;
+        dispatch({ type: 'SET_STATE', payload: normalized });
+        showToast('Backup imported successfully', 'success');
+        return true;
+      } catch {
+        showToast('Could not parse JSON backup file', 'error');
+        return false;
+      }
+    },
+    [showToast]
+  );
+
+  const launchFocusForTask = useCallback((title: string) => {
+    setFocusTaskTitle(title);
+    setFocusOpen(true);
+  }, []);
+
+  return (
+    <LifeOSContext.Provider
+      value={{
+        state,
+        dispatch,
+        toasts,
+        showToast,
+        dismissToast,
+        exportBackup,
+        importBackupFile,
+        focusOpen,
+        setFocusOpen,
+        focusTaskTitle,
+        launchFocusForTask,
+        commandOpen,
+        setCommandOpen,
+      }}
+    >
+      {children}
+    </LifeOSContext.Provider>
+  );
+};
+
+export function useLifeOS(): LifeOSContextValue {
+  const ctx = useContext(LifeOSContext);
+  if (!ctx) throw new Error('useLifeOS must be used within LifeOSProvider');
+  return ctx;
+}
