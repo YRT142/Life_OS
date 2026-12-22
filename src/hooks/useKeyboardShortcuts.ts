@@ -4,12 +4,14 @@ import type { WorkspaceView } from '../types/lifeos';
 interface ShortcutHandlers {
   onSwitchView: (view: WorkspaceView) => void;
   onToggleCommandPalette: () => void;
+  onToggleCopilot: () => void;
   disabled?: boolean;
 }
 
 export function useKeyboardShortcuts({
   onSwitchView,
   onToggleCommandPalette,
+  onToggleCopilot,
   disabled = false,
 }: ShortcutHandlers): void {
   useEffect(() => {
@@ -18,6 +20,13 @@ export function useKeyboardShortcuts({
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         onToggleCommandPalette();
+        return;
+      }
+
+      // Ctrl+J / Cmd+J always toggles AI Co-Pilot
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        onToggleCopilot();
         return;
       }
 
@@ -55,5 +64,5 @@ export function useKeyboardShortcuts({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onSwitchView, onToggleCommandPalette, disabled]);
+  }, [onSwitchView, onToggleCommandPalette, onToggleCopilot, disabled]);
 }

@@ -21,9 +21,15 @@ import type {
   ToastType,
   WorkspaceView,
 } from '../types/lifeos';
+import type {
+  CopilotPriority,
+  CopilotTargetsPatch,
+  CopilotTask,
+  CopilotTimeBlock,
+} from '../types/copilot';
 import { getCleanState, getSampleState } from '../lib/defaults';
 import { loadInitialState, normalizeToV2, saveStateToLocal } from '../lib/migration';
-import { createId, formatShortDate, getTodayKey } from '../lib/utils';
+import { createId, formatHourCompact, formatShortDate, getTodayKey } from '../lib/utils';
 
 export type LifeOSAction =
   | { type: 'SET_STATE'; payload: LifeOSState; preserveTimestamp?: boolean }
@@ -90,6 +96,13 @@ export type LifeOSAction =
   | { type: 'MOVE_MAP_NODE'; nodeId: string; offsetX: number; offsetY: number }
   | { type: 'RESET_MAP_OFFSETS'; nodeId: string }
   | { type: 'DELETE_MAP_NODE'; nodeId: string }
+  | {
+      type: 'APPLY_COPILOT_PLAN';
+      timeBlocks: CopilotTimeBlock[];
+      tasks: CopilotTask[];
+      topThree?: string[];
+      targets?: CopilotTargetsPatch;
+    }
   | { type: 'MARK_SYNCED'; syncedAt: string };
 
 function touch(state: LifeOSState): LifeOSState {
@@ -865,6 +878,99 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       });
     }
 
+    case 'APPLY_COPILOT_PLAN': {
+      const mapPriority = (
+        p: CopilotPriority
+      ): { priority: TaskItem['priority']; quadrant: EisenhowerQuadrant } => {
+        switch (p) {
+          case 'urgent-important':
+            return { priority: 'urgent', quadrant: 'q1_do' };
+          case 'important':
+            return { priority: 'high', quadrant: 'q2_schedule' };
+          case 'urgent':
+            return { priority: 'high', quadrant: 'q3_delegate' };
+          default:
+            return { priority: 'medium', quadrant: 'q2_schedule' };
+        }
+      };
+
+      const newPlanItems: PlanItem[] = action.timeBlocks.map((tb) => {
+        const [hStr, mStr] = tb.startTime.split(':');
+        const h = Number.parseInt(hStr ?? '9', 10) || 9;
+        const m = Number.parseInt(mStr ?? '0', 10) || 0;
+        const hour24 = h + m / 60;
+        const durLabel =
+          tb.durationMin >= 60 && tb.durationMin % 60 === 0
+            ? `${tb.durationMin / 60}h`
+            : `${tb.durationMin}m`;
+        return {
+          id: createId('p'),
+          time: formatHourCompact(hour24),
+          hour: hour24,
+          duration: durLabel,
+          title: tb.title,
+          category: tb.category,
+          done: false,
+        };
+      });
+
+      const newTasks: TaskItem[] = action.tasks.map((t) => {
+        const mapped = mapPriority(t.priority);
+        return {
+          id: createId('t'),
+          text: t.title,
+          done: false,
+          status: 'todo',
+          priority: mapped.priority,
+          quadrant: mapped.quadrant,
+          category: t.category,
+          estimateMin: t.estimateMin,
+          tags: t.project ? [t.project.toLowerCase().replace(/\s+/g, '-')] : [],
+          subtasks: t.subtasks.map((st) => ({
+            id: createId('st'),
+            text: st,
+            done: false,
+          })),
+          createdAt: nowIso,
+        };
+      });
+
+      const nextTop3 =
+        action.topThree && action.topThree.length > 0
+          ? [0, 1, 2].map((idx) => ({
+              id: state.today.top3[idx]?.id ?? `t${idx + 1}`,
+              text: action.topThree?.[idx] ?? state.today.top3[idx]?.text ?? '',
+              done: false,
+            }))
+          : state.today.top3;
+
+      const nextTargets = { ...state.profile.targets };
+      if (action.targets?.moveTargetMin && action.targets.moveTargetMin > 0) {
+        nextTargets.move = Math.round(action.targets.moveTargetMin);
+      }
+      if (action.targets?.sleepTargetHrs && action.targets.sleepTargetHrs > 0) {
+        nextTargets.sleep = action.targets.sleepTargetHrs;
+      }
+      if (action.targets?.waterTargetMl && action.targets.waterTargetMl > 0) {
+        const glassMl = nextTargets.waterMlPerGlass || 250;
+        nextTargets.water = Math.max(1, Math.round(action.targets.waterTargetMl / glassMl));
+      }
+
+      return touch({
+        ...state,
+        profile: {
+          ...state.profile,
+          targets: nextTargets,
+        },
+        today: {
+          ...state.today,
+          top3: nextTop3,
+          plan: [...state.today.plan, ...newPlanItems].sort((a, b) => a.hour - b.hour),
+        },
+        tasks: [...newTasks, ...state.tasks],
+      });
+    }
+
     case 'MARK_SYNCED':
       return {
         ...state,
@@ -876,11 +982,16 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
   }
 }
 
+interface ToastOptions {
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
 interface LifeOSContextValue {
   state: LifeOSState;
   dispatch: React.Dispatch<LifeOSAction>;
   toasts: ToastItem[];
-  showToast: (message: string, type?: ToastType) => void;
+  showToast: (message: string, type?: ToastType, options?: ToastOptions) => void;
   dismissToast: (id: string) => void;
   exportBackup: () => void;
   importBackupFile: (file: File) => Promise<boolean>;
@@ -890,6 +1001,11 @@ interface LifeOSContextValue {
   launchFocusForTask: (title: string) => void;
   commandOpen: boolean;
   setCommandOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  copilotOpen: boolean;
+  setCopilotOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  copilotDraft: string;
+  setCopilotDraft: React.Dispatch<React.SetStateAction<string>>;
+  openCopilotWithPrompt: (prompt?: string) => void;
 }
 
 const LifeOSContext = createContext<LifeOSContextValue | null>(null);
@@ -905,14 +1021,25 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [focusOpen, setFocusOpen] = useState(false);
   const [focusTaskTitle, setFocusTaskTitle] = useState('Deep Work Session');
   const [commandOpen, setCommandOpen] = useState(false);
+  const [copilotOpen, setCopilotOpen] = useState(false);
+  const [copilotDraft, setCopilotDraft] = useState('');
 
-  const showToast = useCallback((message: string, type: ToastType = 'info') => {
-    const id = createId('toast');
-    setToasts((prev) => [...prev.slice(-3), { id, message, type }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3200);
-  }, []);
+  const showToast = useCallback(
+    (message: string, type: ToastType = 'info', options?: ToastOptions) => {
+      const id = createId('toast');
+      setToasts((prev) => [
+        ...prev.slice(-3),
+        { id, message, type, actionLabel: options?.actionLabel, onAction: options?.onAction },
+      ]);
+      window.setTimeout(
+        () => {
+          setToasts((prev) => prev.filter((t) => t.id !== id));
+        },
+        options?.onAction ? 6500 : 3200
+      );
+    },
+    []
+  );
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -968,6 +1095,13 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setFocusOpen(true);
   }, []);
 
+  const openCopilotWithPrompt = useCallback((prompt?: string) => {
+    if (typeof prompt === 'string' && prompt.trim()) {
+      setCopilotDraft(prompt.trim());
+    }
+    setCopilotOpen(true);
+  }, []);
+
   return (
     <LifeOSContext.Provider
       value={{
@@ -984,6 +1118,11 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         launchFocusForTask,
         commandOpen,
         setCommandOpen,
+        copilotOpen,
+        setCopilotOpen,
+        copilotDraft,
+        setCopilotDraft,
+        openCopilotWithPrompt,
       }}
     >
       {children}

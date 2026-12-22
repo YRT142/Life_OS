@@ -40,7 +40,19 @@ Follow these steps to give every user their own private, cloud-synced, installab
 4. Expand **Environment Variables** and add:
    - `VITE_SUPABASE_URL` = your Supabase Project URL
    - `VITE_SUPABASE_ANON_KEY` = your Supabase anon public key
-5. Click **Deploy**. `vercel.json` automatically configures SPA fallback rewrites and security headers.
+   - `GEMINI_API_KEY` = your free Google AI Studio API key (see **Step 3.5** below for AI Co-Pilot setup)
+   - `GEMINI_MODEL` = `gemini-3.8-flash` *(optional)*
+5. Click **Deploy**. `vercel.json` automatically configures SPA fallback rewrites (excluding `/api/*` so `/api/ai-copilot` runs as a serverless function) and security headers.
+
+### Step 3.5: Enable the AI Life Co-Pilot (Free Gemini API Key)
+
+1. Go to [https://aistudio.google.com](https://aistudio.google.com) and sign in with your Google account.
+2. Click **Get API key** → **Create API key** and copy the generated key.
+3. In **Vercel → Your Project → Settings → Environment Variables**, add:
+   - Name: `GEMINI_API_KEY` | Value: your copied API key
+   - Name: `GEMINI_MODEL` | Value: `gemini-3.8-flash` *(optional; defaults to `gemini-3.8-flash`)*
+4. **Important:** Never prefix `GEMINI_API_KEY` with `VITE_`—keeping it server-only ensures `/api/ai-copilot` proxies requests securely without exposing your key in browser bundles.
+5. Redeploy (or trigger a new deployment) so the serverless function picks up the new environment variable.
 
 ### Option B — Netlify
 1. Push this repository to GitHub and open [https://app.netlify.com](https://app.netlify.com).

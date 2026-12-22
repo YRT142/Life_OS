@@ -8,6 +8,7 @@ import { WorkspaceSkeleton } from './components/layout/Skeleton';
 import { ToastContainer } from './components/ui/ToastContainer';
 import { CommandPalette } from './components/ui/CommandPalette';
 import { FocusTimer } from './components/ui/FocusTimer';
+import { AICopilot } from './components/AICopilot';
 import { OnboardingModal } from './components/auth/OnboardingModal';
 import { MergeDataModal } from './components/auth/MergeDataModal';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
@@ -33,7 +34,7 @@ const MeView = React.lazy(() =>
 );
 
 const AppShell: React.FC = () => {
-  const { state, dispatch, setCommandOpen, commandOpen } = useLifeOS();
+  const { state, dispatch, setCommandOpen, commandOpen, copilotOpen, setCopilotOpen } = useLifeOS();
   const { user, authModalOpen, setAuthModalOpen } = useSync();
 
   const [timerLabel, setTimerLabel] = useState('25:00');
@@ -55,7 +56,8 @@ const AppShell: React.FC = () => {
   useKeyboardShortcuts({
     onSwitchView: useCallback((view) => dispatch({ type: 'SET_VIEW', view }), [dispatch]),
     onToggleCommandPalette: useCallback(() => setCommandOpen((o) => !o), [setCommandOpen]),
-    disabled: commandOpen || onboardingOpen || authModalOpen,
+    onToggleCopilot: useCallback(() => setCopilotOpen((o) => !o), [setCopilotOpen]),
+    disabled: commandOpen || copilotOpen || onboardingOpen || authModalOpen,
   });
 
   const activeView = state.activeView;
@@ -121,6 +123,7 @@ const AppShell: React.FC = () => {
       <MobileNav />
       <FocusTimer onTimerUpdate={handleTimerUpdate} />
       <CommandPalette />
+      <AICopilot />
       <ToastContainer />
 
       <OnboardingModal

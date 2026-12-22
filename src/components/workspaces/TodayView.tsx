@@ -31,7 +31,7 @@ const DAY_FULL = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 export const TodayView: React.FC = () => {
-  const { state, dispatch, showToast, launchFocusForTask } = useLifeOS();
+  const { state, dispatch, showToast, launchFocusForTask, openCopilotWithPrompt } = useLifeOS();
 
   const [brainDump, setBrainDump] = useState('');
   const [planInput, setPlanInput] = useState('');
@@ -298,16 +298,26 @@ export const TodayView: React.FC = () => {
           placeholder={'dentist tue 4pm\ndeep work 9am 2h\nbuy groceries\ncall mom 6pm'}
           className="w-full flex-1 bg-[#090C12]/70 border border-white/[0.08] rounded-xl p-3 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500/50 resize-none font-mono leading-relaxed"
         />
-        <div className="flex items-center justify-between mt-3">
-          <span className="text-[11px] text-muted">Times → Plan/Week · Plain → Tasks</span>
-          <button
-            type="button"
-            onClick={handleSortBrainDump}
-            className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-lg shadow-blue-600/20"
-          >
-            <span>Sort</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+        <div className="flex items-center justify-between gap-2 mt-3">
+          <span className="text-[11px] text-muted hidden sm:inline">Times → Plan/Week · Plain → Tasks</span>
+          <div className="flex items-center gap-2 ml-auto">
+            <button
+              type="button"
+              onClick={() => openCopilotWithPrompt(brainDump)}
+              className="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-200 text-xs font-semibold flex items-center gap-1.5 transition-all"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Ask AI to Sort</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSortBrainDump}
+              className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-lg shadow-blue-600/20"
+            >
+              <span>Sort</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       </div>
 

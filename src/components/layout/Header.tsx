@@ -9,6 +9,7 @@ import {
   Layers,
   Timer,
   Search,
+  Sparkles,
 } from 'lucide-react';
 import type { WorkspaceView } from '../../types/lifeos';
 import { useLifeOS } from '../../store/LifeOSContext';
@@ -35,7 +36,15 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
-  const { state, dispatch, setFocusOpen, focusOpen, setCommandOpen } = useLifeOS();
+  const {
+    state,
+    dispatch,
+    setFocusOpen,
+    focusOpen,
+    setCommandOpen,
+    copilotOpen,
+    setCopilotOpen,
+  } = useLifeOS();
 
   return (
     <header className="sticky top-0 z-40 backdrop-blur-xl bg-[#090C12]/80 border-b border-white/[0.07]">
@@ -91,6 +100,22 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
 
         {/* Right Controls */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setCopilotOpen(!copilotOpen)}
+            aria-label="Open AI Life Co-Pilot (Ctrl+J)"
+            title="AI Life Co-Pilot (Ctrl+J)"
+            className={cn(
+              'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all',
+              copilotOpen
+                ? 'bg-cyan-500/25 border-cyan-400/60 text-cyan-200 glow-blue'
+                : 'bg-gradient-to-r from-blue-600/20 to-cyan-500/15 hover:from-blue-600/30 hover:to-cyan-500/25 border-blue-400/35 text-cyan-200 glow-blue'
+            )}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
+            <span className="hidden sm:inline">AI Co-Pilot</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setCommandOpen(true)}

@@ -219,6 +219,8 @@ export interface ToastItem {
   id: string;
   message: string;
   type: ToastType;
+  actionLabel?: string;
+  onAction?: () => void;
 }
 
 export const LIFE_WHEEL_PILLARS: LifeWheelPillar[] = [

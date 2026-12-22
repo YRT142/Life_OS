@@ -24,7 +24,7 @@ export const ToastContainer: React.FC = () => {
 
   return (
     <div
-      className="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-[60] flex flex-col gap-2 items-center pointer-events-none px-4 w-full max-w-sm"
+      className="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-[60] flex flex-col gap-2 items-center pointer-events-none px-4 w-full max-w-md"
       aria-live="polite"
       aria-atomic="true"
     >
@@ -38,6 +38,18 @@ export const ToastContainer: React.FC = () => {
         >
           <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', dots[t.type])} />
           <span className="flex-1">{t.message}</span>
+          {t.actionLabel && t.onAction && (
+            <button
+              type="button"
+              onClick={() => {
+                t.onAction?.();
+                dismissToast(t.id);
+              }}
+              className="px-2 py-0.5 rounded-md bg-white/[0.12] hover:bg-white/[0.22] text-white font-semibold transition-colors shrink-0"
+            >
+              {t.actionLabel}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => dismissToast(t.id)}
