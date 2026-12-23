@@ -178,7 +178,7 @@ export const SalesLanding: React.FC = () => {
   const c3 = 2 * Math.PI * r3;
 
   return (
-    <div className="min-h-[100dvh] bg-[#090C12] text-[#F5F5F5] flex flex-col overflow-x-hidden">
+    <div className="min-h-[100dvh] bg-[#090C12] text-[#F5F5F5] flex flex-col overflow-x-clip">
       {/* 1. Sticky Minimal Header */}
       <header className="sticky top-0 z-40 backdrop-blur-xl bg-[#090C12]/85 border-b border-white/[0.07]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">

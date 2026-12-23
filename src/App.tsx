@@ -174,7 +174,7 @@ const AppShell: React.FC = () => {
   })();
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#090C12] text-[#F5F5F5] overflow-x-hidden">
+    <div className="min-h-[100dvh] flex flex-col bg-[#090C12] text-[#F5F5F5] overflow-x-clip">
       <Header timerLabel={timerLabel} timerRunning={timerRunning} />
 
       {canInstall && !bannerDismissed && (

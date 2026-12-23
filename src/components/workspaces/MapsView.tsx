@@ -62,11 +62,21 @@ export const MapsView: React.FC = () => {
     dispatch({ type: 'SET_MAP_VIEW', zoom: next });
   };
 
-  const handleWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
-    const delta = e.deltaY < 0 ? 0.1 : -0.1;
-    zoomBy(delta);
-  };
+  // Non-passive wheel zoom strictly scoped to the Mind Map canvas while mounted
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.1 : -0.1;
+      const next = Math.max(0.4, Math.min(2.2, Number((zoomRef.current + delta).toFixed(2))));
+      dispatch({ type: 'SET_MAP_VIEW', zoom: next });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [dispatch]);
 
   const handlePointerDownCanvas = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest('.map-node-el')) return;
@@ -239,7 +249,6 @@ export const MapsView: React.FC = () => {
         {/* Infinite Pannable / Pinch-Zoomable Canvas */}
         <div
           ref={canvasRef}
-          onWheel={handleWheel}
           onPointerDown={handlePointerDownCanvas}
           className="flex-1 relative dot-grid overflow-hidden cursor-grab active:cursor-grabbing select-none touch-none"
           style={{ touchAction: 'none' }}
