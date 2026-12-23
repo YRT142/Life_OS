@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Repeat,
   RotateCcw,
+  Smartphone,
   Sparkles,
   Timer,
   Trash2,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useLifeOS } from '../../store/LifeOSContext';
 import { useSync } from '../../store/SyncContext';
+import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { getCategoryBreakdown, getHabitConsistencyPct } from '../../lib/analytics';
 import { Modal } from '../ui/Modal';
 
@@ -26,6 +28,7 @@ export const MeView: React.FC = () => {
     user,
     isConfigured,
     syncStatus,
+    licensePlan,
     lastSyncedAt,
     syncNow,
     signOut,
@@ -35,6 +38,7 @@ export const MeView: React.FC = () => {
 
   const [resetOpen, setResetOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const { canInstall, isInstalled, promptInstall } = usePWAInstall();
 
   const tasksDone =
     state.today.top3.filter((t) => t.done).length +
@@ -324,10 +328,12 @@ export const MeView: React.FC = () => {
                 <div className="flex items-center gap-2 min-w-0">
                   <Cloud className="w-4 h-4 text-cyan-400 shrink-0" />
                   <span className="text-xs font-medium text-white truncate">
-                    {user ? user.email : 'Guest Mode (Local Only)'}
+                    {user ? user.email : 'Not Signed In'}
                   </span>
                 </div>
-                <span className="text-[10px] font-mono uppercase text-muted">{syncStatus}</span>
+                <span className="text-[10px] font-mono uppercase text-emerald-300">
+                  {licensePlan ? `${licensePlan} · ${syncStatus}` : syncStatus}
+                </span>
               </div>
               {lastSyncedAt && (
                 <div className="text-[10px] font-mono text-muted">
@@ -373,6 +379,23 @@ export const MeView: React.FC = () => {
           </div>
 
           <div className="space-y-2">
+            {canInstall && (
+              <button
+                type="button"
+                onClick={() => void promptInstall()}
+                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600/25 to-cyan-500/20 hover:from-blue-600/35 hover:to-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+              >
+                <Smartphone className="w-4 h-4 text-cyan-300" />
+                <span>Install Life OS App on Device</span>
+              </button>
+            )}
+            {isInstalled && (
+              <div className="w-full py-2 px-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs font-medium flex items-center justify-center gap-2">
+                <Smartphone className="w-3.5 h-3.5" />
+                <span>Installed as Standalone App</span>
+              </div>
+            )}
+
             <button
               type="button"
               onClick={() => {

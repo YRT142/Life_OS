@@ -1,5 +1,5 @@
 import React from 'react';
-import { Cloud, CloudOff, Loader2, RefreshCw, UserCheck } from 'lucide-react';
+import { Cloud, CloudOff, Loader2, RefreshCw } from 'lucide-react';
 import { useSync } from '../../store/SyncContext';
 import { cn } from '../../lib/utils';
 
@@ -35,13 +35,6 @@ export const SyncBadge: React.FC = () => {
       cls: 'bg-rose-500/10 border-rose-500/25 text-rose-300 hover:bg-rose-500/20',
       spin: false,
     },
-    guest: {
-      icon: UserCheck,
-      label: 'Guest Mode — Sign in to Sync',
-      short: 'Guest',
-      cls: 'bg-white/[0.04] border-white/[0.1] text-slate-300 hover:bg-white/[0.08] hover:text-white',
-      spin: false,
-    },
   }[syncStatus];
 
   const Icon = config.icon;
@@ -56,8 +49,8 @@ export const SyncBadge: React.FC = () => {
           setAuthModalOpen(true);
         }
       }}
-      title={user ? `${config.label} — Click to Sync Now` : config.label}
-      aria-label={user ? `${config.label}. Click to sync now.` : config.label}
+      title={`${config.label} — Click to Sync Now`}
+      aria-label={`${config.label}. Click to sync now.`}
       className={cn(
         'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-medium transition-all whitespace-nowrap',
         config.cls

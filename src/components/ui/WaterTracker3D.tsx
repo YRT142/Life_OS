@@ -43,13 +43,17 @@ export const WaterTracker3D: React.FC = () => {
     dispatch({ type: 'UPDATE_WATER', delta });
     setSloshKey((k) => k + 1);
     if (current < goal && next >= goal) {
+      navigator.vibrate?.([20, 40, 30]);
       setBurstKey((k) => k + 1);
       showToast('Hydration goal reached! Streak updated.', 'success');
+    } else {
+      navigator.vibrate?.(15);
     }
   };
 
   const handleUndo = () => {
     if (state.today.waterHistory.length === 0) return;
+    navigator.vibrate?.(15);
     dispatch({ type: 'UNDO_WATER' });
     setSloshKey((k) => k + 1);
   };
@@ -313,22 +317,22 @@ export const WaterTracker3D: React.FC = () => {
       </div>
 
       {/* Action Buttons */}
-      <div className="flex items-center gap-1.5 w-full relative z-10">
+      <div className="flex items-center gap-2 w-full relative z-10">
         <button
           type="button"
           onClick={() => handleAdjust(-1)}
           aria-label="Remove one glass of water"
-          className="px-2.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-white transition-colors"
+          className="min-w-[44px] min-h-[44px] px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-white flex items-center justify-center transition-colors"
         >
-          <Minus className="w-3.5 h-3.5" />
+          <Minus className="w-4 h-4" />
         </button>
         <button
           type="button"
           onClick={() => handleAdjust(1)}
           aria-label="Add one glass of water"
-          className="flex-1 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-200 font-mono text-xs font-bold flex items-center justify-center gap-1 transition-colors"
+          className="min-h-[44px] flex-1 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-200 font-mono text-xs sm:text-sm font-bold flex items-center justify-center gap-1 transition-colors"
         >
-          <Plus className="w-3.5 h-3.5" />
+          <Plus className="w-4 h-4" />
           <span>+{mlPerGlass}ml</span>
         </button>
         <button
@@ -337,22 +341,22 @@ export const WaterTracker3D: React.FC = () => {
           disabled={state.today.waterHistory.length === 0}
           title="Undo last log"
           aria-label="Undo last water log"
-          className="p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.08] text-muted hover:text-white disabled:opacity-35 transition-colors"
+          className="min-w-[44px] min-h-[44px] p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.08] text-muted hover:text-white disabled:opacity-35 flex items-center justify-center transition-colors"
         >
-          <Undo2 className="w-3.5 h-3.5" />
+          <Undo2 className="w-4 h-4" />
         </button>
         <button
           type="button"
           onClick={() => setShowHistory((v) => !v)}
           title="Toggle hydration history"
           aria-label="Toggle hydration history"
-          className={`p-2 rounded-xl border transition-colors ${
+          className={`min-w-[44px] min-h-[44px] p-2 rounded-xl border flex items-center justify-center transition-colors ${
             showHistory
               ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300'
               : 'bg-white/[0.04] hover:bg-white/[0.1] border-white/[0.08] text-muted hover:text-white'
           }`}
         >
-          <History className="w-3.5 h-3.5" />
+          <History className="w-4 h-4" />
         </button>
       </div>
 

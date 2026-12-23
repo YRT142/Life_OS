@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
   Activity,
+  ArrowDown,
   ArrowRight,
+  ArrowUp,
   BookOpen,
   Check,
   CheckCircle2,
@@ -365,10 +367,30 @@ export const TodayView: React.FC = () => {
                 placeholder={`Priority #${idx + 1}...`}
                 onChange={(e) => dispatch({ type: 'EDIT_TOP3', id: item.id, text: e.target.value })}
                 className={cn(
-                  'flex-1 bg-transparent text-xs sm:text-sm focus:outline-none placeholder-slate-600',
+                  'flex-1 min-w-0 bg-transparent text-xs sm:text-sm focus:outline-none placeholder-slate-600',
                   item.done ? 'task-done' : 'text-white'
                 )}
               />
+              <div className="flex items-center gap-0.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={idx === 0}
+                  onClick={() => dispatch({ type: 'REORDER_TOP3', fromIndex: idx, toIndex: idx - 1 })}
+                  aria-label={`Move priority ${idx + 1} up`}
+                  className="p-1.5 rounded-lg text-muted hover:text-white hover:bg-white/[0.06] disabled:opacity-25"
+                >
+                  <ArrowUp className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={idx === state.today.top3.length - 1}
+                  onClick={() => dispatch({ type: 'REORDER_TOP3', fromIndex: idx, toIndex: idx + 1 })}
+                  aria-label={`Move priority ${idx + 1} down`}
+                  className="p-1.5 rounded-lg text-muted hover:text-white hover:bg-white/[0.06] disabled:opacity-25"
+                >
+                  <ArrowDown className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           ))}
         </div>

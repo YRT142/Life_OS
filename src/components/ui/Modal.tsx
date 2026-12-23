@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { X } from 'lucide-react';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { useAndroidBackButton } from '../../hooks/useAndroidBackButton';
 import { cn } from '../../lib/utils';
 
 interface ModalProps {
@@ -22,12 +23,13 @@ export const Modal: React.FC<ModalProps> = ({
 }) => {
   const cardRef = useRef<HTMLDivElement>(null);
   useFocusTrap(cardRef, open, onClose);
+  useAndroidBackButton(open, onClose);
 
   if (!open) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -38,10 +40,13 @@ export const Modal: React.FC<ModalProps> = ({
       <div
         ref={cardRef}
         className={cn(
-          'bento-card w-full p-6 shadow-2xl border-white/[0.12] my-auto toast-enter',
+          'bento-card w-full p-5 sm:p-6 shadow-2xl border-white/[0.12] toast-enter rounded-b-none rounded-t-2xl sm:rounded-2xl max-h-[90dvh] overflow-y-auto pb-safe sm:my-auto',
           maxWidthClass
         )}
       >
+        {/* Mobile sheet drag indicator */}
+        <div className="sm:hidden w-10 h-1 rounded-full bg-white/20 mx-auto mb-3" />
+
         <div className="flex items-start justify-between gap-3 mb-4">
           <div>
             <h3 className="text-base font-bold text-white leading-tight">{title}</h3>
@@ -52,7 +57,7 @@ export const Modal: React.FC<ModalProps> = ({
             data-modal-close="true"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 rounded-lg text-muted hover:text-white hover:bg-white/[0.06] transition-colors shrink-0"
+            className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1.5 rounded-lg text-muted hover:text-white hover:bg-white/[0.06] transition-colors shrink-0 -mr-1.5 -mt-1.5 sm:mr-0 sm:mt-0"
           >
             <X className="w-4 h-4" />
           </button>

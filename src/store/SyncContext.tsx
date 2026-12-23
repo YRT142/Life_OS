@@ -14,6 +14,8 @@ import { getCleanState, SCHEMA_VERSION } from '../lib/defaults';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useLifeOS } from './LifeOSContext';
 
+export type LicenseStatus = 'loading' | 'active' | 'unlicensed';
+
 interface PendingMerge {
   cloudState: LifeOSState;
   localState: LifeOSState;
@@ -22,23 +24,45 @@ interface PendingMerge {
 interface SyncContextValue {
   user: User | null;
   session: Session | null;
+  authReady: boolean;
   isConfigured: boolean;
   syncStatus: SyncStatus;
+  licenseStatus: LicenseStatus;
+  licensePlan: string | null;
   lastSyncedAt: string | null;
   pendingMerge: PendingMerge | null;
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
+  sessionKickedMessage: string | null;
+  clearSessionKickedMessage: () => void;
   signInWithEmail: (email: string, password: string) => Promise<string | null>;
   signUpWithEmail: (email: string, password: string, displayName: string) => Promise<string | null>;
   signInWithMagicLink: (email: string) => Promise<string | null>;
   signInWithGoogle: () => Promise<string | null>;
   signOut: () => Promise<void>;
   syncNow: () => Promise<void>;
+  refreshLicense: () => Promise<boolean>;
   resolveMerge: (strategy: 'use_local' | 'use_cloud' | 'merge') => Promise<void>;
   deleteCloudData: () => Promise<boolean>;
 }
 
 const SyncContext = createContext<SyncContextValue | null>(null);
+const SESSION_KEY = 'nap_device_session_id';
+
+function getOrCreateDeviceSessionId(): string {
+  try {
+    const existing = sessionStorage.getItem(SESSION_KEY);
+    if (existing) return existing;
+    const created =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `sess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    sessionStorage.setItem(SESSION_KEY, created);
+    return created;
+  } catch {
+    return `sess_${Date.now()}`;
+  }
+}
 
 function mergeStates(local: LifeOSState, cloud: LifeOSState): LifeOSState {
   const taskIds = new Set(cloud.tasks.map((t) => t.id));
@@ -100,20 +124,53 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
-  const [syncStatus, setSyncStatus] = useState<SyncStatus>('guest');
+  const [authReady, setAuthReady] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('synced');
+  const [licenseStatus, setLicenseStatus] = useState<LicenseStatus>('loading');
+  const [licensePlan, setLicensePlan] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(state.meta.lastSyncedAt ?? null);
   const [pendingMerge, setPendingMerge] = useState<PendingMerge | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [sessionKickedMessage, setSessionKickedMessage] = useState<string | null>(null);
 
   const stateRef = useRef<LifeOSState>(state);
   const dirtyRef = useRef(false);
   const isHydratingRef = useRef(false);
   const debounceTimerRef = useRef<number | null>(null);
   const lastPushedUpdatedAtRef = useRef<string>('');
+  const deviceSessionIdRef = useRef<string>(getOrCreateDeviceSessionId());
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+
+  const checkLicense = useCallback(async (targetUser: User): Promise<boolean> => {
+    if (!supabase) {
+      setLicenseStatus('unlicensed');
+      return false;
+    }
+
+    setLicenseStatus('loading');
+    const email = targetUser.email?.toLowerCase().trim() ?? '';
+
+    const { data, error } = await supabase
+      .from('paid_licenses')
+      .select('id, plan, status')
+      .eq('status', 'active')
+      .or(`user_id.eq.${targetUser.id}${email ? `,email.eq.${email}` : ''}`)
+      .limit(1)
+      .maybeSingle();
+
+    if (error || !data) {
+      setLicenseStatus('unlicensed');
+      setLicensePlan(null);
+      return false;
+    }
+
+    setLicenseStatus('active');
+    setLicensePlan((data.plan as string | undefined) ?? 'lifetime');
+    return true;
+  }, []);
 
   const pushToCloud = useCallback(
     async (targetUser: User, payloadState: LifeOSState): Promise<boolean> => {
@@ -178,7 +235,6 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
             const localTime = new Date(local.meta.updatedAt).getTime();
 
             if (localHasData && local.meta.onboarded && !local.meta.lastSyncedAt) {
-              // Guest had local edits before signing in -> ask user how to resolve
               setPendingMerge({ cloudState: cloudNormalized, localState: local });
               setSyncStatus('synced');
             } else if (cloudTime >= localTime || !localHasData) {
@@ -193,27 +249,15 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
             }
           }
         } else {
-          // Brand new cloud account
-          if (localHasData) {
-            // Seamlessly push guest's local progress to their new cloud account
-            const next = {
-              ...local,
-              meta: { ...local.meta, onboarded: true, updatedAt: new Date().toISOString() },
-            };
-            dispatch({ type: 'SET_STATE', payload: next, preserveTimestamp: true });
-            await pushToCloud(targetUser, next);
-            showToast('Your local progress is now backed up to your account!', 'success');
-          } else {
-            const nameFromAuth =
-              (targetUser.user_metadata?.display_name as string | undefined) ||
-              (targetUser.user_metadata?.full_name as string | undefined) ||
-              targetUser.email?.split('@')[0] ||
-              'Explorer';
-            const fresh = getCleanState(nameFromAuth);
-            fresh.meta.onboarded = true;
-            dispatch({ type: 'SET_STATE', payload: fresh, preserveTimestamp: true });
-            await pushToCloud(targetUser, fresh);
-          }
+          const nameFromAuth =
+            (targetUser.user_metadata?.display_name as string | undefined) ||
+            (targetUser.user_metadata?.full_name as string | undefined) ||
+            targetUser.email?.split('@')[0] ||
+            'Explorer';
+          const fresh = getCleanState(nameFromAuth);
+          fresh.meta.onboarded = true;
+          dispatch({ type: 'SET_STATE', payload: fresh, preserveTimestamp: true });
+          await pushToCloud(targetUser, fresh);
         }
       } catch {
         setSyncStatus(navigator.onLine ? 'error' : 'offline');
@@ -223,48 +267,113 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }, 120);
       }
     },
-    [dispatch, pushToCloud, showToast]
+    [dispatch, pushToCloud]
+  );
+
+  const hydrateAuthorizedUser = useCallback(
+    async (nextSession: Session | null) => {
+      const nextUser = nextSession?.user ?? null;
+      setSession(nextSession);
+      setUser(nextUser);
+
+      if (!nextUser) {
+        setLicenseStatus('unlicensed');
+        setLicensePlan(null);
+        setAuthReady(true);
+        return;
+      }
+
+      const active = await checkLicense(nextUser);
+      setAuthReady(true);
+
+      if (active) {
+        // Register this device session against active_session_id
+        if (nextSession?.access_token) {
+          void fetch('/api/register-session', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${nextSession.access_token}`,
+            },
+            body: JSON.stringify({
+              sessionId: deviceSessionIdRef.current,
+              action: 'register',
+            }),
+          }).catch(() => {});
+        }
+        await pullFromCloud(nextUser);
+      }
+    },
+    [checkLicense, pullFromCloud]
   );
 
   // Subscribe to Supabase Auth state changes
   useEffect(() => {
     if (!supabase) {
-      setSyncStatus(isOnline ? 'guest' : 'offline');
+      setLicenseStatus('unlicensed');
+      setAuthReady(true);
+      setSyncStatus(isOnline ? 'error' : 'offline');
       return;
     }
 
     void supabase.auth.getSession().then(({ data }) => {
-      const s = data.session;
-      setSession(s);
-      setUser(s?.user ?? null);
-      if (s?.user) {
-        void pullFromCloud(s.user);
-      } else {
-        setSyncStatus(isOnline ? 'guest' : 'offline');
-      }
+      void hydrateAuthorizedUser(data.session);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-      setUser(nextSession?.user ?? null);
-      if (nextSession?.user) {
-        void pullFromCloud(nextSession.user);
-      } else {
-        setSyncStatus(navigator.onLine ? 'guest' : 'offline');
-      }
+      void hydrateAuthorizedUser(nextSession);
     });
 
     return () => {
       listener.subscription.unsubscribe();
     };
-  }, [pullFromCloud]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hydrateAuthorizedUser]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Anti-sharing periodic session check (25s + tab focus)
+  useEffect(() => {
+    if (!user || !session?.access_token || licenseStatus !== 'active') return;
+
+    const verifySession = async () => {
+      if (!navigator.onLine) return;
+      try {
+        const res = await fetch('/api/register-session', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({
+            sessionId: deviceSessionIdRef.current,
+            action: 'check',
+          }),
+        });
+        if (!res.ok) return;
+        const json = (await res.json()) as { valid?: boolean };
+        if (json.valid === false) {
+          setSessionKickedMessage('Signed out because your account was opened on another device.');
+          setAuthModalOpen(true);
+          await supabase?.auth.signOut();
+        }
+      } catch {
+        // Ignore transient network errors
+      }
+    };
+
+    const interval = window.setInterval(() => void verifySession(), 25_000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void verifySession();
+    };
+    document.addEventListener('visibilitychange', onVis);
+
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [user, session?.access_token, licenseStatus]);
 
   // Track online/offline recovery
   useEffect(() => {
-    if (!user) {
-      setSyncStatus(isOnline ? 'guest' : 'offline');
-      return;
-    }
+    if (!user || licenseStatus !== 'active') return;
     if (!isOnline) {
       setSyncStatus('offline');
     } else if (dirtyRef.current) {
@@ -272,11 +381,11 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } else {
       setSyncStatus('synced');
     }
-  }, [isOnline, user, pushToCloud]);
+  }, [isOnline, user, licenseStatus, pushToCloud]);
 
   // Debounced cloud sync on state edits (1200ms)
   useEffect(() => {
-    if (!user || isHydratingRef.current) return;
+    if (!user || licenseStatus !== 'active' || isHydratingRef.current) return;
     if (state.meta.updatedAt === lastPushedUpdatedAtRef.current) return;
 
     dirtyRef.current = true;
@@ -298,12 +407,12 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
         window.clearTimeout(debounceTimerRef.current);
       }
     };
-  }, [state, user, isOnline, pushToCloud]);
+  }, [state, user, licenseStatus, isOnline, pushToCloud]);
 
   // Flush pending sync on tab hide / unload
   useEffect(() => {
     const flush = () => {
-      if (user && dirtyRef.current && navigator.onLine) {
+      if (user && licenseStatus === 'active' && dirtyRef.current && navigator.onLine) {
         void pushToCloud(user, stateRef.current);
       }
     };
@@ -316,13 +425,23 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('beforeunload', flush);
     };
-  }, [user, pushToCloud]);
+  }, [user, licenseStatus, pushToCloud]);
+
+  const refreshLicense = useCallback(async (): Promise<boolean> => {
+    if (!user) return false;
+    const active = await checkLicense(user);
+    if (active) {
+      await hydrateAuthorizedUser(session);
+    }
+    return active;
+  }, [user, session, checkLicense, hydrateAuthorizedUser]);
 
   const syncNow = useCallback(async () => {
     if (!user) {
       setAuthModalOpen(true);
       return;
     }
+    if (licenseStatus !== 'active') return;
     if (!navigator.onLine) {
       setSyncStatus('offline');
       showToast('Offline — changes saved locally', 'warn');
@@ -330,7 +449,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     const ok = await pushToCloud(user, stateRef.current);
     showToast(ok ? 'Synced to cloud' : 'Sync failed — saved locally', ok ? 'success' : 'error');
-  }, [user, pushToCloud, showToast]);
+  }, [user, licenseStatus, pushToCloud, showToast]);
 
   const resolveMerge = useCallback(
     async (strategy: 'use_local' | 'use_cloud' | 'merge') => {
@@ -358,14 +477,16 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const signInWithEmail = useCallback(async (email: string, password: string): Promise<string | null> => {
-    if (!supabase) return 'Cloud sync is not configured yet.';
+    if (!supabase) return 'Supabase is not configured yet.';
+    setSessionKickedMessage(null);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     return error ? error.message : null;
   }, []);
 
   const signUpWithEmail = useCallback(
     async (email: string, password: string, displayName: string): Promise<string | null> => {
-      if (!supabase) return 'Cloud sync is not configured yet.';
+      if (!supabase) return 'Supabase is not configured yet.';
+      setSessionKickedMessage(null);
       const { error } = await supabase.auth.signUp({
         email,
         password,
@@ -380,7 +501,8 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const signInWithMagicLink = useCallback(async (email: string): Promise<string | null> => {
-    if (!supabase) return 'Cloud sync is not configured yet.';
+    if (!supabase) return 'Supabase is not configured yet.';
+    setSessionKickedMessage(null);
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: { emailRedirectTo: window.location.origin },
@@ -389,7 +511,8 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const signInWithGoogle = useCallback(async (): Promise<string | null> => {
-    if (!supabase) return 'Cloud sync is not configured yet.';
+    if (!supabase) return 'Supabase is not configured yet.';
+    setSessionKickedMessage(null);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: window.location.origin },
@@ -400,8 +523,9 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signOut = useCallback(async () => {
     if (!supabase) return;
     await supabase.auth.signOut();
-    setSyncStatus(navigator.onLine ? 'guest' : 'offline');
-    showToast('Signed out — local copy preserved', 'info');
+    setLicenseStatus('unlicensed');
+    setLicensePlan(null);
+    showToast('Signed out', 'info');
   }, [showToast]);
 
   const deleteCloudData = useCallback(async (): Promise<boolean> => {
@@ -425,18 +549,24 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         user,
         session,
+        authReady,
         isConfigured: isSupabaseConfigured,
         syncStatus,
+        licenseStatus,
+        licensePlan,
         lastSyncedAt,
         pendingMerge,
         authModalOpen,
         setAuthModalOpen,
+        sessionKickedMessage,
+        clearSessionKickedMessage: () => setSessionKickedMessage(null),
         signInWithEmail,
         signUpWithEmail,
         signInWithMagicLink,
         signInWithGoogle,
         signOut,
         syncNow,
+        refreshLicense,
         resolveMerge,
         deleteCloudData,
       }}

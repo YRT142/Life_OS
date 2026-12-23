@@ -1,5 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { AlertTriangle, GripVertical, PanelLeft, Plus } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, ChevronLeft, ChevronRight, GripVertical, PanelLeft, Plus } from 'lucide-react';
 import {
   CATEGORY_STYLES,
   type CalendarBlock,
@@ -23,6 +23,19 @@ export const WeekView: React.FC = () => {
   const visibleDays = DAY_NAMES.slice(0, daysCount);
   const nowHour = new Date().getHours();
   const nowMinute = new Date().getMinutes();
+  const todayIdx = Math.min(daysCount - 1, (new Date().getDay() + 6) % 7);
+
+  // Auto-default to Day View on mobile (< 768px)
+  const [viewLayout, setViewLayout] = useState<'day' | 'week'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'day' : 'week'
+  );
+  const [activeDay, setActiveDay] = useState<number>(todayIdx);
+
+  useEffect(() => {
+    if (activeDay >= daysCount) {
+      setActiveDay(daysCount - 1);
+    }
+  }, [activeDay, daysCount]);
 
   const { conflictingIds, conflictCount } = useMemo(
     () => detectBlockConflicts(state.week.blocks),
@@ -41,8 +54,9 @@ export const WeekView: React.FC = () => {
   const [fCategory, setFCategory] = useState<TaskCategory>('deep');
 
   const resizeRef = useRef<{ blockId: string; startY: number; startDuration: number } | null>(null);
+  const swipeStartXRef = useRef<number | null>(null);
 
-  const openModal = (block?: CalendarBlock, defaultDay = 0, defaultHour = 9) => {
+  const openModal = (block?: CalendarBlock, defaultDay = activeDay, defaultHour = 9) => {
     if (block) {
       setEditId(block.id);
       setFTitle(block.title);
@@ -96,7 +110,7 @@ export const WeekView: React.FC = () => {
       const ctx = resizeRef.current;
       if (!ctx) return;
       const dy = ev.clientY - ctx.startY;
-      const deltaHours = Math.round((dy / HOUR_HEIGHT) * 2) / 2; // 0.5h snap
+      const deltaHours = Math.round((dy / HOUR_HEIGHT) * 2) / 2;
       const nextDuration = Math.max(0.5, Math.min(6, ctx.startDuration + deltaHours));
       dispatch({ type: 'UPDATE_BLOCK', id: ctx.blockId, patch: { duration: nextDuration } });
     };
@@ -136,6 +150,9 @@ export const WeekView: React.FC = () => {
       ? (nowHour - START_HOUR + nowMinute / 60) * HOUR_HEIGHT
       : null;
 
+  const displayedDayIndices =
+    viewLayout === 'day' ? [activeDay] : visibleDays.map((_, idx) => idx);
+
   return (
     <section className="space-y-4">
       {/* Header */}
@@ -151,10 +168,36 @@ export const WeekView: React.FC = () => {
             )}
           </div>
           <p className="text-xs text-muted">
-            Drag to reschedule · Drag bottom edge to resize (0.5h) · Conflicts highlight automatically
+            {viewLayout === 'day'
+              ? 'Swipe left/right or tap day pills · Tap any slot to block time'
+              : 'Drag to reschedule · Drag bottom edge to resize (0.5h) · Conflicts highlight automatically'}
           </p>
         </div>
+
         <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center bg-[#11151E] p-0.5 rounded-xl border border-white/[0.08]">
+            <button
+              type="button"
+              onClick={() => setViewLayout('day')}
+              className={cn(
+                'px-2.5 py-1 rounded-lg text-xs font-medium transition-colors',
+                viewLayout === 'day' ? 'bg-blue-600 text-white' : 'text-muted hover:text-white'
+              )}
+            >
+              Day
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewLayout('week')}
+              className={cn(
+                'px-2.5 py-1 rounded-lg text-xs font-medium transition-colors',
+                viewLayout === 'week' ? 'bg-blue-600 text-white' : 'text-muted hover:text-white'
+              )}
+            >
+              Week
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => dispatch({ type: 'TOGGLE_WEEK_SIDEBAR' })}
@@ -172,7 +215,7 @@ export const WeekView: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => openModal()}
+            onClick={() => openModal(undefined, activeDay, 9)}
             className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white flex items-center gap-1.5 shadow-lg shadow-blue-600/20"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -180,6 +223,49 @@ export const WeekView: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Day Switcher Pills (when in Day View) */}
+      {viewLayout === 'day' && (
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+          <button
+            type="button"
+            onClick={() => setActiveDay((d) => Math.max(0, d - 1))}
+            disabled={activeDay === 0}
+            aria-label="Previous day"
+            className="min-w-[40px] min-h-[40px] rounded-xl bg-[#11151E] border border-white/[0.08] flex items-center justify-center text-muted hover:text-white disabled:opacity-30 shrink-0"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <div className="flex-1 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${daysCount}, minmax(44px, 1fr))` }}>
+            {visibleDays.map((d, idx) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setActiveDay(idx)}
+                className={cn(
+                  'min-h-[40px] rounded-xl text-xs font-semibold transition-all border',
+                  activeDay === idx
+                    ? 'bg-blue-600 border-blue-500 text-white shadow-md shadow-blue-600/25'
+                    : idx === todayIdx
+                      ? 'bg-[#11151E] border-blue-500/35 text-blue-300'
+                      : 'bg-[#11151E] border-white/[0.08] text-muted hover:text-white'
+                )}
+              >
+                {d}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveDay((d) => Math.min(daysCount - 1, d + 1))}
+            disabled={activeDay === daysCount - 1}
+            aria-label="Next day"
+            className="min-w-[40px] min-h-[40px] rounded-xl bg-[#11151E] border border-white/[0.08] flex items-center justify-center text-muted hover:text-white disabled:opacity-30 shrink-0"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       <div className="flex flex-col lg:flex-row gap-4">
         {/* Unscheduled Sidebar */}
@@ -191,7 +277,7 @@ export const WeekView: React.FC = () => {
               </span>
               <span className="text-[10px] font-mono text-muted">Drag or tap</span>
             </div>
-            <div className="space-y-2 flex-1 overflow-y-auto max-h-[520px]">
+            <div className="space-y-2 flex-1 overflow-y-auto max-h-[260px] lg:max-h-[520px]">
               {unscheduled.length === 0 ? (
                 <div className="text-xs text-muted italic">No open tasks in your inbox.</div>
               ) : (
@@ -206,17 +292,22 @@ export const WeekView: React.FC = () => {
                   >
                     <GripVertical className="w-3.5 h-3.5 text-muted shrink-0" />
                     <span className="truncate flex-1">{item.text}</span>
-                    {/* Touch fallback */}
+                    {/* 1-tap Touch Fallback */}
                     <button
                       type="button"
                       onClick={() => {
-                        dispatch({ type: 'SCHEDULE_TASK_WEEK', taskId: item.id, day: 0, startHour: 10 });
-                        showToast(`Added "${item.text}" to Mon 10 AM`, 'success');
+                        dispatch({
+                          type: 'SCHEDULE_TASK_WEEK',
+                          taskId: item.id,
+                          day: activeDay,
+                          startHour: 10,
+                        });
+                        showToast(`Added "${item.text}" to ${DAY_NAMES[activeDay]} 10 AM`, 'success');
                       }}
-                      title="Schedule on Mon 10 AM"
-                      className="lg:hidden px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 text-[10px] font-mono"
+                      title={`Schedule on ${DAY_NAMES[activeDay]} 10 AM`}
+                      className="lg:hidden px-2 py-1 rounded bg-blue-500/20 text-blue-300 text-[10px] font-mono shrink-0"
                     >
-                      +Mon
+                      +{DAY_NAMES[activeDay]}
                     </button>
                   </div>
                 ))
@@ -225,35 +316,48 @@ export const WeekView: React.FC = () => {
           </aside>
         )}
 
-        {/* Calendar Grid */}
-        <div className="bento-card flex-1 overflow-x-auto">
-          <div className="min-w-[680px]">
+        {/* Calendar Grid (Swipeable in Day View, Scrollable in Week View) */}
+        <div
+          className="bento-card flex-1 overflow-x-auto"
+          onTouchStart={(e) => {
+            if (viewLayout === 'day' && e.touches.length === 1) {
+              swipeStartXRef.current = e.touches[0].clientX;
+            }
+          }}
+          onTouchEnd={(e) => {
+            if (viewLayout !== 'day' || swipeStartXRef.current === null) return;
+            const dx = e.changedTouches[0].clientX - swipeStartXRef.current;
+            swipeStartXRef.current = null;
+            if (Math.abs(dx) > 55) {
+              if (dx < 0) setActiveDay((d) => Math.min(daysCount - 1, d + 1));
+              else setActiveDay((d) => Math.max(0, d - 1));
+            }
+          }}
+        >
+          <div className={viewLayout === 'week' ? 'min-w-[680px]' : 'w-full'}>
             {/* Day Header */}
             <div
               className="grid border-b border-white/[0.07] bg-[#0D111A] sticky top-0 z-20"
-              style={{ gridTemplateColumns: `64px repeat(${daysCount}, 1fr)` }}
+              style={{ gridTemplateColumns: `64px repeat(${displayedDayIndices.length}, 1fr)` }}
             >
               <div className="p-3 text-[10px] font-mono text-muted text-right">TIME</div>
-              {visibleDays.map((d, i) => {
-                const todayIdx = (new Date().getDay() + 6) % 7;
-                return (
-                  <div
-                    key={d}
-                    className={cn(
-                      'p-3 text-xs font-semibold text-center border-l border-white/[0.06]',
-                      i === todayIdx ? 'text-blue-400' : 'text-white'
-                    )}
-                  >
-                    {d}
-                  </div>
-                );
-              })}
+              {displayedDayIndices.map((dayIdx) => (
+                <div
+                  key={dayIdx}
+                  className={cn(
+                    'p-3 text-xs font-semibold text-center border-l border-white/[0.06]',
+                    dayIdx === todayIdx ? 'text-blue-400' : 'text-white'
+                  )}
+                >
+                  {DAY_NAMES[dayIdx]}
+                </div>
+              ))}
             </div>
 
             {/* Time Body */}
             <div
               className="grid relative"
-              style={{ gridTemplateColumns: `64px repeat(${daysCount}, 1fr)` }}
+              style={{ gridTemplateColumns: `64px repeat(${displayedDayIndices.length}, 1fr)` }}
             >
               {/* Time labels column */}
               <div>
@@ -269,11 +373,10 @@ export const WeekView: React.FC = () => {
               </div>
 
               {/* Day columns */}
-              {visibleDays.map((_, dayIdx) => {
+              {displayedDayIndices.map((dayIdx, colOrder) => {
                 const dayBlocks = state.week.blocks.filter((b) => b.day === dayIdx);
                 return (
                   <div key={dayIdx} className="relative border-l border-white/[0.05]">
-                    {/* Drop slots */}
                     {HOURS.map((h) => {
                       const slotKey = `${dayIdx}-${h}`;
                       return (
@@ -301,7 +404,7 @@ export const WeekView: React.FC = () => {
                         className="pointer-events-none absolute left-0 right-0 h-[2px] bg-blue-500/75 z-10"
                         style={{ top: nowTopPx }}
                       >
-                        {dayIdx === 0 && (
+                        {colOrder === 0 && (
                           <span className="absolute -left-1 -top-1 w-2.5 h-2.5 rounded-full bg-blue-400" />
                         )}
                       </div>
@@ -349,9 +452,9 @@ export const WeekView: React.FC = () => {
                             onPointerDown={(e) => handleResizeStart(e, b)}
                             onClick={(e) => e.stopPropagation()}
                             title="Drag to resize duration"
-                            className="absolute bottom-0 left-0 right-0 h-2.5 cursor-ns-resize flex items-center justify-center hover:bg-white/15"
+                            className="absolute bottom-0 left-0 right-0 h-3 cursor-ns-resize flex items-center justify-center hover:bg-white/15"
                           >
-                            <span className="w-6 h-0.5 rounded-full bg-white/40 opacity-0 group-hover:opacity-100 transition-opacity" />
+                            <span className="w-6 h-0.5 rounded-full bg-white/40 opacity-50 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity" />
                           </div>
                         </div>
                       );

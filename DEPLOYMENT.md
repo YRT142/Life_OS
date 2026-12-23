@@ -10,10 +10,12 @@ Follow these steps to give every user their own private, cloud-synced, installab
 2. Click **New Project**, choose a name (e.g., `life-os-prod`), a strong database password, and a region close to your users.
 3. Once the project is ready, open **SQL Editor** in the left sidebar and click **New query**.
 4. Open [`supabase/schema.sql`](./supabase/schema.sql), copy the **entire** contents, paste into the SQL Editor, and click **Run**.
-   - This creates `public.profiles` and `public.user_life_os_state`, enables **Row-Level Security (RLS)** so users can only access their own rows, and sets up auto-profile and `updated_at` triggers.
-5. Go to **Project Settings → API** and copy:
+5. Next, open [`supabase/paywall_migration.sql`](./supabase/paywall_migration.sql), copy the **entire** contents, paste into a **New query**, and click **Run**.
+   - This creates `public.paid_licenses`, `public.has_active_license()`, and locks `user_life_os_state` so only paid users can read/write cloud data.
+6. Go to **Project Settings → API** and copy:
    - **Project URL** (`VITE_SUPABASE_URL`)
-   - **anon / public key** (`VITE_SUPABASE_ANON_KEY`) — *never* use the `service_role` key on the frontend!
+   - **anon / public key** (`VITE_SUPABASE_ANON_KEY`)
+   - **service_role key** (`SUPABASE_SERVICE_ROLE_KEY`) — *server-only, NEVER prefix with `VITE_`!*
 
 ---
 
@@ -60,6 +62,22 @@ Follow these steps to give every user their own private, cloud-synced, installab
 3. `netlify.toml` auto-configures the build command, publish directory (`dist`), SPA fallback, and security headers.
 4. Go to **Site settings → Environment variables** and add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 5. Click **Deploy site**.
+
+### Step 3.6: Configure Razorpay Paywall & Meta Pixel
+
+1. In [Razorpay Dashboard](https://dashboard.razorpay.com):
+   - Go to **Account & Settings → API Keys**, generate your **Key ID** (`RAZORPAY_KEY_ID`) and **Key Secret** (`RAZORPAY_KEY_SECRET`).
+   - Go to **Account & Settings → Webhooks → Add New Webhook**:
+     - Webhook URL: `https://your-domain.vercel.app/api/razorpay-webhook`
+     - Secret: choose a strong secret and save it as `RAZORPAY_WEBHOOK_SECRET`
+     - Active Events: `order.paid`, `payment.captured`, `payment_link.paid`, `refund.processed`
+2. In **Vercel → Project Settings → Environment Variables**, add:
+   - `SUPABASE_SERVICE_ROLE_KEY` = your Supabase `service_role` key
+   - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`
+   - `LIFEOS_PRICE_PAISE` = `49900` *(₹499)* and `LIFEOS_CURRENCY` = `INR`
+   - `MAX_CONCURRENT_DEVICES` = `2` *(allows phone + laptop simultaneously)*
+   - `VITE_META_PIXEL_ID` = *(optional)* your Meta Ads Pixel ID for `PageView`, `InitiateCheckout`, and deduplicated `Purchase` tracking
+3. Redeploy so the serverless functions pick up all new environment variables.
 
 ---
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Minus, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Check, Maximize2, Minus, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useLifeOS } from '../../store/LifeOSContext';
 import { Modal } from '../ui/Modal';
 import type { MindMapNode } from '../../types/lifeos';
@@ -20,6 +20,10 @@ export const MapsView: React.FC = () => {
     moved: boolean;
   } | null>(null);
 
+  // Multi-touch pinch-to-zoom state
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchStartRef = useRef<{ dist: number; zoom: number } | null>(null);
+
   const [modalMode, setModalMode] = useState<'add' | 'edit' | null>(null);
   const [targetNodeId, setTargetNodeId] = useState<string>('root');
   const [nodeLabel, setNodeLabel] = useState('');
@@ -38,7 +42,6 @@ export const MapsView: React.FC = () => {
   const centerNode = nodes[state.maps.currentNodeId] ?? nodes.root;
   const children = (centerNode.children ?? []).map((id) => nodes[id]).filter(Boolean);
 
-  // Breadcrumb trail
   const trail: MindMapNode[] = [];
   let ptr: MindMapNode | undefined = centerNode;
   while (ptr) {
@@ -55,7 +58,7 @@ export const MapsView: React.FC = () => {
   const panY = state.maps.panY;
 
   const zoomBy = (delta: number) => {
-    const next = Math.max(0.4, Math.min(2.0, Number((zoom + delta).toFixed(2))));
+    const next = Math.max(0.4, Math.min(2.2, Number((zoom + delta).toFixed(2))));
     dispatch({ type: 'SET_MAP_VIEW', zoom: next });
   };
 
@@ -67,13 +70,38 @@ export const MapsView: React.FC = () => {
 
   const handlePointerDownCanvas = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest('.map-node-el')) return;
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointersRef.current.size === 2) {
+      // Enter 2-finger pinch-to-zoom
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      pinchStartRef.current = { dist: Math.max(1, dist), zoom };
+      setPanState(null);
+      return;
+    }
+
     setPanState({ startX: e.clientX - panX, startY: e.clientY - panY });
   };
 
   useEffect(() => {
-    if (!panState && !dragNode) return;
-
     const onMove = (e: PointerEvent) => {
+      if (activePointersRef.current.has(e.pointerId)) {
+        activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+
+      if (activePointersRef.current.size === 2 && pinchStartRef.current) {
+        const pts = Array.from(activePointersRef.current.values());
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        const ratio = dist / pinchStartRef.current.dist;
+        const nextZoom = Math.max(
+          0.4,
+          Math.min(2.2, Number((pinchStartRef.current.zoom * ratio).toFixed(2)))
+        );
+        dispatch({ type: 'SET_MAP_VIEW', zoom: nextZoom });
+        return;
+      }
+
       if (panState) {
         dispatch({
           type: 'SET_MAP_VIEW',
@@ -95,16 +123,22 @@ export const MapsView: React.FC = () => {
       }
     };
 
-    const onUp = () => {
+    const onUp = (e: PointerEvent) => {
+      activePointersRef.current.delete(e.pointerId);
+      if (activePointersRef.current.size < 2) {
+        pinchStartRef.current = null;
+      }
       setPanState(null);
       setDragNode(null);
     };
 
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     return () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
   }, [panState, dragNode, dispatch, zoom]);
 
@@ -133,7 +167,7 @@ export const MapsView: React.FC = () => {
 
   return (
     <section>
-      <div className="bento-card overflow-hidden flex flex-col h-[calc(100vh-148px)] md:h-[calc(100vh-124px)] min-h-[500px] relative">
+      <div className="bento-card overflow-hidden flex flex-col h-[calc(100dvh-148px)] md:h-[calc(100dvh-124px)] min-h-[460px] relative">
         {/* Toolbar & Breadcrumbs */}
         <div className="px-4 py-3 border-b border-white/[0.07] bg-[#0D111A]/90 backdrop-blur flex flex-wrap items-center justify-between gap-2 z-20">
           <div className="flex items-center gap-1 text-xs sm:text-sm overflow-x-auto no-scrollbar">
@@ -165,7 +199,7 @@ export const MapsView: React.FC = () => {
               <Plus className="w-3.5 h-3.5" />
               <span>Add Child</span>
             </button>
-            <div className="flex items-center bg-[#11151E] border border-white/[0.08] rounded-lg p-0.5">
+            <div className="hidden sm:flex items-center bg-[#11151E] border border-white/[0.08] rounded-lg p-0.5">
               <button
                 type="button"
                 onClick={() => zoomBy(-0.15)}
@@ -202,18 +236,20 @@ export const MapsView: React.FC = () => {
           </div>
         </div>
 
-        {/* Infinite Pannable / Zoomable Canvas */}
+        {/* Infinite Pannable / Pinch-Zoomable Canvas */}
         <div
           ref={canvasRef}
           onWheel={handleWheel}
           onPointerDown={handlePointerDownCanvas}
           className="flex-1 relative dot-grid overflow-hidden cursor-grab active:cursor-grabbing select-none touch-none"
+          style={{ touchAction: 'none' }}
         >
           <div
             className="absolute inset-0 origin-center"
             style={{
               transform: `translate(${panX}px, ${panY}px) scale(${zoom})`,
-              transition: panState || dragNode ? 'none' : 'transform 0.16s ease-out',
+              transition:
+                panState || dragNode || pinchStartRef.current ? 'none' : 'transform 0.16s ease-out',
             }}
           >
             {/* Bezier Connectors */}
@@ -238,14 +274,14 @@ export const MapsView: React.FC = () => {
 
             {/* Center Node */}
             <div
-              className="map-node-el group absolute -translate-x-1/2 -translate-y-1/2 px-6 py-4 rounded-2xl bg-gradient-to-br from-blue-600/30 to-cyan-500/15 border border-blue-400/60 glow-blue-strong text-center min-w-[155px] z-10"
+              className="map-node-el group absolute -translate-x-1/2 -translate-y-1/2 px-5 sm:px-6 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-br from-blue-600/30 to-cyan-500/15 border border-blue-400/60 glow-blue-strong text-center min-w-[140px] z-10"
               style={{ left: cx, top: cy }}
             >
               <div className="text-sm sm:text-base font-bold text-white">{centerNode.label}</div>
               <div className="text-[10px] font-mono text-blue-300 mt-0.5">
                 {children.length} {children.length === 1 ? 'branch' : 'branches'}
               </div>
-              <div className="opacity-0 group-hover:opacity-100 absolute -top-3 right-1 flex gap-1 transition-opacity">
+              <div className="opacity-80 sm:opacity-0 sm:group-hover:opacity-100 absolute -top-3 right-1 flex gap-1 transition-opacity">
                 <button
                   type="button"
                   onClick={() => openEditModal(centerNode)}
@@ -283,7 +319,7 @@ export const MapsView: React.FC = () => {
                   }}
                   style={{ left: nx, top: ny }}
                   className={cn(
-                    'map-node-el group absolute -translate-x-1/2 -translate-y-1/2 px-4 py-2.5 rounded-xl bg-[#11151E] border cursor-pointer transition-colors hover:scale-105 min-w-[120px] text-center',
+                    'map-node-el group absolute -translate-x-1/2 -translate-y-1/2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-[#11151E] border cursor-pointer transition-colors hover:scale-105 min-w-[110px] text-center',
                     child.done
                       ? 'border-emerald-500/50 text-emerald-300'
                       : 'border-white/[0.14] hover:border-blue-400/60 text-white'
@@ -293,7 +329,7 @@ export const MapsView: React.FC = () => {
                   <div className="text-[10px] font-mono text-muted mt-0.5">
                     {child.children.length} sub-nodes
                   </div>
-                  <div className="opacity-0 group-hover:opacity-100 absolute -top-3 -right-2 flex gap-1 transition-opacity">
+                  <div className="opacity-80 sm:opacity-0 sm:group-hover:opacity-100 absolute -top-3 -right-2 flex gap-1 transition-opacity">
                     <button
                       type="button"
                       onClick={(e) => {
@@ -333,8 +369,37 @@ export const MapsView: React.FC = () => {
             })}
           </div>
 
-          <div className="absolute bottom-3 left-3 right-3 sm:right-auto text-[10px] sm:text-[11px] font-mono text-muted bg-[#090C12]/85 px-2.5 py-1 rounded-lg border border-white/[0.06] pointer-events-none">
-            Wheel to zoom · Drag canvas to pan · Drag node to reposition · Click node to drill down
+          {/* Floating Touch Zoom Controls (+ / - / Fit) */}
+          <div className="sm:hidden absolute bottom-12 left-3 z-20 flex items-center gap-1 bg-[#090C12]/90 border border-white/[0.1] rounded-xl p-1 backdrop-blur-md">
+            <button
+              type="button"
+              onClick={() => zoomBy(-0.15)}
+              aria-label="Zoom out"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-200 hover:bg-white/[0.08]"
+            >
+              <Minus className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => dispatch({ type: 'SET_MAP_VIEW', zoom: 1, panX: 0, panY: 0 })}
+              aria-label="Fit mind map"
+              className="min-w-[40px] min-h-[40px] px-2 flex items-center justify-center gap-1 rounded-lg text-[11px] font-mono text-blue-300 hover:bg-white/[0.08]"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              <span>Fit</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => zoomBy(0.15)}
+              aria-label="Zoom in"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-200 hover:bg-white/[0.08]"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="absolute bottom-3 left-3 right-3 sm:right-auto text-[10px] sm:text-[11px] font-mono text-muted bg-[#090C12]/85 px-2.5 py-1 rounded-lg border border-white/[0.06] pointer-events-none truncate">
+            Pinch or wheel to zoom · Drag canvas to pan · Tap node to drill down
           </div>
         </div>
       </div>

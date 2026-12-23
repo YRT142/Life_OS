@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useLifeOS } from '../../store/LifeOSContext';
+import { useAndroidBackButton } from '../../hooks/useAndroidBackButton';
 import { brownNoise } from '../../lib/audio';
 import { cn } from '../../lib/utils';
 
@@ -79,6 +80,8 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
     };
   }, []);
 
+  useAndroidBackButton(zenMode, () => setZenMode(false));
+
   // Spacebar toggles play/pause & Esc exits Zen mode
   useEffect(() => {
     if (!zenMode) return;
@@ -131,7 +134,7 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
   if (zenMode) {
     return (
       <div
-        className="fixed inset-0 z-[70] bg-[#06080D]/98 backdrop-blur-2xl flex flex-col items-center justify-between p-6 sm:p-10 toast-enter"
+        className="fixed inset-0 h-[100dvh] z-[70] bg-[#06080D]/98 backdrop-blur-2xl flex flex-col items-center justify-between p-6 sm:p-10 pb-safe toast-enter"
         role="dialog"
         aria-modal="true"
         aria-label="Zen Focus Mode"

@@ -41,6 +41,7 @@ export type LifeOSAction =
   | { type: 'UPDATE_TARGET'; key: keyof ProfileTargets; value: number }
   | { type: 'TOGGLE_TOP3'; id: string }
   | { type: 'EDIT_TOP3'; id: string; text: string }
+  | { type: 'REORDER_TOP3'; fromIndex: number; toIndex: number }
   | { type: 'ADD_PLAN_ITEM'; item: PlanItem }
   | { type: 'TOGGLE_PLAN_ITEM'; id: string }
   | { type: 'DELETE_PLAN_ITEM'; id: string }
@@ -178,6 +179,26 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
           top3: state.today.top3.map((t) => (t.id === action.id ? { ...t, text: action.text } : t)),
         },
       });
+
+    case 'REORDER_TOP3': {
+      const list = [...state.today.top3];
+      const { fromIndex, toIndex } = action;
+      if (
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= list.length ||
+        toIndex >= list.length ||
+        fromIndex === toIndex
+      ) {
+        return state;
+      }
+      const [moved] = list.splice(fromIndex, 1);
+      list.splice(toIndex, 0, moved);
+      return touch({
+        ...state,
+        today: { ...state.today, top3: list },
+      });
+    }
 
     case 'ADD_PLAN_ITEM': {
       const plan = [...state.today.plan, action.item].sort((a, b) => a.hour - b.hour);

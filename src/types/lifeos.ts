@@ -211,7 +211,7 @@ export interface LifeOSState {
   };
 }
 
-export type SyncStatus = 'guest' | 'synced' | 'saving' | 'offline' | 'error';
+export type SyncStatus = 'synced' | 'saving' | 'offline' | 'error';
 
 export type ToastType = 'info' | 'success' | 'warn' | 'error';
 

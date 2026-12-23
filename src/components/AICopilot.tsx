@@ -23,7 +23,9 @@ import type {
 } from '../types/copilot';
 import { CATEGORY_LABELS, CATEGORY_STYLES } from '../types/lifeos';
 import { useLifeOS } from '../store/LifeOSContext';
+import { useSync } from '../store/SyncContext';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAndroidBackButton } from '../hooks/useAndroidBackButton';
 import { cn, createId, getTodayKey } from '../lib/utils';
 
 interface ChatTurn {
@@ -73,6 +75,7 @@ function formatDurationMin(mins: number): string {
 }
 
 export const AICopilot: React.FC = () => {
+  const { session } = useSync();
   const {
     state,
     dispatch,
@@ -106,6 +109,7 @@ export const AICopilot: React.FC = () => {
   }, [setCopilotOpen]);
 
   useFocusTrap(drawerRef, copilotOpen, closeDrawer);
+  useAndroidBackButton(copilotOpen, closeDrawer);
 
   // Check browser SpeechRecognition support
   const speechSupported = useMemo(() => {
@@ -219,7 +223,10 @@ export const AICopilot: React.FC = () => {
     try {
       const res = await fetch('/api/ai-copilot', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        },
         body: JSON.stringify({
           message: text,
           history,
@@ -350,7 +357,7 @@ export const AICopilot: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-[75] bg-black/65 backdrop-blur-sm flex justify-end"
+      className="fixed inset-0 z-[75] bg-black/65 backdrop-blur-sm flex items-end sm:items-stretch justify-end"
       role="dialog"
       aria-modal="true"
       aria-label="AI Life Co-Pilot"
@@ -360,7 +367,7 @@ export const AICopilot: React.FC = () => {
     >
       <aside
         ref={drawerRef}
-        className="w-full max-w-xl h-full bg-[#090C12]/96 border-l border-white/[0.1] shadow-2xl flex flex-col toast-enter"
+        className="w-full max-w-xl h-[92dvh] sm:h-[100dvh] rounded-t-2xl sm:rounded-none bg-[#090C12]/96 border-t sm:border-t-0 sm:border-l border-white/[0.1] shadow-2xl flex flex-col toast-enter pb-safe"
       >
         {/* Drawer Header */}
         <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3 bg-[#0D111A]/90">

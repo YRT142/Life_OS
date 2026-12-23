@@ -17,6 +17,7 @@ import {
 import { useLifeOS } from '../../store/LifeOSContext';
 import { useSync } from '../../store/SyncContext';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { useAndroidBackButton } from '../../hooks/useAndroidBackButton';
 import { createId } from '../../lib/utils';
 
 interface CommandAction {
@@ -45,7 +46,9 @@ export const CommandPalette: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useFocusTrap(containerRef, commandOpen, () => setCommandOpen(false));
+  const closePalette = () => setCommandOpen(false);
+  useFocusTrap(containerRef, commandOpen, closePalette);
+  useAndroidBackButton(commandOpen, closePalette);
 
   useEffect(() => {
     if (commandOpen) {

@@ -1,3 +1,8 @@
+import {
+  findActiveLicenseForUser,
+  getAuthenticatedUser,
+  getSupabaseAdmin,
+} from './_lib/supabaseAdmin';
 import type {
   CopilotContextPayload,
   CopilotHistoryTurn,
@@ -348,7 +353,26 @@ export default async function handler(req: VercelReq, res: VercelRes): Promise<v
     return;
   }
 
-  const clientIp = getClientIp(req);
+  // Enforce Paid-Only Access on AI Co-Pilot
+  const admin = getSupabaseAdmin();
+  if (!admin) {
+    res.status(503).json({ error: 'Server auth verification is not configured.' });
+    return;
+  }
+
+  const authUser = await getAuthenticatedUser(admin, req.headers.authorization);
+  if (!authUser) {
+    res.status(401).json({ error: 'Sign in required to use the AI Co-Pilot.' });
+    return;
+  }
+
+  const activeLicense = await findActiveLicenseForUser(admin, authUser);
+  if (!activeLicense) {
+    res.status(403).json({ error: 'Active paid Life OS license required to use the AI Co-Pilot.' });
+    return;
+  }
+
+  const clientIp = `${authUser.id}_${getClientIp(req)}`;
   const rate = isRateLimited(clientIp);
   if (rate.limited) {
     res.setHeader('Retry-After', String(rate.retryAfterSec));

@@ -635,7 +635,31 @@ export const TasksView: React.FC = () => {
                   <span className="text-xs font-mono text-muted">{qTasks.length}</span>
                 </div>
                 <div className="space-y-2">
-                  {qTasks.map((t) => renderTaskCard(t, true))}
+                  {qTasks.map((t) => (
+                    <div key={t.id} className="space-y-1">
+                      {renderTaskCard(t, true)}
+                      <div className="md:hidden flex justify-end">
+                        <select
+                          value={t.quadrant}
+                          aria-label={`Move ${t.text} to quadrant`}
+                          onChange={(e) =>
+                            dispatch({
+                              type: 'MOVE_TASK_QUADRANT',
+                              id: t.id,
+                              quadrant: e.target.value as EisenhowerQuadrant,
+                            })
+                          }
+                          className="bg-[#090C12] border border-white/[0.1] rounded-lg px-2 py-0.5 text-[10px] text-muted"
+                        >
+                          {QUADRANTS.map((opt) => (
+                            <option key={opt.id} value={opt.id}>
+                              → {opt.title}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  ))}
                   {qTasks.length === 0 && (
                     <div className="text-xs text-muted italic py-8 text-center">
                       Drag tasks into this quadrant

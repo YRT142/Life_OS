@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useState } from 'react';
 import { LifeOSProvider, useLifeOS } from './store/LifeOSContext';
 import { SyncProvider, useSync } from './store/SyncContext';
 import { Header } from './components/layout/Header';
@@ -11,7 +11,11 @@ import { FocusTimer } from './components/ui/FocusTimer';
 import { AICopilot } from './components/AICopilot';
 import { OnboardingModal } from './components/auth/OnboardingModal';
 import { MergeDataModal } from './components/auth/MergeDataModal';
+import { SalesLanding } from './components/SalesLanding';
+import { PaywallGate } from './components/PaywallGate';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { usePWAInstall } from './hooks/usePWAInstall';
+import { Download, Loader2, X } from 'lucide-react';
 
 // Code-split heavy workspaces for ultra-fast initial load
 const TodayView = React.lazy(() =>
@@ -35,31 +39,60 @@ const MeView = React.lazy(() =>
 
 const AppShell: React.FC = () => {
   const { state, dispatch, setCommandOpen, commandOpen, copilotOpen, setCopilotOpen } = useLifeOS();
-  const { user, authModalOpen, setAuthModalOpen } = useSync();
+  const { user, authReady, licenseStatus, authModalOpen, setAuthModalOpen } = useSync();
+  const { canInstall, bannerDismissed, promptInstall, dismissBanner } = usePWAInstall();
 
   const [timerLabel, setTimerLabel] = useState('25:00');
   const [timerRunning, setTimerRunning] = useState(false);
-  const [onboardingOpen, setOnboardingOpen] = useState(false);
-
-  // Show frictionless onboarding once for first-time visitors who aren't signed in
-  useEffect(() => {
-    if (!state.meta.onboarded && !user) {
-      setOnboardingOpen(true);
-    }
-  }, [state.meta.onboarded, user]);
 
   const handleTimerUpdate = useCallback((label: string, running: boolean) => {
     setTimerLabel(label);
     setTimerRunning(running);
   }, []);
 
+  const isAuthorized = Boolean(user && licenseStatus === 'active');
+
   useKeyboardShortcuts({
     onSwitchView: useCallback((view) => dispatch({ type: 'SET_VIEW', view }), [dispatch]),
     onToggleCommandPalette: useCallback(() => setCommandOpen((o) => !o), [setCommandOpen]),
     onToggleCopilot: useCallback(() => setCopilotOpen((o) => !o), [setCopilotOpen]),
-    disabled: commandOpen || copilotOpen || onboardingOpen || authModalOpen,
+    disabled: !isAuthorized || commandOpen || copilotOpen || authModalOpen,
   });
 
+  const closeAuthModal = useCallback(() => setAuthModalOpen(false), [setAuthModalOpen]);
+
+  // 1. Wait for Supabase auth & license verification
+  if (!authReady || (user && licenseStatus === 'loading')) {
+    return (
+      <div className="min-h-[100dvh] bg-[#090C12] text-white flex flex-col items-center justify-center gap-3">
+        <Loader2 className="w-7 h-7 text-blue-400 animate-spin" />
+        <div className="text-xs font-mono text-muted">Verifying Life OS access...</div>
+      </div>
+    );
+  }
+
+  // 2. Logged-out visitors: ONLY show Sales Landing + Sign In Modal (Zero Guest Mode)
+  if (!user) {
+    return (
+      <>
+        <SalesLanding />
+        <OnboardingModal open={authModalOpen} onClose={closeAuthModal} />
+        <ToastContainer />
+      </>
+    );
+  }
+
+  // 3. Logged-in but unlicensed user: strictly locked on PaywallGate
+  if (licenseStatus !== 'active') {
+    return (
+      <>
+        <PaywallGate />
+        <ToastContainer />
+      </>
+    );
+  }
+
+  // 4. Verified Paid Customer: Full Life OS 2.0
   const activeView = state.activeView;
 
   const workspaceContent = (() => {
@@ -109,12 +142,37 @@ const AppShell: React.FC = () => {
     }
   })();
 
-  const closeOnboarding = useCallback(() => setOnboardingOpen(false), []);
-  const closeAuthModal = useCallback(() => setAuthModalOpen(false), [setAuthModalOpen]);
-
   return (
-    <div className="min-h-screen flex flex-col bg-[#090C12] text-[#F5F5F5]">
+    <div className="min-h-[100dvh] flex flex-col bg-[#090C12] text-[#F5F5F5] overflow-x-hidden">
       <Header timerLabel={timerLabel} timerRunning={timerRunning} />
+
+      {canInstall && !bannerDismissed && (
+        <div className="bg-gradient-to-r from-blue-600/20 via-cyan-500/15 to-blue-600/20 border-b border-blue-400/25 px-3 sm:px-6 py-2">
+          <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-2 text-xs">
+            <span className="text-slate-200 truncate">
+              Install <strong>Life OS</strong> for full-screen offline access
+            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => void promptInstall()}
+                className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold inline-flex items-center gap-1"
+              >
+                <Download className="w-3 h-3" />
+                <span>Install</span>
+              </button>
+              <button
+                type="button"
+                onClick={dismissBanner}
+                aria-label="Dismiss install banner"
+                className="p-1 text-muted hover:text-white"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-8">
         <Suspense fallback={<WorkspaceSkeleton />}>{workspaceContent}</Suspense>
@@ -125,16 +183,6 @@ const AppShell: React.FC = () => {
       <CommandPalette />
       <AICopilot />
       <ToastContainer />
-
-      <OnboardingModal
-        open={onboardingOpen}
-        onClose={closeOnboarding}
-      />
-      <OnboardingModal
-        open={authModalOpen}
-        onClose={closeAuthModal}
-        isAuthOnly
-      />
       <MergeDataModal />
     </div>
   );
