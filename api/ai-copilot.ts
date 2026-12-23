@@ -3,6 +3,7 @@ import {
   getAuthenticatedUser,
   getSupabaseAdmin,
 } from './_lib/supabaseAdmin';
+import { normalizeBlueprintObject } from '../src/types/blueprint';
 import type {
   CopilotContextPayload,
   CopilotHistoryTurn,
@@ -34,6 +35,33 @@ interface VercelRes {
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 20;
 const rateBuckets = new Map<string, number[]>();
+
+// Lightweight daily per-user usage counter to protect Gemini API quota
+// (Client-side JSON Blueprint Imports run locally and never count toward this limit)
+const dailyUsage = new Map<string, { day: string; count: number }>();
+
+function checkDailyQuota(userId: string): { allowed: boolean; limit: number } {
+  const rawLimit = Number(process.env.DAILY_AI_LIMIT ?? '30');
+  const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.round(rawLimit) : 30;
+  const todayUtc = new Date().toISOString().slice(0, 10);
+
+  if (dailyUsage.size > 1000) {
+    for (const [k, v] of dailyUsage.entries()) {
+      if (v.day !== todayUtc) dailyUsage.delete(k);
+    }
+  }
+
+  const cur = dailyUsage.get(userId);
+  if (!cur || cur.day !== todayUtc) {
+    dailyUsage.set(userId, { day: todayUtc, count: 1 });
+    return { allowed: true, limit };
+  }
+  if (cur.count >= limit) {
+    return { allowed: false, limit };
+  }
+  cur.count += 1;
+  return { allowed: true, limit };
+}
 
 function isRateLimited(key: string): { limited: boolean; retryAfterSec: number } {
   const now = Date.now();
@@ -166,6 +194,214 @@ const COPILOT_JSON_SCHEMA = {
     },
   },
 };
+
+const BLUEPRINT_DAY_BLOCK_ARRAY = {
+  type: 'ARRAY',
+  items: TIME_BLOCK_SCHEMA,
+};
+
+const BLUEPRINT_MINDMAP_LEAF = {
+  type: 'OBJECT',
+  required: ['title', 'children'],
+  properties: {
+    title: { type: 'STRING' },
+    color: { type: 'STRING' },
+    children: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        required: ['title', 'children'],
+        properties: {
+          title: { type: 'STRING' },
+          children: { type: 'ARRAY', items: { type: 'OBJECT', properties: { title: { type: 'STRING' } } } },
+        },
+      },
+    },
+  },
+};
+
+const BLUEPRINT_JSON_SCHEMA = {
+  type: 'OBJECT',
+  required: [
+    'schemaVersion',
+    'summary',
+    'year2027',
+    'weeklyTemplate',
+    'tasksAndProjects',
+    'topThreeToday',
+    'habits',
+    'avoidanceStreaks',
+    'targets',
+    'mindMap',
+  ],
+  properties: {
+    schemaVersion: { type: 'STRING', enum: ['LIFEOS_BLUEPRINT_V1'] },
+    summary: {
+      type: 'OBJECT',
+      required: ['headline', 'coachingNotes', 'overloadWarnings'],
+      properties: {
+        headline: { type: 'STRING' },
+        coachingNotes: { type: 'ARRAY', items: { type: 'STRING' } },
+        overloadWarnings: { type: 'ARRAY', items: { type: 'STRING' } },
+      },
+    },
+    year2027: {
+      type: 'OBJECT',
+      required: ['anchorWord', 'northStar', 'lifeWheel', 'yearlyGoals'],
+      properties: {
+        anchorWord: { type: 'STRING' },
+        northStar: { type: 'STRING' },
+        lifeWheel: {
+          type: 'OBJECT',
+          required: ['mind', 'money', 'family', 'growth', 'body', 'work', 'love'],
+          properties: {
+            mind: { type: 'INTEGER' },
+            money: { type: 'INTEGER' },
+            family: { type: 'INTEGER' },
+            growth: { type: 'INTEGER' },
+            body: { type: 'INTEGER' },
+            work: { type: 'INTEGER' },
+            love: { type: 'INTEGER' },
+          },
+        },
+        yearlyGoals: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            required: ['title', 'pillar', 'targetMetric', 'quarters'],
+            properties: {
+              title: { type: 'STRING' },
+              pillar: { type: 'STRING' },
+              targetMetric: { type: 'STRING' },
+              quarters: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  required: ['quarter', 'milestone', 'monthlyTargets'],
+                  properties: {
+                    quarter: { type: 'STRING', enum: ['Q1', 'Q2', 'Q3', 'Q4'] },
+                    milestone: { type: 'STRING' },
+                    monthlyTargets: { type: 'ARRAY', items: { type: 'STRING' } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    weeklyTemplate: {
+      type: 'OBJECT',
+      required: ['days'],
+      properties: {
+        days: {
+          type: 'OBJECT',
+          required: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+          properties: {
+            mon: BLUEPRINT_DAY_BLOCK_ARRAY,
+            tue: BLUEPRINT_DAY_BLOCK_ARRAY,
+            wed: BLUEPRINT_DAY_BLOCK_ARRAY,
+            thu: BLUEPRINT_DAY_BLOCK_ARRAY,
+            fri: BLUEPRINT_DAY_BLOCK_ARRAY,
+            sat: BLUEPRINT_DAY_BLOCK_ARRAY,
+            sun: BLUEPRINT_DAY_BLOCK_ARRAY,
+          },
+        },
+      },
+    },
+    tasksAndProjects: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        required: ['title', 'category', 'priority', 'estimateMin', 'subtasks'],
+        properties: {
+          title: { type: 'STRING' },
+          project: { type: 'STRING' },
+          category: { type: 'STRING', enum: ['deep', 'health', 'personal', 'admin'] },
+          priority: {
+            type: 'STRING',
+            enum: ['urgent-important', 'important', 'urgent', 'normal'],
+          },
+          deadline: { type: 'STRING' },
+          estimateMin: { type: 'INTEGER' },
+          linkedGoalTitle: { type: 'STRING' },
+          subtasks: { type: 'ARRAY', items: { type: 'STRING' } },
+          recurring: { type: 'STRING', enum: ['daily', 'weekly', 'none'] },
+        },
+      },
+    },
+    topThreeToday: { type: 'ARRAY', items: { type: 'STRING' } },
+    habits: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        required: ['name', 'frequency', 'category'],
+        properties: {
+          name: { type: 'STRING' },
+          frequency: { type: 'STRING', enum: ['daily', 'weekdays', 'weekends'] },
+          category: { type: 'STRING', enum: ['deep', 'health', 'personal', 'admin'] },
+        },
+      },
+    },
+    avoidanceStreaks: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        required: ['name', 'targetDays'],
+        properties: {
+          name: { type: 'STRING' },
+          targetDays: { type: 'INTEGER' },
+        },
+      },
+    },
+    targets: {
+      type: 'OBJECT',
+      required: [
+        'waterTargetMl',
+        'glassSizeMl',
+        'sleepTargetHrs',
+        'moveTargetMin',
+        'readingBookTitle',
+        'readingDailyPages',
+      ],
+      properties: {
+        waterTargetMl: { type: 'INTEGER' },
+        glassSizeMl: { type: 'INTEGER' },
+        sleepTargetHrs: { type: 'NUMBER' },
+        moveTargetMin: { type: 'INTEGER' },
+        readingBookTitle: { type: 'STRING' },
+        readingDailyPages: { type: 'INTEGER' },
+      },
+    },
+    mindMap: {
+      type: 'OBJECT',
+      required: ['title', 'children'],
+      properties: {
+        title: { type: 'STRING' },
+        color: { type: 'STRING' },
+        children: { type: 'ARRAY', items: BLUEPRINT_MINDMAP_LEAF },
+      },
+    },
+  },
+};
+
+function buildBlueprintSystemInstruction(context?: CopilotContextPayload): string {
+  const ctxSummary = context ? JSON.stringify(context, null, 2) : 'None';
+  return [
+    'You are an Elite Life Systems Architect configuring a full "Not Another Planner — Life OS 2.0" workspace.',
+    'Convert the user\'s plain-text yearly/weekly/daily brain dump into a complete, realistic LIFEOS_BLUEPRINT_V1 JSON object.',
+    'Rules:',
+    '- Reality-check the entire week: avoid cramming 16 hours into single days, insert meal & transition buffers, and ensure >= 6.5h sleep.',
+    '- Populate `summary.overloadWarnings` if the user\'s goals or commitments conflict or risk burnout.',
+    '- Populate `year2027` (anchorWord, northStar, lifeWheel 1-10, yearlyGoals with Q1-Q4 milestones & monthlyTargets).',
+    '- Populate `weeklyTemplate.days` (`mon` through `sun`) with realistic 24h "HH:MM" time blocks.',
+    '- Populate `tasksAndProjects`, `topThreeToday`, `habits`, `avoidanceStreaks`, `targets`, and a nested `mindMap` tree.',
+    '- Categories MUST be one of: "deep", "health", "personal", "admin".',
+    '',
+    'Existing Context:',
+    ctxSummary,
+  ].join('\n');
+}
 
 function buildSystemInstruction(context?: CopilotContextPayload): string {
   const ctxSummary = context
@@ -382,8 +618,16 @@ export default async function handler(req: VercelReq, res: VercelRes): Promise<v
     return;
   }
 
+  const quota = checkDailyQuota(authUser.id);
+  if (!quota.allowed) {
+    res.status(429).json({
+      error: `Daily AI limit (${quota.limit} requests/day) reached. Note: External JSON Blueprint imports remain 100% unlimited and free!`,
+    });
+    return;
+  }
+
   const body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) as
-    | Partial<CopilotRequestBody>
+    | (Partial<CopilotRequestBody> & { mode?: 'daily' | 'full_blueprint' })
     | undefined;
 
   if (!body || typeof body.message !== 'string' || !body.message.trim()) {
@@ -391,7 +635,9 @@ export default async function handler(req: VercelReq, res: VercelRes): Promise<v
     return;
   }
 
-  const message = body.message.trim().slice(0, 4000);
+  const mode = body.mode === 'full_blueprint' ? 'full_blueprint' : 'daily';
+  const maxChars = mode === 'full_blueprint' ? 10000 : 4000;
+  const message = body.message.trim().slice(0, maxChars);
   const history: CopilotHistoryTurn[] = Array.isArray(body.history)
     ? body.history
         .filter(
@@ -427,12 +673,20 @@ export default async function handler(req: VercelReq, res: VercelRes): Promise<v
       },
       body: JSON.stringify({
         systemInstruction: {
-          parts: [{ text: buildSystemInstruction(body.context) }],
+          parts: [
+            {
+              text:
+                mode === 'full_blueprint'
+                  ? buildBlueprintSystemInstruction(body.context)
+                  : buildSystemInstruction(body.context),
+            },
+          ],
         },
         contents,
         generationConfig: {
           responseMimeType: 'application/json',
-          responseJsonSchema: COPILOT_JSON_SCHEMA,
+          responseJsonSchema:
+            mode === 'full_blueprint' ? BLUEPRINT_JSON_SCHEMA : COPILOT_JSON_SCHEMA,
           temperature: 0.35,
         },
       }),
@@ -459,6 +713,15 @@ export default async function handler(req: VercelReq, res: VercelRes): Promise<v
     }
 
     const parsed = JSON.parse(rawText) as unknown;
+    if (mode === 'full_blueprint') {
+      const normalizedBp = normalizeBlueprintObject(parsed);
+      if (!normalizedBp) {
+        res.status(502).json({ error: 'AI returned an invalid blueprint format.' });
+        return;
+      }
+      res.status(200).json({ blueprint: normalizedBp });
+      return;
+    }
     const normalized = normalizeCopilotResponse(parsed);
     res.status(200).json(normalized);
   } catch (err) {

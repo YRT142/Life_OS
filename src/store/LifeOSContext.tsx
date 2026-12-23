@@ -12,8 +12,10 @@ import type {
   EisenhowerQuadrant,
   LifeOSState,
   LifeWheelPillar,
+  MindMapNode,
   PlanItem,
   ProfileTargets,
+  QuarterMilestone,
   TaskCategory,
   TaskItem,
   TaskStatus,
@@ -27,6 +29,11 @@ import type {
   CopilotTask,
   CopilotTimeBlock,
 } from '../types/copilot';
+import {
+  BLUEPRINT_DAY_KEYS,
+  type BlueprintMindMapNode,
+  type LifeOSBlueprintV1,
+} from '../types/blueprint';
 import { getCleanState, getSampleState } from '../lib/defaults';
 import { loadInitialState, normalizeToV2, saveStateToLocal } from '../lib/migration';
 import { createId, formatHourCompact, formatShortDate, getTodayKey } from '../lib/utils';
@@ -103,6 +110,19 @@ export type LifeOSAction =
       tasks: CopilotTask[];
       topThree?: string[];
       targets?: CopilotTargetsPatch;
+    }
+  | {
+      type: 'APPLY_BLUEPRINT';
+      blueprint: LifeOSBlueprintV1;
+      sections: {
+        year2027: boolean;
+        weekly: boolean;
+        todayPlan: boolean;
+        tasks: boolean;
+        habitsAndTargets: boolean;
+        mindMap: boolean;
+      };
+      rebuildMode: 'merge' | 'rebuild';
     }
   | { type: 'MARK_SYNCED'; syncedAt: string };
 
@@ -992,6 +1012,292 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       });
     }
 
+    case 'APPLY_BLUEPRINT': {
+      const { blueprint: bp, sections, rebuildMode } = action;
+      const isRebuild = rebuildMode === 'rebuild';
+
+      const parseHour24 = (hhmm: string): number => {
+        const [hStr, mStr] = hhmm.split(':');
+        const h = Number.parseInt(hStr ?? '9', 10) || 9;
+        const m = Number.parseInt(mStr ?? '0', 10) || 0;
+        return h + m / 60;
+      };
+
+      const mapPriority = (
+        p: CopilotPriority
+      ): { priority: TaskItem['priority']; quadrant: EisenhowerQuadrant } => {
+        switch (p) {
+          case 'urgent-important':
+            return { priority: 'urgent', quadrant: 'q1_do' };
+          case 'important':
+            return { priority: 'high', quadrant: 'q2_schedule' };
+          case 'urgent':
+            return { priority: 'high', quadrant: 'q3_delegate' };
+          default:
+            return { priority: 'medium', quadrant: 'q2_schedule' };
+        }
+      };
+
+      // 1. 2027 Goals, Life Wheel & Anchor (always preserves pixels!)
+      let nextYear2027 = state.year2027;
+      if (sections.year2027) {
+        const quarterBuckets: Record<'Q1' | 'Q2' | 'Q3' | 'Q4', QuarterMilestone['items']> = {
+          Q1: [],
+          Q2: [],
+          Q3: [],
+          Q4: [],
+        };
+
+        for (const goal of bp.year2027.yearlyGoals) {
+          for (const qItem of goal.quarters) {
+            if (!qItem.milestone.trim()) continue;
+            quarterBuckets[qItem.quarter].push({
+              id: createId('qi'),
+              text: `${goal.title}: ${qItem.milestone}`,
+              done: false,
+              actions: qItem.monthlyTargets.map((mt) => ({
+                id: createId('qa'),
+                text: mt,
+                done: false,
+              })),
+            });
+          }
+        }
+
+        const nextQuarters: QuarterMilestone[] = state.year2027.quarters.map((qObj) => {
+          const incoming = quarterBuckets[qObj.q] ?? [];
+          return {
+            ...qObj,
+            items: isRebuild ? incoming : [...qObj.items, ...incoming],
+          };
+        });
+
+        nextYear2027 = {
+          ...state.year2027,
+          theme: bp.year2027.anchorWord || state.year2027.theme,
+          northStar: bp.year2027.northStar || state.year2027.northStar,
+          wheel: {
+            Mind: bp.year2027.lifeWheel.mind,
+            Money: bp.year2027.lifeWheel.money,
+            Family: bp.year2027.lifeWheel.family,
+            Growth: bp.year2027.lifeWheel.growth,
+            Body: bp.year2027.lifeWheel.body,
+            Work: bp.year2027.lifeWheel.work,
+            Love: bp.year2027.lifeWheel.love,
+          },
+          quarters: nextQuarters,
+        };
+      }
+
+      // 2. Weekly Schedule + Today's Plan sync
+      let nextWeekBlocks = state.week.blocks;
+      if (sections.weekly) {
+        const bpBlocks: CalendarBlock[] = [];
+        BLUEPRINT_DAY_KEYS.forEach((dayKey, dayIdx) => {
+          const dayItems = bp.weeklyTemplate.days[dayKey] ?? [];
+          for (const b of dayItems) {
+            const h24 = parseHour24(b.startTime);
+            bpBlocks.push({
+              id: createId('wb'),
+              day: dayIdx,
+              startHour: Math.max(6, Math.min(21.5, h24)),
+              duration: Math.max(0.5, Math.min(8, Number((b.durationMin / 60).toFixed(1)))),
+              title: b.title,
+              category: b.category,
+              done: false,
+            });
+          }
+        });
+        nextWeekBlocks = isRebuild ? bpBlocks : [...state.week.blocks, ...bpBlocks];
+      }
+
+      // Match today's weekday blocks (0=Mon .. 6=Sun)
+      let nextTodayPlan = state.today.plan;
+      if (sections.todayPlan) {
+        const todayWeekdayIdx = (new Date().getDay() + 6) % 7;
+        const todayDayKey = BLUEPRINT_DAY_KEYS[todayWeekdayIdx] ?? 'mon';
+        const todayBlocks = bp.weeklyTemplate.days[todayDayKey] ?? [];
+        const mappedTodayPlan: PlanItem[] = todayBlocks.map((b) => {
+          const h24 = parseHour24(b.startTime);
+          const durLabel =
+            b.durationMin >= 60 && b.durationMin % 60 === 0
+              ? `${b.durationMin / 60}h`
+              : `${b.durationMin}m`;
+          return {
+            id: createId('p'),
+            time: formatHourCompact(h24),
+            hour: h24,
+            duration: durLabel,
+            title: b.title,
+            category: b.category,
+            done: false,
+          };
+        });
+        nextTodayPlan = (isRebuild
+          ? mappedTodayPlan
+          : [...state.today.plan, ...mappedTodayPlan]
+        ).sort((a, b) => a.hour - b.hour);
+      }
+
+      // 3. Tasks & Projects + Top 3
+      let nextTasks = state.tasks;
+      let nextTop3 = state.today.top3;
+      if (sections.tasks) {
+        const mappedTasks: TaskItem[] = bp.tasksAndProjects.map((t) => {
+          const mapped = mapPriority(t.priority);
+          const tags: string[] = [];
+          if (t.project) tags.push(t.project.toLowerCase().replace(/\s+/g, '-'));
+          if (t.linkedGoalTitle) tags.push(t.linkedGoalTitle.slice(0, 24).toLowerCase().replace(/\s+/g, '-'));
+          if (t.recurring && t.recurring !== 'none') tags.push(t.recurring);
+
+          return {
+            id: createId('t'),
+            text: t.title,
+            done: false,
+            status: 'todo',
+            priority: mapped.priority,
+            quadrant: mapped.quadrant,
+            category: t.category,
+            dueDate: t.deadline,
+            estimateMin: t.estimateMin,
+            tags: Array.from(new Set(tags)),
+            subtasks: t.subtasks.map((st) => ({
+              id: createId('st'),
+              text: st,
+              done: false,
+            })),
+            createdAt: nowIso,
+          };
+        });
+        nextTasks = isRebuild ? mappedTasks : [...mappedTasks, ...state.tasks];
+
+        if (bp.topThreeToday.length > 0) {
+          nextTop3 = [0, 1, 2].map((idx) => ({
+            id: state.today.top3[idx]?.id ?? `t${idx + 1}`,
+            text: bp.topThreeToday[idx] ?? (isRebuild ? '' : state.today.top3[idx]?.text ?? ''),
+            done: false,
+          }));
+        }
+      }
+
+      // 4. Habits, Avoidance Streaks & Biometric Targets (preserves waterHistory, sleep days, focusHistory!)
+      let nextHabits = state.today.habits;
+      let nextStreaks = state.today.streaks;
+      let nextTargets = state.profile.targets;
+      let nextReading = state.today.reading;
+
+      if (sections.habitsAndTargets) {
+        const existingHabitNames = new Set(state.today.habits.map((h) => h.name.toLowerCase()));
+        const mappedHabits = bp.habits
+          .filter((h) => isRebuild || !existingHabitNames.has(h.name.toLowerCase()))
+          .map((h) => ({
+            id: createId('h'),
+            name: h.name,
+            streak: [false, false, false, false, false, false, false],
+            category: h.category,
+          }));
+        nextHabits = isRebuild ? mappedHabits : [...state.today.habits, ...mappedHabits];
+
+        const existingStreakNames = new Set(state.today.streaks.map((s) => s.name.toLowerCase()));
+        const mappedStreaks = bp.avoidanceStreaks
+          .filter((s) => isRebuild || !existingStreakNames.has(s.name.toLowerCase()))
+          .map((s) => ({
+            id: createId('s'),
+            name: s.name,
+            days: 0,
+            milestone: s.targetDays,
+          }));
+        nextStreaks = isRebuild ? mappedStreaks : [...state.today.streaks, ...mappedStreaks];
+
+        const glassSize = Math.max(100, bp.targets.glassSizeMl || 250);
+        nextTargets = {
+          water: Math.max(1, Math.round((bp.targets.waterTargetMl || 2500) / glassSize)),
+          waterMlPerGlass: glassSize,
+          sleep: bp.targets.sleepTargetHrs || state.profile.targets.sleep,
+          move: bp.targets.moveTargetMin || state.profile.targets.move,
+          reading: bp.targets.readingDailyPages || state.profile.targets.reading,
+        };
+
+        nextReading = {
+          ...state.today.reading,
+          book: bp.targets.readingBookTitle || state.today.reading.book,
+        };
+      }
+
+      // 5. Mind Map Tree
+      let nextMaps = state.maps;
+      if (sections.mindMap) {
+        const nextNodes: Record<string, MindMapNode> = isRebuild ? {} : { ...state.maps.nodes };
+
+        const insertBranch = (
+          bpNode: BlueprintMindMapNode,
+          parentId: string | null,
+          forcedId?: string
+        ): string => {
+          const id = forcedId ?? createId('node');
+          const childIds: string[] = [];
+          for (const child of bpNode.children) {
+            childIds.push(insertBranch(child, id));
+          }
+          nextNodes[id] = {
+            id,
+            label: bpNode.title,
+            done: false,
+            parentId,
+            children: childIds,
+            offsetX: 0,
+            offsetY: 0,
+            color: bpNode.color,
+          };
+          return id;
+        };
+
+        if (isRebuild || !nextNodes.root) {
+          insertBranch(bp.mindMap, null, 'root');
+        } else {
+          const rootNode = nextNodes.root;
+          const addedTopIds = bp.mindMap.children.map((c) => insertBranch(c, 'root'));
+          nextNodes.root = {
+            ...rootNode,
+            label: bp.mindMap.title || rootNode.label,
+            children: [...rootNode.children, ...addedTopIds],
+          };
+        }
+
+        nextMaps = {
+          ...state.maps,
+          currentNodeId: 'root',
+          panX: 0,
+          panY: 0,
+          zoom: 1,
+          nodes: nextNodes,
+        };
+      }
+
+      return touch({
+        ...state,
+        profile: {
+          ...state.profile,
+          targets: nextTargets,
+        },
+        today: {
+          ...state.today,
+          top3: nextTop3,
+          plan: nextTodayPlan,
+          habits: nextHabits,
+          streaks: nextStreaks,
+          reading: nextReading,
+        },
+        tasks: nextTasks,
+        week: {
+          ...state.week,
+          blocks: nextWeekBlocks,
+        },
+        year2027: nextYear2027,
+        maps: nextMaps,
+      });
+    }
+
     case 'MARK_SYNCED':
       return {
         ...state,
@@ -1024,9 +1330,12 @@ interface LifeOSContextValue {
   setCommandOpen: React.Dispatch<React.SetStateAction<boolean>>;
   copilotOpen: boolean;
   setCopilotOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  copilotTab: 'daily' | 'architect';
+  setCopilotTab: React.Dispatch<React.SetStateAction<'daily' | 'architect'>>;
   copilotDraft: string;
   setCopilotDraft: React.Dispatch<React.SetStateAction<string>>;
   openCopilotWithPrompt: (prompt?: string) => void;
+  openArchitectTab: () => void;
 }
 
 const LifeOSContext = createContext<LifeOSContextValue | null>(null);
@@ -1043,6 +1352,7 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [focusTaskTitle, setFocusTaskTitle] = useState('Deep Work Session');
   const [commandOpen, setCommandOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
+  const [copilotTab, setCopilotTab] = useState<'daily' | 'architect'>('daily');
   const [copilotDraft, setCopilotDraft] = useState('');
 
   const showToast = useCallback(
@@ -1120,6 +1430,12 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (typeof prompt === 'string' && prompt.trim()) {
       setCopilotDraft(prompt.trim());
     }
+    setCopilotTab('daily');
+    setCopilotOpen(true);
+  }, []);
+
+  const openArchitectTab = useCallback(() => {
+    setCopilotTab('architect');
     setCopilotOpen(true);
   }, []);
 
@@ -1141,9 +1457,12 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setCommandOpen,
         copilotOpen,
         setCopilotOpen,
+        copilotTab,
+        setCopilotTab,
         copilotDraft,
         setCopilotDraft,
         openCopilotWithPrompt,
+        openArchitectTab,
       }}
     >
       {children}

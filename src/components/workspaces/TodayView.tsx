@@ -19,6 +19,7 @@ import {
   Target,
   Trash2,
   X,
+  Zap,
 } from 'lucide-react';
 import { useLifeOS } from '../../store/LifeOSContext';
 import { calculateTripleRings } from '../../lib/analytics';
@@ -33,7 +34,14 @@ const DAY_FULL = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 export const TodayView: React.FC = () => {
-  const { state, dispatch, showToast, launchFocusForTask, openCopilotWithPrompt } = useLifeOS();
+  const {
+    state,
+    dispatch,
+    showToast,
+    launchFocusForTask,
+    openCopilotWithPrompt,
+    openArchitectTab,
+  } = useLifeOS();
 
   const [brainDump, setBrainDump] = useState('');
   const [planInput, setPlanInput] = useState('');
@@ -412,8 +420,18 @@ export const TodayView: React.FC = () => {
 
         <div className="space-y-1.5 max-h-[240px] overflow-y-auto pr-1 flex-1">
           {state.today.plan.length === 0 ? (
-            <div className="text-xs text-muted italic py-6 text-center">
-              No blocks scheduled yet. Add one below like &quot;4pm Gym 60m&quot;.
+            <div className="py-5 text-center space-y-2.5">
+              <div className="text-xs text-muted italic">
+                No blocks scheduled yet. Add one below like &quot;4pm Gym 60m&quot;.
+              </div>
+              <button
+                type="button"
+                onClick={openArchitectTab}
+                className="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <Zap className="w-3.5 h-3.5 text-cyan-300" />
+                <span>Architect Your Year &amp; Week</span>
+              </button>
             </div>
           ) : (
             state.today.plan.map((p) => (

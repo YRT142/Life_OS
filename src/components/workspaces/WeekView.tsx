@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ChevronLeft, ChevronRight, GripVertical, PanelLeft, Plus } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, GripVertical, PanelLeft, Plus, Zap } from 'lucide-react';
 import {
   CATEGORY_STYLES,
   type CalendarBlock,
@@ -17,7 +17,7 @@ const HOURS = Array.from({ length: END_HOUR - START_HOUR }, (_, i) => i + START_
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export const WeekView: React.FC = () => {
-  const { state, dispatch, showToast } = useLifeOS();
+  const { state, dispatch, showToast, openArchitectTab } = useLifeOS();
 
   const daysCount = state.week.showWeekend ? 7 : 5;
   const visibleDays = DAY_NAMES.slice(0, daysCount);
@@ -212,6 +212,14 @@ export const WeekView: React.FC = () => {
             className="px-3 py-1.5 rounded-xl bg-[#11151E] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-medium text-white"
           >
             {state.week.showWeekend ? 'Mon–Sun' : 'Mon–Fri'}
+          </button>
+          <button
+            type="button"
+            onClick={openArchitectTab}
+            className="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-xs font-semibold text-cyan-200 flex items-center gap-1.5"
+          >
+            <Zap className="w-3.5 h-3.5 text-cyan-300" />
+            <span>Architect Your Year</span>
           </button>
           <button
             type="button"

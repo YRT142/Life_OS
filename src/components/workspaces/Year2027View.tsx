@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, Check, ChevronDown, ChevronRight, Plus, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Plus, Trash2, X, Zap } from 'lucide-react';
 import { LIFE_WHEEL_PILLARS } from '../../types/lifeos';
 import { useLifeOS } from '../../store/LifeOSContext';
 import { cn } from '../../lib/utils';
@@ -13,7 +13,7 @@ const PIXEL_CLASSES = [
 ];
 
 export const Year2027View: React.FC = () => {
-  const { state, dispatch } = useLifeOS();
+  const { state, dispatch, openArchitectTab } = useLifeOS();
   const [newQuarterText, setNewQuarterText] = useState<Record<string, string>>({});
   const [newActionText, setNewActionText] = useState<Record<string, string>>({});
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
@@ -59,7 +59,15 @@ export const Year2027View: React.FC = () => {
               <h1 className="text-lg font-bold text-white">2027 Life Wheel</h1>
               <p className="text-xs text-muted">Rate each pillar from 1–10 to visualize balance</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={openArchitectTab}
+                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-blue-600/25 to-cyan-500/20 hover:from-blue-600/35 hover:to-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-all"
+              >
+                <Zap className="w-3.5 h-3.5 text-cyan-300" />
+                <span>Architect Your Year</span>
+              </button>
               <span className="text-xs text-muted">Overall Avg:</span>
               <span className="px-2.5 py-1 rounded-lg bg-blue-500/15 border border-blue-500/30 font-mono text-sm font-bold text-blue-400 tabular-nums">
                 {avg} / 10
