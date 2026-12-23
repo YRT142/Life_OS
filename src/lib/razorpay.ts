@@ -1,4 +1,5 @@
 import { trackInitiateCheckout, trackPurchase } from './metaPixel';
+import { BUSINESS_CONFIG } from '../config/business';
 
 interface RazorpaySuccessResponse {
   razorpay_payment_id: string;
@@ -49,7 +50,7 @@ export async function startRazorpayCheckout(emailInput: string): Promise<Checkou
     return { ok: false, error: 'Please enter a valid email address.' };
   }
 
-  trackInitiateCheckout(499);
+  trackInitiateCheckout(BUSINESS_CONFIG.priceInr);
 
   const loaded = await loadRazorpayScript();
   if (!loaded || !window.Razorpay) {
@@ -74,7 +75,7 @@ export async function startRazorpayCheckout(emailInput: string): Promise<Checkou
     return { ok: false, error: orderData.error ?? 'Failed to initialize payment order.' };
   }
 
-  const amountPaise = orderData.amount ?? 49900;
+  const amountPaise = orderData.amount ?? BUSINESS_CONFIG.pricePaise;
   const currency = orderData.currency ?? 'INR';
 
   return new Promise<CheckoutResult>((resolve) => {

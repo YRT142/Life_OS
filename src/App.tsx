@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { LifeOSProvider, useLifeOS } from './store/LifeOSContext';
 import { SyncProvider, useSync } from './store/SyncContext';
 import { Header } from './components/layout/Header';
@@ -13,6 +13,7 @@ import { OnboardingModal } from './components/auth/OnboardingModal';
 import { MergeDataModal } from './components/auth/MergeDataModal';
 import { SalesLanding } from './components/SalesLanding';
 import { PaywallGate } from './components/PaywallGate';
+import { isLegalPath, LegalPages, navigateTo } from './pages/LegalPages';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { Download, Loader2, X } from 'lucide-react';
@@ -44,13 +45,25 @@ const AppShell: React.FC = () => {
 
   const [timerLabel, setTimerLabel] = useState('25:00');
   const [timerRunning, setTimerRunning] = useState(false);
+  const [pathname, setPathname] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') || '/' : '/'
+  );
+
+  useEffect(() => {
+    const onPop = () => {
+      setPathname(window.location.pathname.replace(/\/+$/, '') || '/');
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   const handleTimerUpdate = useCallback((label: string, running: boolean) => {
     setTimerLabel(label);
     setTimerRunning(running);
   }, []);
 
-  const isAuthorized = Boolean(user && licenseStatus === 'active');
+  const isPublicLegal = isLegalPath(pathname);
+  const isAuthorized = Boolean(user && licenseStatus === 'active' && !isPublicLegal);
 
   useKeyboardShortcuts({
     onSwitchView: useCallback((view) => dispatch({ type: 'SET_VIEW', view }), [dispatch]),
@@ -60,6 +73,24 @@ const AppShell: React.FC = () => {
   });
 
   const closeAuthModal = useCallback(() => setAuthModalOpen(false), [setAuthModalOpen]);
+
+  // 0. Public Razorpay KYC & Legal Routes (ALWAYS accessible without login)
+  if (isLegalPath(pathname)) {
+    return (
+      <>
+        <LegalPages
+          path={pathname}
+          onBuyClick={() => {
+            navigateTo('/');
+            window.setTimeout(() => {
+              document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth' });
+            }, 80);
+          }}
+        />
+        <ToastContainer />
+      </>
+    );
+  }
 
   // 1. Wait for Supabase auth & license verification
   if (!authReady || (user && licenseStatus === 'loading')) {

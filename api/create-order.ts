@@ -39,8 +39,8 @@ export default async function handler(req: VercelReq, res: VercelRes): Promise<v
     return;
   }
 
-  const rawPrice = Number(process.env.LIFEOS_PRICE_PAISE ?? '49900');
-  const amount = Number.isFinite(rawPrice) && rawPrice >= 100 ? Math.round(rawPrice) : 49900;
+  const rawPrice = Number(process.env.LIFEOS_PRICE_PAISE ?? '29900');
+  const amount = Number.isFinite(rawPrice) && rawPrice >= 100 ? Math.round(rawPrice) : 29900;
   const currency = process.env.LIFEOS_CURRENCY?.trim() || 'INR';
 
   try {

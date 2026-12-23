@@ -74,7 +74,8 @@ Follow these steps to give every user their own private, cloud-synced, installab
 2. In **Vercel → Project Settings → Environment Variables**, add:
    - `SUPABASE_SERVICE_ROLE_KEY` = your Supabase `service_role` key
    - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`
-   - `LIFEOS_PRICE_PAISE` = `49900` *(₹499)* and `LIFEOS_CURRENCY` = `INR`
+   - `LIFEOS_PRICE_PAISE` = `29900` *(₹299)* and `LIFEOS_CURRENCY` = `INR`
+   - `VITE_DISPLAY_PRICE_INR` = `299` and `VITE_ORIGINAL_PRICE_INR` = `999`
    - `MAX_CONCURRENT_DEVICES` = `2` *(allows phone + laptop simultaneously)*
    - `VITE_META_PIXEL_ID` = *(optional)* your Meta Ads Pixel ID for `PageView`, `InitiateCheckout`, and deduplicated `Purchase` tracking
 3. Redeploy so the serverless functions pick up all new environment variables.

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useSync } from '../store/SyncContext';
 import { useLifeOS } from '../store/LifeOSContext';
+import { BUSINESS_CONFIG } from '../config/business';
 import { startRazorpayCheckout } from '../lib/razorpay';
 
 export const PaywallGate: React.FC = () => {
@@ -120,7 +121,7 @@ export const PaywallGate: React.FC = () => {
             <Loader2 className="w-4 h-4 animate-spin" />
           ) : (
             <>
-              <span>Buy Lifetime Access for {email}</span>
+              <span>Buy Instant Access (₹{BUSINESS_CONFIG.priceInr})</span>
               <ArrowRight className="w-4 h-4" />
             </>
           )}

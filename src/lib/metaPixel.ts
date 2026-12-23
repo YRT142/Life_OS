@@ -54,7 +54,16 @@ export function trackPageView(): void {
   window.fbq?.('track', 'PageView');
 }
 
-export function trackInitiateCheckout(valueInr = 499): void {
+export function trackViewContent(valueInr = 299): void {
+  if (!initMetaPixel()) return;
+  window.fbq?.('track', 'ViewContent', {
+    value: valueInr,
+    currency: 'INR',
+    content_name: 'Personal Lifetime License',
+  });
+}
+
+export function trackInitiateCheckout(valueInr = 299): void {
   if (!initMetaPixel()) return;
   window.fbq?.('track', 'InitiateCheckout', {
     value: valueInr,
