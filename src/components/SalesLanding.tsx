@@ -14,76 +14,76 @@ const ARCHITECTURE_ROWS: Array<{
   module: string;
   description: string;
 }> = [
-  {
-    index: '01',
-    title: 'Today command',
-    module: 'Daily execution',
-    description:
-      'Triple activity rings, interactive liquid water logger, Top 3 priorities, and quick brain dump on one screen.',
-  },
-  {
-    index: '02',
-    title: 'AI life co-pilot',
-    module: 'Voice & text',
-    description:
-      'Talk or type through your rough plan. Structured Gemini output sorts time blocks, tasks, and catches sleep overloads.',
-  },
-  {
-    index: '03',
-    title: 'Five-view tasks',
-    module: 'One store',
-    description:
-      'Switch cleanly between structured list, Kanban columns, Eisenhower matrix, calendar grid, and vertical timeline.',
-  },
-  {
-    index: '04',
-    title: 'Weekly planner',
-    module: 'Time-blocking',
-    description:
-      'Resize blocks, catch overlapping schedules, and navigate day by day with touch swipe gestures on mobile.',
-  },
-  {
-    index: '05',
-    title: '2027 architecture',
-    module: 'Macro planning',
-    description:
-      'Seven-domain life wheel, quarterly milestones, Year in Pixels mood history, and one-click external AI blueprint import.',
-  },
-  {
-    index: '06',
-    title: 'Mind map & saving',
-    module: 'Personal account',
-    description:
-      'Pinch-zoom canvas linked to daily projects, offline Android installation, and row-level Supabase database isolation.',
-  },
-];
+    {
+      index: '01',
+      title: 'Today command',
+      module: 'Daily execution',
+      description:
+        'Triple activity rings, interactive liquid water logger, Top 3 priorities, and quick brain dump on one screen.',
+    },
+    {
+      index: '02',
+      title: 'AI life co-pilot',
+      module: 'Voice & text',
+      description:
+        'Talk or type through your rough plan. Structured Gemini output sorts time blocks, tasks, and catches sleep overloads.',
+    },
+    {
+      index: '03',
+      title: 'Five-view tasks',
+      module: 'One store',
+      description:
+        'Switch cleanly between structured list, Kanban columns, Eisenhower matrix, calendar grid, and vertical timeline.',
+    },
+    {
+      index: '04',
+      title: 'Weekly planner',
+      module: 'Time-blocking',
+      description:
+        'Resize blocks, catch overlapping schedules, and navigate day by day with touch swipe gestures on mobile.',
+    },
+    {
+      index: '05',
+      title: '2027 architecture',
+      module: 'Macro planning',
+      description:
+        'Seven-domain life wheel, quarterly milestones, Year in Pixels mood history, and one-click external AI blueprint import.',
+    },
+    {
+      index: '06',
+      title: 'Mind map & saving',
+      module: 'Personal account',
+      description:
+        'Pinch-zoom canvas linked to daily projects, offline Android installation, and row-level Supabase database isolation.',
+    },
+  ];
 
 const COMPARISON_ROWS: Array<{
   dimension: string;
   ordinary: string;
   lifeOs: string;
 }> = [
-  {
-    dimension: 'Pricing',
-    ordinary: 'Monthly recurring subscription across separate apps',
-    lifeOs: `Single ₹${BUSINESS_CONFIG.priceInr} one-time payment`,
-  },
-  {
-    dimension: 'Daily sorting',
-    ordinary: 'Manual drag-and-drop every morning',
-    lifeOs: 'AI Co-Pilot sorts voice notes and warns on overbooking',
-  },
-  {
-    dimension: 'Mobile experience',
-    ordinary: 'Cramped desktop web wrapper',
-    lifeOs: 'Installable Android PWA with offline cache and haptics',
-  },
-  {
-    dimension: 'Privacy',
-    ordinary: 'Ad profiling or open workspace spreadsheets',
-    lifeOs: 'Private Supabase account locked by Row-Level Security',
-  },
-];
+    {
+      dimension: 'Pricing',
+      ordinary: 'Monthly recurring subscription across separate apps',
+      lifeOs: `Single ₹${BUSINESS_CONFIG.priceInr} one-time payment`,
+    },
+    {
+      dimension: 'Daily sorting',
+      ordinary: 'Manual drag-and-drop every morning',
+      lifeOs: 'AI Co-Pilot sorts voice notes and warns on overbooking',
+    },
+    {
+      dimension: 'Mobile experience',
+      ordinary: 'Cramped desktop web wrapper',
+      lifeOs: 'Installable Android PWA with offline cache and haptics',
+    },
+    {
+      dimension: 'Privacy',
+      ordinary: 'Ad profiling or open workspace spreadsheets',
+      lifeOs: 'Private Supabase account locked by Row-Level Security',
+    },
+  ];
 
 const INCLUSIONS = [
   'All six workspaces: Today, Tasks, Week, 2027, Mind Map, and Analytics',
@@ -964,9 +964,8 @@ export const SalesLanding: React.FC = () => {
                           {item.question}
                         </span>
                         <ChevronDown
-                          className={`w-4 h-4 shrink-0 transition-transform ${
-                            isOpen ? 'rotate-180' : ''
-                          }`}
+                          className={`w-4 h-4 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''
+                            }`}
                           style={{ color: 'var(--color-muted)' }}
                         />
                       </button>
@@ -1083,7 +1082,6 @@ export const SalesLanding: React.FC = () => {
               </div>
               <div>{BUSINESS_CONFIG.supportEmail}</div>
               <div>{BUSINESS_CONFIG.supportPhone}</div>
-              <div>{BUSINESS_CONFIG.operationalAddress}</div>
             </div>
           </div>
 
