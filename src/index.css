@@ -1,39 +1,135 @@
+/* Hallmark · shape: Marquee Hero · genre: atmospheric · theme: Midnight (deal 2/3, seed personal-operating-system-daily-6a08·d14acd2a·2026-12-24·r0) · job: buy · draw: eaaaa2 · mode: redesign · depth: full · scope: site+app
+ * hero: Stage · nav: edge-aligned · footer: colophon block · imagery: the product (Hairline isometric cadence) · signature: Hairline interactive 21-block cadence plinth + giant display price band
+ * axes: dark/grotesk-sans/cool · posture: committed · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R4 V5 · weakest: R, trimmed decorative blur orbs, purple-cyan gradients, and tracked-caps eyebrows across landing and workspace cards */
+/* Hallmark · waive 37 · Midnight palette has one display grotesk and tabular mono · Mona Sans 125% handles display and 100% handles body while JetBrains Mono handles app timers and telemetry figures */
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
   color-scheme: dark;
-  --canvas: #090c12;
-  --card: #11151e;
-  --card-hover: #151a25;
-  --accent: #3b82f6;
-  --accent-glow: #60a5fa;
-  --muted: #8b95a5;
+
+  /* Hallmark Scale */
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --space-3xl: 96px;
+  --space-4xl: 144px;
+
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5625rem;
+  --text-2xl: 1.953rem;
+  --text-3xl: 2.441rem;
+  --text-display-s: clamp(2.125rem, 3.6vw + 0.5rem, 3.5rem);
+  --text-display: clamp(2.5rem, 4.4vw + 0.9rem, 4.65rem);
+  --text-section: clamp(1.85rem, 2.2vw + 1rem, 3.1rem);
+  --text-title: clamp(1.2rem, 0.7vw + 0.875rem, 1.55rem);
+  --text-lead: clamp(1.0625rem, 0.35vw + 0.95rem, 1.25rem);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+
+  /* Midnight OKLCH Tokens */
+  --color-paper: oklch(14% 0.048 264);
+  --color-paper-2: oklch(18.5% 0.052 264);
+  --color-paper-3: oklch(23% 0.055 264);
+  --color-ink: oklch(95% 0.016 250);
+  --color-ink-2: oklch(88% 0.05 245);
+  --color-muted: oklch(73% 0.04 256);
+  --color-rule: oklch(29% 0.058 264);
+  --color-rule-2: oklch(40% 0.06 262);
+  --color-accent: oklch(80% 0.11 230);
+  --color-accent-2: oklch(58% 0.1 236);
+  --color-accent-ink: oklch(16% 0.05 264);
+  --color-focus: oklch(84% 0.12 228);
+
+  --color-error: oklch(72% 0.15 27);
+  --color-success: oklch(76% 0.13 150);
+
+  --font-display: 'Mona Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-display);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --radius-card: 0px;
+  --radius-app: 10px;
+  --shadow-card: 0 18px 40px -22px oklch(6% 0.04 264 / 0.85);
+  --shadow-focus: 0 0 0 1px color-mix(in oklab, var(--color-accent) 45%, transparent),
+    0 20px 44px -20px oklch(6% 0.04 264 / 0.9);
+  --tracking-display: -0.02em;
+  --display-weight: 300;
+  --display-stretch: 125%;
+
+  --container: 1440px;
+  --gutter: 64px;
+  --gap-columns: 32px;
+  --z-sticky-nav: 300;
+}
+
+@media (max-width: 60rem) {
+  :root {
+    --gutter: 24px;
+  }
+}
+
+@media (max-width: 40rem) {
+  :root {
+    --gutter: 16px;
+    --gap-columns: 16px;
+  }
 }
 
 @layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
   html {
-    background-color: var(--canvas);
-    color: #f5f5f5;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-body);
     overflow-x: clip;
     overflow-y: auto;
     overscroll-behavior-y: contain;
+    scrollbar-color: var(--color-muted) var(--color-paper);
+    scroll-padding-top: var(--space-3xl);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    background-color: var(--canvas);
-    color: #f5f5f5;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-size: var(--text-md);
+    line-height: 1.55;
     overflow-x: clip;
     overflow-y: visible;
     min-height: 100dvh;
     margin: 0;
+    caret-color: var(--color-accent);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--color-accent) 24%, transparent);
+    color: var(--color-ink);
   }
 
   button,
@@ -52,15 +148,13 @@
     }
   }
 
-  button,
-  a,
-  input,
-  select,
-  textarea {
-    &:focus-visible {
-      outline: 2px solid rgba(96, 165, 250, 0.75);
-      outline-offset: 2px;
-    }
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
   }
 }
 
@@ -68,26 +162,132 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Glassmorphic Bento Card */
+/* Midnight Marketing Typography */
+.hm-display {
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-stretch: var(--display-stretch);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.04;
+  font-synthesis: none;
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+}
+
+.hm-fig {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-stretch: 125%;
+  letter-spacing: -0.03em;
+  line-height: 0.92;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Midnight Marketing Surface Helpers */
+.midnight-well {
+  background: var(--color-paper-2);
+  border-radius: var(--radius-card);
+  transition: background-color var(--dur-short) var(--ease-out);
+}
+
+.midnight-well-raised {
+  background: var(--color-paper-3);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.midnight-btn-primary {
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+  border: 1px solid transparent;
+  border-radius: var(--radius-card);
+  font-weight: 500;
+  transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+}
+.midnight-btn-primary:hover:not(:disabled) {
+  background-color: var(--color-focus);
+}
+.midnight-btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.midnight-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.midnight-btn-secondary {
+  background-color: transparent;
+  color: var(--color-ink);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-card);
+  font-weight: 500;
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+}
+.midnight-btn-secondary:hover:not(:disabled) {
+  background-color: var(--color-paper-2);
+  border-color: var(--color-muted);
+}
+
+/* App Workspace Bento Card — Stepped Midnight Surface */
 .bento-card {
-  background: linear-gradient(180deg, rgba(17, 21, 30, 0.96) 0%, rgba(15, 19, 28, 0.96) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
-  backdrop-filter: blur(12px);
-  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-app);
+  transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
 }
 
 .bento-card:hover {
-  border-color: rgba(255, 255, 255, 0.14);
+  border-color: var(--color-rule-2);
 }
 
-/* Glows */
+/* Hairline Isometric SVG Palette (Rules 04 & 06) */
+.hl-svg path,
+.hl-svg polygon,
+.hl-svg rect {
+  fill: var(--color-paper);
+  stroke: var(--color-muted);
+  stroke-width: 1.05;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.hl-svg .sil {
+  stroke: var(--color-rule-2);
+  stroke-width: 1.3;
+}
+.hl-svg .hi {
+  stroke: var(--color-accent);
+  stroke-width: 1.65;
+}
+.hl-svg .lo {
+  stroke: var(--color-rule);
+  stroke-width: 0.9;
+}
+.hl-svg .nf {
+  fill: none;
+}
+.hl-svg .fo {
+  stroke: none;
+}
+.hl-svg .dot {
+  fill: var(--color-accent);
+  stroke: none;
+}
+.hl-svg .dot.m {
+  fill: var(--color-muted);
+}
+.hl-svg .dot.off {
+  fill: var(--color-rule);
+}
+
+/* Subtle Accent Focus Border (no neon blob wash) */
 .glow-blue {
-  box-shadow: 0 0 24px rgba(59, 130, 246, 0.22);
+  box-shadow: var(--shadow-card);
 }
 
 .glow-blue-strong {
-  box-shadow: 0 0 36px rgba(59, 130, 246, 0.42), inset 0 0 18px rgba(96, 165, 250, 0.18);
+  box-shadow: var(--shadow-focus);
 }
 
 /* Custom Scrollbars */
@@ -99,63 +299,61 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--color-rule-2);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: var(--color-muted);
 }
 
 /* Range Slider Styling */
 input[type='range'].life-slider {
   -webkit-appearance: none;
   appearance: none;
-  background: rgba(255, 255, 255, 0.08);
-  height: 6px;
+  background: var(--color-rule);
+  height: 4px;
   border-radius: 999px;
   outline: none;
 }
 input[type='range'].life-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  background: #60a5fa;
-  border: 2px solid #090c12;
-  box-shadow: 0 0 10px rgba(59, 130, 246, 0.6);
+  background: var(--color-accent);
+  border: 2px solid var(--color-paper);
   cursor: pointer;
-  transition: transform 0.15s ease;
+  transition: transform var(--dur-micro) var(--ease-out);
 }
 input[type='range'].life-slider::-webkit-slider-thumb:hover {
   transform: scale(1.15);
 }
 input[type='range'].life-slider::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  background: #60a5fa;
-  border: 2px solid #090c12;
-  box-shadow: 0 0 10px rgba(59, 130, 246, 0.6);
+  background: var(--color-accent);
+  border: 2px solid var(--color-paper);
   cursor: pointer;
 }
 
 /* Dot Grid for Mind Map */
 .dot-grid {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+  background-image: radial-gradient(color-mix(in oklab, var(--color-muted) 22%, transparent) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 
-/* Animated Strikethrough */
+/* Strikethrough */
 .task-done {
   text-decoration: line-through;
-  color: #64748b;
+  color: var(--color-muted);
 }
 
 /* Calendar Drag Over Highlight */
 .cal-slot.drag-over {
-  background: rgba(59, 130, 246, 0.18) !important;
-  outline: 1px dashed #60a5fa;
+  background: color-mix(in oklab, var(--color-accent) 16%, transparent) !important;
+  outline: 1px dashed var(--color-accent);
 }
 
 /* Hide Scrollbar */
@@ -235,11 +433,20 @@ input[type='range'].life-slider::-moz-range-thumb {
 @keyframes slideUpFade {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.96);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
+  }
+}
+
+@keyframes settleIn {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 1;
   }
 }
 
@@ -250,7 +457,7 @@ input[type='range'].life-slider::-moz-range-thumb {
     opacity: 0.45;
   }
   50% {
-    transform: scale(1.09);
+    transform: scale(1.08);
     opacity: 0.85;
   }
 }
@@ -287,7 +494,11 @@ input[type='range'].life-slider::-moz-range-thumb {
 }
 
 .toast-enter {
-  animation: slideUpFade 0.22s ease forwards;
+  animation: slideUpFade var(--dur-short) var(--ease-out) forwards;
+}
+
+.midnight-settle {
+  animation: settleIn var(--dur-long) var(--ease-out) both;
 }
 
 .zen-breathe {
@@ -297,9 +508,9 @@ input[type='range'].life-slider::-moz-range-thumb {
 .skeleton-shimmer {
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.04) 25%,
-    rgba(255, 255, 255, 0.09) 50%,
-    rgba(255, 255, 255, 0.04) 75%
+    var(--color-paper-2) 25%,
+    var(--color-paper-3) 50%,
+    var(--color-paper-2) 75%
   );
   background-size: 200% 100%;
   animation: skeletonShimmer 1.5s infinite linear;
@@ -307,10 +518,10 @@ input[type='range'].life-slider::-moz-range-thumb {
 
 /* Safe area padding for mobile bottom nav */
 .pb-safe {
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-bottom: max(var(--space-xs), env(safe-area-inset-bottom));
 }
 
-/* Reduced Motion Accessibility */
+/* Reduced Motion Accessibility (Hallmark Floor Rule 7) */
 @media (prefers-reduced-motion: reduce) {
   .wave-layer-1,
   .wave-layer-2,
@@ -318,12 +529,16 @@ input[type='range'].life-slider::-moz-range-thumb {
   .water-bubble,
   .water-particle,
   .toast-enter,
+  .midnight-settle,
   .zen-breathe,
   .skeleton-shimmer {
     animation: none !important;
   }
-  * {
+  *:not(.keep-motion),
+  *:not(.keep-motion)::before,
+  *:not(.keep-motion)::after {
     transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
 }

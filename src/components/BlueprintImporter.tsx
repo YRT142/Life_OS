@@ -208,7 +208,7 @@ export const BlueprintImporter: React.FC<BlueprintImporterProps> = ({ buildConte
             </h3>
           </div>
 
-          <div className="flex items-center bg-[#090C12] p-0.5 rounded-lg border border-white/[0.08]">
+          <div className="flex items-center bg-canvas p-0.5 rounded-[4px] border border-[var(--color-rule)]">
             {(
               [
                 { id: 'guided', label: 'Guided Interview' },
@@ -220,8 +220,8 @@ export const BlueprintImporter: React.FC<BlueprintImporterProps> = ({ buildConte
                 type="button"
                 onClick={() => setPromptMode(m.id)}
                 className={cn(
-                  'px-2 py-1 rounded-md text-[11px] font-medium transition-colors',
-                  promptMode === m.id ? 'bg-blue-600 text-white' : 'text-muted hover:text-white'
+                  'px-2 py-1 rounded-[2px] text-[11px] font-medium transition-colors',
+                  promptMode === m.id ? 'bg-accent text-[var(--color-accent-ink)] font-semibold' : 'text-muted hover:text-white'
                 )}
               >
                 {m.label}
@@ -240,7 +240,7 @@ export const BlueprintImporter: React.FC<BlueprintImporterProps> = ({ buildConte
           <button
             type="button"
             onClick={() => void handleCopyPrompt()}
-            className="min-h-[40px] px-3.5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-blue-600/20"
+            className="midnight-btn-primary min-h-[40px] px-3.5 py-2 text-xs flex items-center gap-1.5"
           >
             {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
             <span>{copied ? 'Copied!' : 'Copy Master Prompt'}</span>
@@ -276,7 +276,7 @@ export const BlueprintImporter: React.FC<BlueprintImporterProps> = ({ buildConte
         </div>
 
         {showPromptPreview && (
-          <pre className="max-h-48 overflow-y-auto p-3 rounded-xl bg-[#090C12] border border-white/[0.08] text-[10px] font-mono text-slate-300 whitespace-pre-wrap leading-relaxed">
+          <pre className="max-h-48 overflow-y-auto p-3 rounded-[4px] bg-canvas border border-[var(--color-rule)] text-[10px] font-mono text-slate-300 whitespace-pre-wrap leading-relaxed">
             {masterPrompt}
           </pre>
         )}
@@ -286,7 +286,7 @@ export const BlueprintImporter: React.FC<BlueprintImporterProps> = ({ buildConte
       <div className="bento-card p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="w-5 h-5 rounded-full bg-cyan-500 text-[#090C12] text-[11px] font-mono font-bold flex items-center justify-center">
+            <span className="w-5 h-5 rounded-full bg-[var(--color-accent)] text-[var(--color-accent-ink)] text-[11px] font-mono font-bold flex items-center justify-center">
               2
             </span>
             <h3 className="text-xs sm:text-sm font-bold text-white">
@@ -305,7 +305,7 @@ export const BlueprintImporter: React.FC<BlueprintImporterProps> = ({ buildConte
           value={pasteInput}
           onChange={(e) => setPasteInput(e.target.value)}
           placeholder="Paste the <<<LIFEOS_BLUEPRINT_START>>> ... JSON response from ChatGPT/Gemini/Claude here — OR paste a written yearly/weekly schedule and click Preview Blueprint..."
-          className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl p-3 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 resize-y"
+          className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] p-3 text-base sm:text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-[var(--color-focus)] resize-y"
         />
 
         {parseError && (
@@ -353,7 +353,7 @@ export const BlueprintImporter: React.FC<BlueprintImporterProps> = ({ buildConte
 
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="w-5 h-5 rounded-full bg-emerald-500 text-[#090C12] text-[11px] font-mono font-bold flex items-center justify-center">
+              <span className="w-5 h-5 rounded-full bg-emerald-500 text-[#080c1f] text-[11px] font-mono font-bold flex items-center justify-center">
                 3
               </span>
               <div>
@@ -384,7 +384,7 @@ export const BlueprintImporter: React.FC<BlueprintImporterProps> = ({ buildConte
           )}
 
           {/* Tabbed Visual Preview */}
-          <div className="flex items-center gap-1 bg-[#090C12] p-1 rounded-xl border border-white/[0.08] overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-1 bg-canvas p-1 rounded-[4px] border border-[var(--color-rule)] overflow-x-auto no-scrollbar">
             {(
               [
                 {
@@ -429,7 +429,7 @@ export const BlueprintImporter: React.FC<BlueprintImporterProps> = ({ buildConte
             })}
           </div>
 
-          <div className="max-h-56 overflow-y-auto p-3 rounded-xl bg-[#090C12]/80 border border-white/[0.07] space-y-2.5 text-xs">
+          <div className="max-h-56 overflow-y-auto p-3 rounded-[4px] bg-canvas border border-[var(--color-rule)] space-y-2.5 text-xs">
             {previewTab === 'goals' && (
               <>
                 <div className="text-slate-200">
@@ -595,7 +595,7 @@ export const BlueprintImporter: React.FC<BlueprintImporterProps> = ({ buildConte
                 return (
                   <label
                     key={sec.key}
-                    className="flex items-center gap-2 p-2 rounded-xl bg-[#090C12]/70 border border-white/[0.08] cursor-pointer"
+                    className="flex items-center gap-2 p-2 rounded-[4px] bg-canvas border border-[var(--color-rule)] cursor-pointer"
                   >
                     <input
                       type="checkbox"
@@ -611,13 +611,13 @@ export const BlueprintImporter: React.FC<BlueprintImporterProps> = ({ buildConte
           </div>
 
           {/* Merge vs Fresh Rebuild */}
-          <div className="grid grid-cols-2 gap-2 bg-[#090C12] p-1 rounded-xl border border-white/[0.08]">
+          <div className="grid grid-cols-2 gap-2 bg-canvas p-1 rounded-[4px] border border-[var(--color-rule)]">
             <button
               type="button"
               onClick={() => setRebuildMode('merge')}
               className={cn(
-                'py-2 px-2.5 rounded-lg text-xs font-medium transition-colors',
-                rebuildMode === 'merge' ? 'bg-blue-600 text-white' : 'text-muted hover:text-white'
+                'py-2 px-2.5 rounded-[2px] text-xs font-medium transition-colors',
+                rebuildMode === 'merge' ? 'bg-accent text-[var(--color-accent-ink)] font-semibold' : 'text-muted hover:text-white'
               )}
             >
               Merge with Existing
@@ -626,7 +626,7 @@ export const BlueprintImporter: React.FC<BlueprintImporterProps> = ({ buildConte
               type="button"
               onClick={() => setRebuildMode('rebuild')}
               className={cn(
-                'py-2 px-2.5 rounded-lg text-xs font-medium transition-colors',
+                'py-2 px-2.5 rounded-[2px] text-xs font-medium transition-colors',
                 rebuildMode === 'rebuild'
                   ? 'bg-amber-500/25 border border-amber-500/40 text-amber-200'
                   : 'text-muted hover:text-white'
@@ -645,7 +645,7 @@ export const BlueprintImporter: React.FC<BlueprintImporterProps> = ({ buildConte
           <button
             type="button"
             onClick={handleApplyBlueprint}
-            className="w-full min-h-[46px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-500 hover:from-emerald-500 hover:to-cyan-400 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20"
+            className="midnight-btn-primary w-full min-h-[46px] py-2.5 px-4 text-xs sm:text-sm flex items-center justify-center gap-2"
           >
             <Check className="w-4 h-4" />
             <span>Apply Full Blueprint to Life OS</span>

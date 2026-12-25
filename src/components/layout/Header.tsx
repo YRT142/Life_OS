@@ -47,7 +47,7 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
   } = useLifeOS();
 
   return (
-    <header className="sticky top-0 z-40 backdrop-blur-xl bg-[#090C12]/80 border-b border-white/[0.07]">
+    <header className="sticky top-0 z-40 backdrop-blur-xl bg-canvas/88 border-b border-[var(--color-rule)]">
       <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
         {/* Brand */}
         <button
@@ -56,8 +56,8 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
           className="flex items-center gap-2.5 group shrink-0"
           aria-label="Go to Today dashboard"
         >
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/20 group-hover:scale-105 transition-transform">
-            <Layers className="w-4 h-4 text-white" />
+          <div className="w-8 h-8 rounded-[4px] bg-accent flex items-center justify-center group-hover:scale-105 transition-transform">
+            <Layers className="w-4 h-4 text-[var(--color-accent-ink)]" />
           </div>
           <div className="text-left hidden sm:block">
             <div className="text-sm font-bold tracking-tight text-white leading-none">
@@ -71,7 +71,7 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
 
         {/* Desktop 6-Tab Navigation */}
         <nav
-          className="hidden md:flex items-center bg-[#11151E] p-1 rounded-xl border border-white/[0.07]"
+          className="hidden md:flex items-center bg-card p-1 rounded-[4px] border border-[var(--color-rule)]"
           aria-label="Main workspace navigation"
         >
           {NAV_ITEMS.map((item) => {
@@ -85,9 +85,9 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
                 title={`${item.label} (${item.shortcut})`}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'px-3 lg:px-3.5 py-1.5 rounded-lg text-xs lg:text-sm font-medium transition-all flex items-center gap-1.5 whitespace-nowrap',
+                  'px-3 lg:px-3.5 py-1.5 rounded-[2px] text-xs lg:text-sm font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap',
                   active
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
+                    ? 'bg-accent text-[var(--color-accent-ink)] font-semibold'
                     : 'text-muted hover:text-white hover:bg-white/[0.05]'
                 )}
               >
@@ -106,10 +106,10 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
             aria-label="Open AI Life Co-Pilot (Ctrl+J)"
             title="AI Life Co-Pilot (Ctrl+J)"
             className={cn(
-              'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all',
+              'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-[4px] border text-xs font-semibold transition-colors',
               copilotOpen
-                ? 'bg-cyan-500/25 border-cyan-400/60 text-cyan-200 glow-blue'
-                : 'bg-gradient-to-r from-blue-600/20 to-cyan-500/15 hover:from-blue-600/30 hover:to-cyan-500/25 border-blue-400/35 text-cyan-200 glow-blue'
+                ? 'bg-accent border-[var(--color-focus)] text-[var(--color-accent-ink)]'
+                : 'bg-cardHover hover:bg-accent/20 border-[var(--color-rule-2)] text-[var(--color-accent)]'
             )}
           >
             <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
@@ -135,10 +135,10 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
             onClick={() => setFocusOpen(!focusOpen)}
             aria-label="Toggle Focus Timer"
             className={cn(
-              'flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs sm:text-sm font-medium transition-all',
+              'flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-[4px] border text-xs sm:text-sm font-medium transition-colors',
               timerRunning
-                ? 'bg-blue-600/25 border-blue-400/60 text-blue-200 glow-blue'
-                : 'bg-blue-500/10 hover:bg-blue-500/20 border-blue-500/30 text-blue-400'
+                ? 'bg-accent/25 border-[var(--color-focus)] text-[var(--color-ink)]'
+                : 'bg-card hover:bg-cardHover border-[var(--color-rule)] text-[var(--color-accent)]'
             )}
           >
             <span

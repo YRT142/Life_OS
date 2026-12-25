@@ -33,11 +33,15 @@ interface SyncContextValue {
   pendingMerge: PendingMerge | null;
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
+  passwordRecoveryOpen: boolean;
+  setPasswordRecoveryOpen: (open: boolean) => void;
   sessionKickedMessage: string | null;
   clearSessionKickedMessage: () => void;
   signInWithEmail: (email: string, password: string) => Promise<string | null>;
   signUpWithEmail: (email: string, password: string, displayName: string) => Promise<string | null>;
   signInWithMagicLink: (email: string) => Promise<string | null>;
+  sendPasswordReset: (email: string) => Promise<string | null>;
+  updatePassword: (newPassword: string) => Promise<string | null>;
   signInWithGoogle: () => Promise<string | null>;
   signOut: () => Promise<void>;
   syncNow: () => Promise<void>;
@@ -131,6 +135,12 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(state.meta.lastSyncedAt ?? null);
   const [pendingMerge, setPendingMerge] = useState<PendingMerge | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [passwordRecoveryOpen, setPasswordRecoveryOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const hash = window.location.hash;
+    const queryType = new URLSearchParams(window.location.search).get('type');
+    return hash.includes('type=recovery') || queryType === 'recovery';
+  });
   const [sessionKickedMessage, setSessionKickedMessage] = useState<string | null>(null);
 
   const stateRef = useRef<LifeOSState>(state);
@@ -320,7 +330,10 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
       void hydrateAuthorizedUser(data.session);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecoveryOpen(true);
+      }
       void hydrateAuthorizedUser(nextSession);
     });
 
@@ -448,7 +461,10 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
     const ok = await pushToCloud(user, stateRef.current);
-    showToast(ok ? 'Synced to cloud' : 'Sync failed — saved locally', ok ? 'success' : 'error');
+    showToast(
+      ok ? 'Progress saved to your account' : 'Save failed — stored locally',
+      ok ? 'success' : 'error'
+    );
   }, [user, licenseStatus, pushToCloud, showToast]);
 
   const resolveMerge = useCallback(
@@ -471,7 +487,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
       dispatch({ type: 'SET_STATE', payload: chosen, preserveTimestamp: true });
       setPendingMerge(null);
       await pushToCloud(user, chosen);
-      showToast('Account data synced cleanly', 'success');
+      showToast('Account progress merged and saved', 'success');
     },
     [pendingMerge, user, dispatch, pushToCloud, showToast]
   );
@@ -510,6 +526,34 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return error ? error.message : null;
   }, []);
 
+  const sendPasswordReset = useCallback(async (email: string): Promise<string | null> => {
+    if (!supabase) return 'Supabase is not configured yet.';
+    setSessionKickedMessage(null);
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin,
+    });
+    return error ? error.message : null;
+  }, []);
+
+  const updatePassword = useCallback(
+    async (newPassword: string): Promise<string | null> => {
+      if (!supabase) return 'Supabase is not configured yet.';
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) return error.message;
+      if (
+        typeof window !== 'undefined' &&
+        (window.location.hash.includes('type=recovery') ||
+          window.location.search.includes('type=recovery'))
+      ) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+      setPasswordRecoveryOpen(false);
+      showToast('Password updated successfully', 'success');
+      return null;
+    },
+    [showToast]
+  );
+
   const signInWithGoogle = useCallback(async (): Promise<string | null> => {
     if (!supabase) return 'Supabase is not configured yet.';
     setSessionKickedMessage(null);
@@ -536,10 +580,10 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .delete()
         .eq('user_id', user.id);
       if (error) throw error;
-      showToast('Cloud data deleted', 'info');
+      showToast('Saved account data deleted', 'info');
       return true;
     } catch {
-      showToast('Failed to delete cloud data', 'error');
+      showToast('Failed to delete saved account data', 'error');
       return false;
     }
   }, [user, showToast]);
@@ -558,11 +602,15 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
         pendingMerge,
         authModalOpen,
         setAuthModalOpen,
+        passwordRecoveryOpen,
+        setPasswordRecoveryOpen,
         sessionKickedMessage,
         clearSessionKickedMessage: () => setSessionKickedMessage(null),
         signInWithEmail,
         signUpWithEmail,
         signInWithMagicLink,
+        sendPasswordReset,
+        updatePassword,
         signInWithGoogle,
         signOut,
         syncNow,

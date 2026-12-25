@@ -175,13 +175,13 @@ export const WeekView: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center bg-[#11151E] p-0.5 rounded-xl border border-white/[0.08]">
+          <div className="flex items-center bg-card p-0.5 rounded-[4px] border border-[var(--color-rule)]">
             <button
               type="button"
               onClick={() => setViewLayout('day')}
               className={cn(
-                'px-2.5 py-1 rounded-lg text-xs font-medium transition-colors',
-                viewLayout === 'day' ? 'bg-blue-600 text-white' : 'text-muted hover:text-white'
+                'px-2.5 py-1 rounded-[2px] text-xs font-medium transition-colors',
+                viewLayout === 'day' ? 'bg-accent text-[var(--color-accent-ink)] font-semibold' : 'text-muted hover:text-white'
               )}
             >
               Day
@@ -190,8 +190,8 @@ export const WeekView: React.FC = () => {
               type="button"
               onClick={() => setViewLayout('week')}
               className={cn(
-                'px-2.5 py-1 rounded-lg text-xs font-medium transition-colors',
-                viewLayout === 'week' ? 'bg-blue-600 text-white' : 'text-muted hover:text-white'
+                'px-2.5 py-1 rounded-[2px] text-xs font-medium transition-colors',
+                viewLayout === 'week' ? 'bg-accent text-[var(--color-accent-ink)] font-semibold' : 'text-muted hover:text-white'
               )}
             >
               Week
@@ -201,30 +201,30 @@ export const WeekView: React.FC = () => {
           <button
             type="button"
             onClick={() => dispatch({ type: 'TOGGLE_WEEK_SIDEBAR' })}
-            className="px-3 py-1.5 rounded-xl bg-[#11151E] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-medium text-white flex items-center gap-1.5"
+            className="midnight-btn-secondary px-3 py-1.5 text-xs flex items-center gap-1.5"
           >
-            <PanelLeft className="w-3.5 h-3.5 text-blue-400" />
+            <PanelLeft className="w-3.5 h-3.5 text-[var(--color-accent)]" />
             <span>Unscheduled</span>
           </button>
           <button
             type="button"
             onClick={() => dispatch({ type: 'TOGGLE_WEEKEND' })}
-            className="px-3 py-1.5 rounded-xl bg-[#11151E] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-medium text-white"
+            className="midnight-btn-secondary px-3 py-1.5 text-xs"
           >
             {state.week.showWeekend ? 'Mon–Sun' : 'Mon–Fri'}
           </button>
           <button
             type="button"
             onClick={openArchitectTab}
-            className="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-xs font-semibold text-cyan-200 flex items-center gap-1.5"
+            className="midnight-btn-secondary px-3 py-1.5 text-xs flex items-center gap-1.5"
           >
-            <Zap className="w-3.5 h-3.5 text-cyan-300" />
+            <Zap className="w-3.5 h-3.5 text-[var(--color-accent)]" />
             <span>Architect Your Year</span>
           </button>
           <button
             type="button"
             onClick={() => openModal(undefined, activeDay, 9)}
-            className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white flex items-center gap-1.5 shadow-lg shadow-blue-600/20"
+            className="midnight-btn-primary px-3.5 py-1.5 text-xs flex items-center gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New Block</span>
@@ -240,7 +240,7 @@ export const WeekView: React.FC = () => {
             onClick={() => setActiveDay((d) => Math.max(0, d - 1))}
             disabled={activeDay === 0}
             aria-label="Previous day"
-            className="min-w-[40px] min-h-[40px] rounded-xl bg-[#11151E] border border-white/[0.08] flex items-center justify-center text-muted hover:text-white disabled:opacity-30 shrink-0"
+            className="min-w-[40px] min-h-[40px] rounded-[4px] bg-card border border-[var(--color-rule)] flex items-center justify-center text-muted hover:text-white disabled:opacity-30 shrink-0"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -251,12 +251,12 @@ export const WeekView: React.FC = () => {
                 type="button"
                 onClick={() => setActiveDay(idx)}
                 className={cn(
-                  'min-h-[40px] rounded-xl text-xs font-semibold transition-all border',
+                  'min-h-[40px] rounded-[4px] text-xs font-semibold transition-colors border',
                   activeDay === idx
-                    ? 'bg-blue-600 border-blue-500 text-white shadow-md shadow-blue-600/25'
+                    ? 'bg-accent border-[var(--color-focus)] text-[var(--color-accent-ink)] font-semibold'
                     : idx === todayIdx
-                      ? 'bg-[#11151E] border-blue-500/35 text-blue-300'
-                      : 'bg-[#11151E] border-white/[0.08] text-muted hover:text-white'
+                      ? 'bg-card border-[var(--color-focus)] text-[var(--color-accent)]'
+                      : 'bg-card border-[var(--color-rule)] text-muted hover:text-white'
                 )}
               >
                 {d}
@@ -268,7 +268,7 @@ export const WeekView: React.FC = () => {
             onClick={() => setActiveDay((d) => Math.min(daysCount - 1, d + 1))}
             disabled={activeDay === daysCount - 1}
             aria-label="Next day"
-            className="min-w-[40px] min-h-[40px] rounded-xl bg-[#11151E] border border-white/[0.08] flex items-center justify-center text-muted hover:text-white disabled:opacity-30 shrink-0"
+            className="min-w-[40px] min-h-[40px] rounded-[4px] bg-card border border-[var(--color-rule)] flex items-center justify-center text-muted hover:text-white disabled:opacity-30 shrink-0"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -490,7 +490,7 @@ export const WeekView: React.FC = () => {
               value={fTitle}
               onChange={(e) => setFTitle(e.target.value)}
               placeholder="e.g. Deep Work: Product Spec"
-              className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+              className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-[var(--color-focus)]"
             />
           </div>
           <div className="grid grid-cols-3 gap-2.5">
@@ -499,7 +499,7 @@ export const WeekView: React.FC = () => {
               <select
                 value={fDay}
                 onChange={(e) => setFDay(Number(e.target.value))}
-                className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-2 py-2 text-xs text-white"
+                className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-2 py-2 text-base sm:text-xs text-white"
               >
                 {DAY_NAMES.map((d, i) => (
                   <option key={d} value={i}>
@@ -513,7 +513,7 @@ export const WeekView: React.FC = () => {
               <select
                 value={fHour}
                 onChange={(e) => setFHour(Number(e.target.value))}
-                className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-2 py-2 text-xs font-mono text-white"
+                className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-2 py-2 text-base sm:text-xs font-mono text-white"
               >
                 {HOURS.map((h) => (
                   <option key={h} value={h}>
@@ -527,7 +527,7 @@ export const WeekView: React.FC = () => {
               <select
                 value={fDuration}
                 onChange={(e) => setFDuration(Number(e.target.value))}
-                className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-2 py-2 text-xs font-mono text-white"
+                className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-2 py-2 text-base sm:text-xs font-mono text-white"
               >
                 {[0.5, 1, 1.5, 2, 2.5, 3, 4].map((d) => (
                   <option key={d} value={d}>
@@ -542,7 +542,7 @@ export const WeekView: React.FC = () => {
             <select
               value={fCategory}
               onChange={(e) => setFCategory(e.target.value as TaskCategory)}
-              className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3 py-2 text-xs text-white"
+              className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-3 py-2 text-base sm:text-xs text-white"
             >
               <option value="deep">Deep Work (Blue)</option>
               <option value="health">Health (Emerald)</option>

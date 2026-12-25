@@ -39,7 +39,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
           <p className="text-xs text-muted max-w-md mb-5">{this.state.errorMessage}</p>
           <button
             onClick={this.handleReset}
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-2 transition-colors"
+            className="midnight-btn-primary px-4 py-2 text-xs flex items-center gap-2"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Reload Workspace</span>

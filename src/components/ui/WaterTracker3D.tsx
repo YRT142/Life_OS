@@ -72,12 +72,6 @@ export const WaterTracker3D: React.FC = () => {
 
   return (
     <div className="bento-card p-5 flex flex-col justify-between relative overflow-hidden">
-      {/* Subtle cyan ambient glow */}
-      <div
-        className="pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full blur-3xl transition-opacity duration-500"
-        style={{ background: 'rgba(34,211,238,0.16)', opacity: ratio > 0 ? 0.9 : 0.3 }}
-      />
-
       {/* Header */}
       <div className="w-full flex items-center justify-between gap-2 relative z-10">
         <div className="flex items-center gap-2">
@@ -383,7 +377,7 @@ export const WaterTracker3D: React.FC = () => {
               {state.today.waterHistory.slice(0, 8).map((entry) => (
                 <div
                   key={entry.id}
-                  className="flex items-center justify-between text-[10px] font-mono px-2 py-1 rounded-lg bg-[#090C12]/60 border border-white/[0.05]"
+                  className="flex items-center justify-between text-[10px] font-mono px-2 py-1 rounded-[4px] bg-canvas border border-[var(--color-rule)]"
                 >
                   <span className={entry.amount > 0 ? 'text-cyan-300' : 'text-rose-300'}>
                     {entry.amount > 0 ? `+${entry.ml}ml` : `${entry.ml}ml`}

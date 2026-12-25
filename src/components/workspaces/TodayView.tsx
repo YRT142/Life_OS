@@ -172,41 +172,39 @@ export const TodayView: React.FC = () => {
     <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
       {/* 1. HERO & COUNTDOWN CARD */}
       <div className="bento-card p-5 lg:col-span-5 flex flex-col justify-between relative overflow-hidden">
-        <div className="absolute -top-16 -right-16 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <div className="text-xs font-mono uppercase tracking-widest text-blue-400 mb-1 truncate">
+            <div className="text-xs font-mono text-[var(--color-accent)] mb-1 truncate">
               {greeting}, {state.profile.name}
             </div>
-            <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-white font-mono tabular-nums">
+            <h1 className="hm-display text-4xl sm:text-5xl tracking-tight text-white font-mono tabular-nums">
               {dateBig}
             </h1>
             <div className="text-xs text-muted mt-1">{dateFull}</div>
           </div>
           <div className="text-right shrink-0">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[11px] font-mono text-muted">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="inline-flex items-center px-2.5 py-1 rounded-[4px] bg-canvas border border-[var(--color-rule)] text-[11px] font-mono text-muted">
               Next Up
             </span>
             <div className="mt-2 text-sm font-semibold text-white max-w-[160px] truncate">
               {nextTask ? nextTask.title : 'All clear today'}
             </div>
-            <div className="text-xs font-mono text-blue-400">
+            <div className="text-xs font-mono text-[var(--color-accent)]">
               {nextTask ? `${nextTask.time} · ${nextTask.duration}` : 'Nice work'}
             </div>
           </div>
         </div>
 
-        <div className="mt-5 pt-4 border-t border-white/[0.06]">
+        <div className="mt-5 pt-4 border-t border-[var(--color-rule)]">
           <div className="flex items-center justify-between text-xs mb-1.5">
             <span className="text-muted">Countdown to 2027</span>
-            <span className="font-mono font-semibold text-blue-400 tabular-nums">
+            <span className="font-mono font-semibold text-[var(--color-accent)] tabular-nums">
               {diffDays === 0 ? 'Welcome to 2027!' : `${diffDays} days to 2027`}
             </span>
           </div>
           <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-400 transition-all duration-700"
+              className="h-full rounded-full bg-accent transition-opacity duration-500"
               style={{ width: `${pctYear.toFixed(1)}%` }}
             />
           </div>
@@ -306,23 +304,23 @@ export const TodayView: React.FC = () => {
           value={brainDump}
           onChange={(e) => setBrainDump(e.target.value)}
           placeholder={'dentist tue 4pm\ndeep work 9am 2h\nbuy groceries\ncall mom 6pm'}
-          className="w-full flex-1 bg-[#090C12]/70 border border-white/[0.08] rounded-xl p-3 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500/50 resize-none font-mono leading-relaxed"
+          className="w-full flex-1 bg-canvas border border-[var(--color-rule)] rounded-[4px] p-3 text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[var(--color-focus)] resize-none font-mono leading-relaxed"
         />
         <div className="flex items-center justify-between gap-2 mt-3">
-          <span className="text-[11px] text-muted hidden sm:inline">Times → Plan/Week · Plain → Tasks</span>
+          <span className="text-[11px] text-muted hidden sm:inline">Times sync to schedule</span>
           <div className="flex items-center gap-2 ml-auto">
             <button
               type="button"
               onClick={() => openCopilotWithPrompt(brainDump)}
-              className="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-200 text-xs font-semibold flex items-center gap-1.5 transition-all"
+              className="midnight-btn-secondary px-3 py-1.5 text-xs flex items-center gap-1.5"
             >
-              <Sparkles className="w-3.5 h-3.5" />
+              <Sparkles className="w-3.5 h-3.5 text-[var(--color-accent)]" />
               <span>Ask AI to Sort</span>
             </button>
             <button
               type="button"
               onClick={handleSortBrainDump}
-              className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-lg shadow-blue-600/20"
+              className="midnight-btn-primary px-3.5 py-1.5 text-xs flex items-center gap-1.5"
             >
               <span>Sort</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -350,14 +348,14 @@ export const TodayView: React.FC = () => {
           {state.today.top3.map((item, idx) => (
             <div
               key={item.id}
-              className="flex items-center gap-3 p-2.5 rounded-xl bg-[#090C12]/60 border border-white/[0.06] hover:border-white/[0.12] transition-colors"
+              className="flex items-center gap-3 p-2.5 rounded-[4px] bg-canvas border border-[var(--color-rule)] hover:border-[var(--color-rule-2)] transition-colors"
             >
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'TOGGLE_TOP3', id: item.id })}
                 aria-label={`Toggle priority ${idx + 1}`}
                 className={cn(
-                  'w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-all',
+                  'w-5 h-5 rounded-[2px] border flex items-center justify-center shrink-0 transition-colors',
                   item.done
                     ? 'bg-amber-500 border-amber-500 text-black'
                     : 'border-white/25 hover:border-amber-400'
@@ -495,7 +493,7 @@ export const TodayView: React.FC = () => {
             value={planInput}
             onChange={(e) => setPlanInput(e.target.value)}
             placeholder="Add block: e.g. 4pm Gym 60m"
-            className="flex-1 bg-[#090C12]/70 border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500/50"
+            className="flex-1 bg-canvas border border-[var(--color-rule)] rounded-[4px] px-3 py-2 text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[var(--color-focus)]"
           />
           <button
             type="submit"
@@ -609,7 +607,7 @@ export const TodayView: React.FC = () => {
               strokeLinecap="round"
               strokeDasharray={moveCirc}
               strokeDashoffset={moveCirc * (1 - moveRatio)}
-              className="transition-all duration-500"
+              style={{ transition: 'stroke-dashoffset 500ms cubic-bezier(0.22, 1, 0.36, 1)' }}
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -660,7 +658,7 @@ export const TodayView: React.FC = () => {
             state.today.habits.map((h) => (
               <div
                 key={h.id}
-                className="group flex items-center justify-between gap-2 p-2 rounded-xl bg-[#090C12]/50 border border-white/[0.05]"
+                className="group flex items-center justify-between gap-2 p-2 rounded-[4px] bg-canvas border border-[var(--color-rule)]"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <button
@@ -720,7 +718,7 @@ export const TodayView: React.FC = () => {
             value={habitInput}
             onChange={(e) => setHabitInput(e.target.value)}
             placeholder="+ Add habit..."
-            className="flex-1 bg-[#090C12]/70 border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500/50"
+            className="flex-1 bg-canvas border border-[var(--color-rule)] rounded-[4px] px-3 py-1.5 text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500/50"
           />
           <button
             type="submit"
@@ -845,7 +843,6 @@ export const TodayView: React.FC = () => {
 
       {/* 15. 2027 ANCHOR CARD */}
       <div className="bento-card p-5 lg:col-span-4 flex flex-col justify-between relative overflow-hidden">
-        <div className="absolute -bottom-12 -right-12 w-36 h-36 bg-blue-500/15 rounded-full blur-2xl pointer-events-none" />
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold uppercase tracking-wider text-muted">
             2027 North Star
@@ -853,9 +850,9 @@ export const TodayView: React.FC = () => {
           <button
             type="button"
             onClick={() => dispatch({ type: 'SET_VIEW', view: 'year2027' })}
-            className="text-[11px] font-mono text-blue-400 hover:underline"
+            className="text-[11px] font-mono text-[var(--color-accent)] hover:underline"
           >
-            Open 2027 →
+            Open 2027
           </button>
         </div>
         <div className="my-2">
@@ -864,7 +861,7 @@ export const TodayView: React.FC = () => {
             value={state.year2027.theme}
             onChange={(e) => dispatch({ type: 'UPDATE_THEME', theme: e.target.value })}
             aria-label="2027 Theme Word"
-            className="w-full bg-transparent text-3xl font-extrabold tracking-widest uppercase text-transparent bg-clip-text bg-gradient-to-r from-white via-blue-200 to-blue-400 focus:outline-none"
+            className="hm-display w-full bg-transparent text-3xl uppercase text-[var(--color-accent)] focus:outline-none"
           />
           <input
             type="text"
@@ -961,7 +958,7 @@ export const TodayView: React.FC = () => {
             value={listInput}
             onChange={(e) => setListInput(e.target.value)}
             placeholder="Add unscheduled task..."
-            className="flex-1 bg-[#090C12]/70 border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500/50"
+            className="flex-1 bg-canvas border border-[var(--color-rule)] rounded-[4px] px-3 py-1.5 text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[var(--color-focus)]"
           />
           <button
             type="submit"
@@ -992,7 +989,7 @@ export const TodayView: React.FC = () => {
               return (
                 <div
                   key={s.id}
-                  className="group p-3 rounded-xl bg-[#090C12]/60 border border-white/[0.06]"
+                  className="group p-3 rounded-[4px] bg-canvas border border-[var(--color-rule)]"
                 >
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <span className="text-xs font-medium text-white truncate">{s.name}</span>
@@ -1052,7 +1049,7 @@ export const TodayView: React.FC = () => {
             value={streakInput}
             onChange={(e) => setStreakInput(e.target.value)}
             placeholder="+ Add streak (e.g. No caffeine after 2pm)"
-            className="flex-1 bg-[#090C12]/70 border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-500/50"
+            className="flex-1 bg-canvas border border-[var(--color-rule)] rounded-[4px] px-3 py-1.5 text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-500/50"
           />
           <button
             type="submit"
@@ -1081,7 +1078,7 @@ export const TodayView: React.FC = () => {
             value={journalInput}
             onChange={(e) => setJournalInput(e.target.value)}
             placeholder="One honest sentence about today..."
-            className="flex-1 bg-[#090C12]/70 border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500/50"
+            className="flex-1 bg-canvas border border-[var(--color-rule)] rounded-[4px] px-3 py-2 text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[var(--color-focus)]"
           />
           <button
             type="submit"
@@ -1100,7 +1097,7 @@ export const TodayView: React.FC = () => {
             state.today.journal.map((entry) => (
               <div
                 key={entry.id}
-                className="group p-2.5 rounded-xl bg-[#090C12]/50 border border-white/[0.05] relative"
+                className="group p-2.5 rounded-[4px] bg-canvas border border-[var(--color-rule)] relative"
               >
                 <div className="flex items-center justify-between">
                   <div className="text-[10px] font-mono text-blue-400 mb-0.5">{entry.date}</div>

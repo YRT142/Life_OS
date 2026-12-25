@@ -370,13 +370,13 @@ export const AICopilot: React.FC = () => {
     >
       <aside
         ref={drawerRef}
-        className="w-full max-w-xl h-[92dvh] sm:h-[100dvh] rounded-t-2xl sm:rounded-none bg-[#090C12]/96 border-t sm:border-t-0 sm:border-l border-white/[0.1] shadow-2xl flex flex-col toast-enter pb-safe"
+        className="w-full max-w-xl h-[92dvh] sm:h-[100dvh] rounded-t-xl sm:rounded-none bg-canvas border-t sm:border-t-0 sm:border-l border-[var(--color-rule-2)] shadow-2xl flex flex-col toast-enter pb-safe"
       >
         {/* Drawer Header */}
-        <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3 bg-[#0D111A]/90">
+        <div className="px-5 py-4 border-b border-[var(--color-rule)] flex items-center justify-between gap-3 bg-card">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500/30 to-cyan-400/20 border border-blue-400/40 flex items-center justify-center glow-blue">
-              <Bot className="w-4 h-4 text-cyan-300" />
+            <div className="w-8 h-8 rounded-[4px] bg-accent/20 border border-accent/40 flex items-center justify-center">
+              <Bot className="w-4 h-4 text-[var(--color-accent)]" />
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -416,15 +416,15 @@ export const AICopilot: React.FC = () => {
         </div>
 
         {/* 2-Tab Mode Switcher: Daily Co-Pilot vs Whole Year & Week Architect */}
-        <div className="px-4 py-2.5 border-b border-white/[0.07] bg-[#0B0F17]">
-          <div className="grid grid-cols-2 gap-1.5 bg-[#090C12] p-1 rounded-xl border border-white/[0.08]">
+        <div className="px-4 py-2.5 border-b border-[var(--color-rule)] bg-card">
+          <div className="grid grid-cols-2 gap-1.5 bg-canvas p-1 rounded-[4px] border border-[var(--color-rule)]">
             <button
               type="button"
               onClick={() => setCopilotTab('daily')}
               className={cn(
-                'py-1.5 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5',
+                'py-1.5 px-3 rounded-[2px] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5',
                 copilotTab === 'daily'
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
+                  ? 'bg-accent text-[var(--color-accent-ink)] font-semibold'
                   : 'text-muted hover:text-white'
               )}
             >
@@ -435,10 +435,10 @@ export const AICopilot: React.FC = () => {
               type="button"
               onClick={() => setCopilotTab('architect')}
               className={cn(
-                'py-1.5 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5',
+                'py-1.5 px-3 rounded-[2px] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5',
                 copilotTab === 'architect'
-                  ? 'bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-md shadow-blue-600/20'
-                  : 'text-cyan-300/80 hover:text-white'
+                  ? 'bg-accent text-[var(--color-accent-ink)] font-semibold'
+                  : 'text-[var(--color-accent)] hover:text-white'
               )}
             >
               <Zap className="w-3.5 h-3.5" />
@@ -477,7 +477,7 @@ export const AICopilot: React.FC = () => {
                       key={chip}
                       type="button"
                       onClick={() => void sendMessage(chip)}
-                      className="text-left text-xs px-3 py-2 rounded-xl bg-[#11151E] hover:bg-blue-600/15 border border-white/[0.08] hover:border-blue-500/40 text-slate-200 transition-colors"
+                      className="text-left text-xs px-3 py-2 rounded-[4px] bg-card hover:bg-accent/15 border border-[var(--color-rule)] hover:border-accent/45 text-slate-200 transition-colors"
                     >
                       {chip}
                     </button>
@@ -498,10 +498,10 @@ export const AICopilot: React.FC = () => {
                   className={cn(
                     'max-w-[92%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed',
                     turn.role === 'user'
-                      ? 'bg-blue-600/25 border border-blue-500/35 text-white'
+                      ? 'bg-accent/25 border border-accent/45 text-white'
                       : turn.error
                         ? 'bg-rose-500/10 border border-rose-500/30 text-rose-200'
-                        : 'bg-[#11151E] border border-white/[0.08] text-slate-200'
+                        : 'bg-card border border-[var(--color-rule)] text-slate-200'
                   )}
                 >
                   {turn.text}
@@ -511,7 +511,7 @@ export const AICopilot: React.FC = () => {
           )}
 
           {loading && (
-            <div className="flex items-center gap-2 text-xs text-blue-300 px-3 py-2 rounded-xl bg-[#11151E] border border-blue-500/25 w-fit">
+            <div className="flex items-center gap-2 text-xs text-blue-300 px-3 py-2 rounded-[4px] bg-card border border-accent/30 w-fit">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
               <span>Analyzing schedule, conflicts &amp; sleep budget...</span>
             </div>
@@ -555,7 +555,7 @@ export const AICopilot: React.FC = () => {
                   {data.suggestions.map((s, idx) => (
                     <div
                       key={idx}
-                      className="p-2.5 rounded-xl bg-[#090C12]/70 border border-white/[0.06] flex items-start gap-2"
+                      className="p-2.5 rounded-[4px] bg-canvas border border-[var(--color-rule)] flex items-start gap-2"
                     >
                       {s.type === 'warning' ? (
                         <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
@@ -576,12 +576,12 @@ export const AICopilot: React.FC = () => {
               {/* Original vs AI Balanced Plan Toggle */}
               {data.optimizedAlternative && (
                 <div className="space-y-2">
-                  <div className="grid grid-cols-2 gap-1.5 bg-[#090C12] p-1 rounded-xl border border-white/[0.08]">
+                  <div className="grid grid-cols-2 gap-1.5 bg-canvas p-1 rounded-[4px] border border-[var(--color-rule)]">
                     <button
                       type="button"
                       onClick={() => setPlanTab('original')}
                       className={cn(
-                        'py-1.5 px-2 rounded-lg text-xs font-medium transition-colors',
+                        'py-1.5 px-2 rounded-[2px] text-xs font-medium transition-colors',
                         planTab === 'original'
                           ? 'bg-white/[0.12] text-white'
                           : 'text-muted hover:text-white'
@@ -593,10 +593,10 @@ export const AICopilot: React.FC = () => {
                       type="button"
                       onClick={() => setPlanTab('balanced')}
                       className={cn(
-                        'py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1',
+                        'py-1.5 px-2 rounded-[2px] text-xs font-semibold transition-colors flex items-center justify-center gap-1',
                         planTab === 'balanced'
-                          ? 'bg-blue-600 text-white'
-                          : 'text-blue-300 hover:bg-blue-500/10'
+                          ? 'bg-accent text-[var(--color-accent-ink)]'
+                          : 'text-[var(--color-accent)] hover:bg-accent/15'
                       )}
                     >
                       <Sparkles className="w-3 h-3" />
@@ -623,7 +623,7 @@ export const AICopilot: React.FC = () => {
                     return (
                       <label
                         key={idx}
-                        className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[#090C12]/70 border border-white/[0.06] cursor-pointer hover:border-blue-500/30"
+                        className="flex items-start gap-2.5 p-2.5 rounded-[4px] bg-canvas border border-[var(--color-rule)] cursor-pointer hover:border-accent/40"
                       >
                         <input
                           type="checkbox"
@@ -675,7 +675,7 @@ export const AICopilot: React.FC = () => {
                     return (
                       <label
                         key={idx}
-                        className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[#090C12]/70 border border-white/[0.06] cursor-pointer hover:border-blue-500/30"
+                        className="flex items-start gap-2.5 p-2.5 rounded-[4px] bg-canvas border border-[var(--color-rule)] cursor-pointer hover:border-accent/40"
                       >
                         <input
                           type="checkbox"
@@ -721,7 +721,7 @@ export const AICopilot: React.FC = () => {
 
               {/* Proposed Top 3 */}
               {activePlan.topThree && activePlan.topThree.length > 0 && (
-                <label className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[#090C12]/70 border border-white/[0.06] cursor-pointer">
+                <label className="flex items-start gap-2.5 p-2.5 rounded-[4px] bg-canvas border border-[var(--color-rule)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={applyTop3}
@@ -747,7 +747,7 @@ export const AICopilot: React.FC = () => {
                 (activePlan.targets.moveTargetMin ||
                   activePlan.targets.sleepTargetHrs ||
                   activePlan.targets.waterTargetMl) && (
-                  <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#090C12]/70 border border-white/[0.06] cursor-pointer text-xs">
+                  <label className="flex items-center gap-2.5 p-2.5 rounded-[4px] bg-canvas border border-[var(--color-rule)] cursor-pointer text-xs">
                     <input
                       type="checkbox"
                       checked={applyTargets}
@@ -796,7 +796,7 @@ export const AICopilot: React.FC = () => {
               e.preventDefault();
               void sendMessage();
             }}
-            className="p-4 border-t border-white/[0.08] bg-[#0D111A]/95 space-y-2.5"
+            className="p-4 border-t border-[var(--color-rule)] bg-card space-y-2.5"
           >
             <textarea
               rows={2}
@@ -809,7 +809,7 @@ export const AICopilot: React.FC = () => {
                 }
               }}
               placeholder="Talk or type your day... (e.g. 'College till 3pm, gym 1h, finish Trade Bot & Digital Marketing, sleep by 11pm')"
-              className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 resize-none"
+              className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-3.5 py-2.5 text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[var(--color-focus)] resize-none"
             />
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -819,10 +819,10 @@ export const AICopilot: React.FC = () => {
                     onClick={toggleVoice}
                     aria-label={listening ? 'Stop voice recording' : 'Start voice input'}
                     className={cn(
-                      'px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-all',
+                      'px-3 py-1.5 rounded-[4px] border text-xs font-medium flex items-center gap-1.5 transition-colors',
                       listening
                         ? 'bg-rose-500/20 border-rose-500/50 text-rose-200 animate-pulse'
-                        : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/[0.1] text-slate-200'
+                        : 'bg-white/[0.05] hover:bg-white/[0.1] border-[var(--color-rule)] text-slate-200'
                     )}
                   >
                     {listening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}

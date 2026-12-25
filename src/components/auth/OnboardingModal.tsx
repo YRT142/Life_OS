@@ -1,13 +1,15 @@
 import React, { useCallback, useState } from 'react';
-import { Loader2, Mail } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Mail } from 'lucide-react';
 import { Modal } from '../ui/Modal';
-import { useLifeOS } from '../../store/LifeOSContext';
 import { useSync } from '../../store/SyncContext';
+import { useLifeOS } from '../../store/LifeOSContext';
 
 interface OnboardingModalProps {
   open: boolean;
   onClose: () => void;
 }
+
+type AuthMode = 'signin' | 'signup' | 'magic' | 'forgot';
 
 export const OnboardingModal: React.FC<OnboardingModalProps> = ({ open, onClose }) => {
   const { showToast } = useLifeOS();
@@ -18,13 +20,14 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ open, onClose 
     signInWithEmail,
     signUpWithEmail,
     signInWithMagicLink,
+    sendPasswordReset,
     signInWithGoogle,
   } = useSync();
 
-  const [mode, setMode] = useState<'signin' | 'signup' | 'magic'>('signin');
+  const [mode, setMode] = useState<AuthMode>('signin');
+  const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
@@ -33,7 +36,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ open, onClose 
     onClose();
   }, [clearSessionKickedMessage, onClose]);
 
-  const handleAuthSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
     setBusy(true);
@@ -50,7 +53,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ open, onClose 
       if (!err) {
         setFeedback({
           type: 'success',
-          text: 'Account created! Check your email if confirmation is enabled.',
+          text: 'Account created! If confirmation is required, check your inbox before signing in.',
         });
       }
     } else if (mode === 'magic') {
@@ -58,12 +61,22 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ open, onClose 
       if (!err) {
         setFeedback({
           type: 'success',
-          text: 'Magic link sent! Check your inbox to sign in.',
+          text: `Magic sign-in link sent to ${email.trim()}. Check your inbox.`,
+        });
+      }
+    } else {
+      err = await sendPasswordReset(email.trim());
+      if (!err) {
+        setFeedback({
+          type: 'success',
+          text: `Password reset link sent to ${email.trim()}. Open the link to choose a new password.`,
         });
       }
     }
 
-    if (err) setFeedback({ type: 'error', text: err });
+    if (err) {
+      setFeedback({ type: 'error', text: err });
+    }
     setBusy(false);
   };
 
@@ -79,154 +92,265 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ open, onClose 
     <Modal
       open={open}
       onClose={handleClose}
-      title={
-        mode === 'signup'
-          ? 'Create Your Life OS Account'
-          : mode === 'magic'
-            ? 'Sign In with Magic Link'
-            : 'Sign In to Life OS'
-      }
-      subtitle="Use the same email you used at checkout to unlock your workspace."
+      title={mode === 'signup' ? 'Create private account' : 'Sign in to Life OS'}
+      subtitle="Paid personal planner workspace with automatic account saving"
       maxWidthClass="max-w-md"
     >
       <div className="space-y-4">
         {sessionKickedMessage && (
-          <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/35 text-xs text-amber-200 leading-relaxed">
-            {sessionKickedMessage}
+          <div
+            role="alert"
+            className="p-3 border rounded-[2px] flex items-start gap-2.5 text-xs"
+            style={{
+              borderColor: 'var(--color-error)',
+              backgroundColor: 'color-mix(in oklab, var(--color-error) 12%, var(--color-paper))',
+              color: 'var(--color-ink)',
+            }}
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--color-error)' }} />
+            <span>{sessionKickedMessage}</span>
           </div>
         )}
 
         {!isConfigured && (
-          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200 leading-relaxed">
-            Supabase environment variables are missing. Add <code>VITE_SUPABASE_URL</code> and{' '}
-            <code>VITE_SUPABASE_ANON_KEY</code>.
+          <div
+            className="p-3 border rounded-[2px] text-xs leading-relaxed"
+            style={{
+              borderColor: 'var(--color-rule-2)',
+              backgroundColor: 'var(--color-paper)',
+              color: 'var(--color-ink-2)',
+            }}
+          >
+            Supabase credentials are not configured in this environment yet. Add{' '}
+            <span className="font-mono">VITE_SUPABASE_URL</span> and{' '}
+            <span className="font-mono">VITE_SUPABASE_ANON_KEY</span> to enable authentication.
           </div>
         )}
 
-        <div className="grid grid-cols-3 gap-1 bg-[#090C12] p-1 rounded-xl border border-white/[0.07]">
-          {[
-            { id: 'signin', label: 'Sign In' },
-            { id: 'signup', label: 'Sign Up' },
-            { id: 'magic', label: 'Magic Link' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                setMode(tab.id as 'signin' | 'signup' | 'magic');
-                setFeedback(null);
-              }}
-              className={`py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                mode === tab.id ? 'bg-blue-600 text-white' : 'text-muted hover:text-white'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <button
+          type="button"
+          onClick={handleGoogle}
+          disabled={busy || !isConfigured}
+          className="midnight-btn-secondary w-full min-h-[46px] px-4 text-sm flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60"
+        >
+          <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              fill="#EA4335"
+              d="M12 5.04c1.64 0 3.12.56 4.28 1.66l3.2-3.2C17.54 1.68 14.96.6 12 .6 7.36.6 3.36 3.26 1.44 7.12l3.74 2.9C6.06 7.18 8.78 5.04 12 5.04Z"
+            />
+            <path
+              fill="#4285F4"
+              d="M23.49 12.27c0-.85-.08-1.68-.22-2.47H12v4.67h6.44a5.5 5.5 0 0 1-2.39 3.61l3.67 2.85c2.15-1.98 3.77-4.9 3.77-8.66Z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.18 14.98A6.96 6.96 0 0 1 4.82 12c0-1.04.18-2.04.5-2.98L1.58 6.12A11.4 11.4 0 0 0 .6 12c0 1.84.44 3.58 1.22 5.12l3.36-2.14Z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 23.4c3.24 0 5.96-1.07 7.95-2.91l-3.67-2.85c-1.07.72-2.44 1.14-4.28 1.14-3.22 0-5.94-2.14-6.92-5.02l-3.74 2.9C3.36 20.74 7.36 23.4 12 23.4Z"
+            />
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+
+        <div className="flex items-center gap-3 text-xs" style={{ color: 'var(--color-muted)' }}>
+          <span className="flex-1 h-px" style={{ backgroundColor: 'var(--color-rule)' }} />
+          <span>or with email</span>
+          <span className="flex-1 h-px" style={{ backgroundColor: 'var(--color-rule)' }} />
         </div>
 
-        <form onSubmit={handleAuthSubmit} className="space-y-3">
+        {/* Mode Switcher */}
+        <div
+          className="grid grid-cols-3 p-1 border rounded-[2px] gap-1"
+          style={{
+            backgroundColor: 'var(--color-paper)',
+            borderColor: 'var(--color-rule)',
+          }}
+        >
+          {(
+            [
+              { id: 'signin', label: 'Sign in' },
+              { id: 'signup', label: 'Create' },
+              { id: 'magic', label: 'Magic link' },
+            ] as const
+          ).map((tab) => {
+            const active = mode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setMode(tab.id);
+                  setFeedback(null);
+                }}
+                className="py-1.5 text-xs font-medium rounded-[2px] transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: active ? 'var(--color-paper-3)' : 'transparent',
+                  color: active ? 'var(--color-ink)' : 'var(--color-muted)',
+                }}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           {mode === 'signup' && (
             <div>
-              <label className="block text-xs text-muted mb-1">Display Name</label>
+              <label
+                htmlFor="auth-display-name"
+                className="block text-xs font-medium mb-1"
+                style={{ color: 'var(--color-ink-2)' }}
+              >
+                Display name
+              </label>
               <input
+                id="auth-display-name"
                 type="text"
-                required
+                autoComplete="name"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Your name"
-                className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                placeholder="Alex Sharma"
+                className="w-full min-h-[44px] px-3 py-2 text-base border rounded-[2px] focus:outline-none"
+                style={{
+                  backgroundColor: 'var(--color-paper)',
+                  borderColor: 'var(--color-rule-2)',
+                  color: 'var(--color-ink)',
+                }}
               />
             </div>
           )}
 
           <div>
-            <label className="block text-xs text-muted mb-1">Email</label>
+            <label
+              htmlFor="auth-email"
+              className="block text-xs font-medium mb-1"
+              style={{ color: 'var(--color-ink-2)' }}
+            >
+              Email address
+            </label>
             <input
+              id="auth-email"
               type="email"
               required
+              autoComplete="email"
+              inputMode="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+              className="w-full min-h-[44px] px-3 py-2 text-base border rounded-[2px] focus:outline-none"
+              style={{
+                backgroundColor: 'var(--color-paper)',
+                borderColor: 'var(--color-rule-2)',
+                color: 'var(--color-ink)',
+              }}
             />
           </div>
 
-          {mode !== 'magic' && (
+          {mode !== 'magic' && mode !== 'forgot' && (
             <div>
-              <label className="block text-xs text-muted mb-1">Password</label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label
+                  htmlFor="auth-password"
+                  className="block text-xs font-medium"
+                  style={{ color: 'var(--color-ink-2)' }}
+                >
+                  Password
+                </label>
+                {mode === 'signin' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('forgot');
+                      setFeedback(null);
+                    }}
+                    className="text-xs underline hover:text-[var(--color-ink)] cursor-pointer"
+                    style={{ color: 'var(--color-accent)' }}
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
               <input
+                id="auth-password"
                 type="password"
                 required
                 minLength={6}
+                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                placeholder="Minimum 6 characters"
+                className="w-full min-h-[44px] px-3 py-2 text-base border rounded-[2px] focus:outline-none"
+                style={{
+                  backgroundColor: 'var(--color-paper)',
+                  borderColor: 'var(--color-rule-2)',
+                  color: 'var(--color-ink)',
+                }}
               />
+            </div>
+          )}
+
+          {mode === 'forgot' && (
+            <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
+              Enter your registered email above to receive a password reset link.{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('signin');
+                  setFeedback(null);
+                }}
+                className="underline font-medium cursor-pointer"
+                style={{ color: 'var(--color-accent)' }}
+              >
+                Back to password sign in
+              </button>
             </div>
           )}
 
           {feedback && (
             <div
-              className={`p-2.5 rounded-xl text-xs border ${
-                feedback.type === 'error'
-                  ? 'bg-rose-500/10 border-rose-500/30 text-rose-200'
-                  : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
-              }`}
+              role="alert"
+              className="p-3 border rounded-[2px] flex items-start gap-2 text-xs leading-relaxed"
+              style={{
+                borderColor:
+                  feedback.type === 'error' ? 'var(--color-error)' : 'var(--color-success)',
+                backgroundColor:
+                  feedback.type === 'error'
+                    ? 'color-mix(in oklab, var(--color-error) 12%, var(--color-paper))'
+                    : 'color-mix(in oklab, var(--color-success) 12%, var(--color-paper))',
+                color: 'var(--color-ink)',
+              }}
             >
-              {feedback.text}
+              {feedback.type === 'error' ? (
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--color-error)' }} />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--color-success)' }} />
+              )}
+              <span>{feedback.text}</span>
             </div>
           )}
 
           <button
             type="submit"
             disabled={busy || !isConfigured}
-            className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+            className="midnight-btn-primary w-full min-h-[46px] px-4 text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
           >
-            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
+            {(mode === 'magic' || mode === 'forgot') && <Mail className="w-4 h-4" />}
             <span>
-              {mode === 'signin'
-                ? 'Sign In'
-                : mode === 'signup'
-                  ? 'Create Account'
-                  : 'Send Magic Link'}
+              {busy
+                ? 'Working...'
+                : mode === 'signin'
+                  ? 'Sign in'
+                  : mode === 'signup'
+                    ? 'Create account'
+                    : mode === 'forgot'
+                      ? 'Send password reset link'
+                      : 'Send magic sign-in link'}
             </span>
           </button>
         </form>
-
-        <div className="relative flex items-center py-1">
-          <div className="flex-1 border-t border-white/[0.08]" />
-          <span className="px-3 text-[10px] font-mono uppercase text-muted">or</span>
-          <div className="flex-1 border-t border-white/[0.08]" />
-        </div>
-
-        <button
-          type="button"
-          disabled={busy || !isConfigured}
-          onClick={handleGoogle}
-          className="w-full py-2.5 px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] disabled:opacity-50 border border-white/[0.1] text-white text-sm font-medium flex items-center justify-center gap-2 transition-colors"
-        >
-          <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              fill="#EA4335"
-              d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-            />
-            <path
-              fill="#4285F4"
-              d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"
-            />
-            <path
-              fill="#34A853"
-              d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-            />
-          </svg>
-          <span>Continue with Google</span>
-        </button>
       </div>
     </Modal>
   );

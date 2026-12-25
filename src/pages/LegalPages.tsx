@@ -1,17 +1,6 @@
-import React, { useEffect } from 'react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Clock,
-  Layers,
-  Mail,
-  MapPin,
-  Phone,
-  ShieldCheck,
-} from 'lucide-react';
+import React from 'react';
+import { ArrowLeft, Check } from 'lucide-react';
 import { BUSINESS_CONFIG } from '../config/business';
-import { trackPageView, trackViewContent } from '../lib/metaPixel';
 
 export type LegalPath =
   | '/pricing'
@@ -33,8 +22,8 @@ export const PUBLIC_LEGAL_PATHS: readonly LegalPath[] = [
 ];
 
 export function isLegalPath(pathname: string): pathname is LegalPath {
-  const clean = pathname.replace(/\/+$/, '') || '/';
-  return (PUBLIC_LEGAL_PATHS as readonly string[]).includes(clean);
+  const normalized = pathname.replace(/\/+$/, '') || '/';
+  return (PUBLIC_LEGAL_PATHS as readonly string[]).includes(normalized);
 }
 
 export function navigateTo(path: string): void {
@@ -51,376 +40,452 @@ interface LegalPagesProps {
   onBuyClick?: () => void;
 }
 
+const ROUTE_LINKS: Array<{ path: LegalPath; label: string }> = [
+  { path: '/pricing', label: 'Pricing' },
+  { path: '/about', label: 'About' },
+  { path: '/contact', label: 'Contact' },
+  { path: '/privacy', label: 'Privacy' },
+  { path: '/terms', label: 'Terms' },
+  { path: '/refund-policy', label: 'Refunds' },
+  { path: '/shipping-policy', label: 'Digital Delivery' },
+];
+
 export const LegalPages: React.FC<LegalPagesProps> = ({ path, onBuyClick }) => {
-  useEffect(() => {
-    trackPageView();
-    if (path === '/pricing') {
-      trackViewContent(BUSINESS_CONFIG.priceInr);
-    }
-  }, [path]);
+  const handleBackHome = () => navigateTo('/');
 
-  const navLinks: Array<{ path: LegalPath; label: string }> = [
-    { path: '/pricing', label: 'Pricing' },
-    { path: '/about', label: 'About' },
-    { path: '/contact', label: 'Contact' },
-    { path: '/privacy', label: 'Privacy' },
-    { path: '/terms', label: 'Terms' },
-    { path: '/refund-policy', label: 'Refunds' },
-    { path: '/shipping-policy', label: 'Digital Delivery' },
-  ];
+  const renderContent = () => {
+    switch (path) {
+      case '/pricing':
+        return (
+          <div className="space-y-8">
+            <header>
+              <p className="text-sm mb-2" style={{ color: 'var(--color-muted)' }}>
+                Transparent pricing
+              </p>
+              <h1
+                className="hm-display min-w-0 break-words mb-4"
+                style={{ fontSize: 'var(--text-section)', color: 'var(--color-ink)' }}
+              >
+                Personal lifetime license.
+              </h1>
+              <p className="text-base leading-relaxed max-w-[60ch]" style={{ color: 'var(--color-ink-2)' }}>
+                Single one-time payment for {BUSINESS_CONFIG.brandName}. No recurring subscription fees and no hidden tiers.
+              </p>
+            </header>
 
-  return (
-    <div className="min-h-[100dvh] bg-[#090C12] text-[#F5F5F5] flex flex-col">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 backdrop-blur-xl bg-[#090C12]/85 border-b border-white/[0.07]">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => navigateTo('/')}
-            className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-200 hover:text-white transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4 text-blue-400" />
-            <span>Back to Home</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigateTo('/')}
-            className="flex items-center gap-2"
-          >
-            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center">
-              <Layers className="w-3.5 h-3.5 text-white" />
-            </div>
-            <span className="text-xs sm:text-sm font-bold text-white hidden sm:inline">
-              {BUSINESS_CONFIG.brandName}
-            </span>
-          </button>
-        </div>
-      </header>
-
-      {/* Content */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12">
-        <div className="bento-card p-6 sm:p-8 space-y-6">
-          {path === '/about' && (
-            <>
-              <div className="space-y-2">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-blue-400">
-                  About Us
-                </span>
-                <h1 className="text-2xl sm:text-3xl font-bold text-white">
-                  {BUSINESS_CONFIG.brandName}
-                </h1>
-              </div>
-              <div className="space-y-4 text-sm text-slate-300 leading-relaxed">
-                <p>
-                  <strong>{BUSINESS_CONFIG.brandName}</strong> (operated by{' '}
-                  <strong>{BUSINESS_CONFIG.legalName}</strong>) is a digital personal productivity
-                  and life-management web application designed for students, builders, and
-                  professionals who want a unified daily execution system without recurring
-                  subscription fatigue.
-                </p>
-                <p>
-                  It combines a Bento Today Command Center (Triple Activity Rings, 3D Hydration
-                  Tracker, Sleep, Move, Habits, and Micro-Journal), a 5-View Task Builder, a
-                  conflict-aware Weekly Time-Blocking Planner, a 2027 Life Wheel &amp; Goal Cascade,
-                  an Infinite Mind Map, and an AI Life Co-Pilot—all backed by private encrypted
-                  cloud sync and installable as an Android PWA.
-                </p>
-              </div>
-            </>
-          )}
-
-          {path === '/pricing' && (
-            <>
-              <div className="space-y-2">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-cyan-400">
-                  Transparent Pricing
-                </span>
-                <h1 className="text-2xl sm:text-3xl font-bold text-white">
-                  Personal Lifetime License
-                </h1>
-                <p className="text-xs sm:text-sm text-muted">
-                  One-time digital purchase in Indian Rupees (INR). Zero recurring monthly fees.
-                </p>
-              </div>
-
-              <div className="p-5 sm:p-6 rounded-2xl bg-[#090C12] border border-blue-500/35 space-y-5">
-                <div className="flex flex-wrap items-baseline justify-between gap-3">
-                  <div className="flex items-baseline gap-2.5">
-                    <span className="text-4xl font-extrabold font-mono text-white">
-                      ₹{BUSINESS_CONFIG.priceInr}
-                    </span>
-                    <span className="text-sm font-mono text-muted line-through">
-                      ₹{BUSINESS_CONFIG.originalPriceInr}
-                    </span>
-                    <span className="text-xs text-muted">one-time</span>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-mono font-semibold">
-                    Instant Digital Unlock
+            <div
+              className="p-6 sm:p-8 border rounded-[4px] grid grid-cols-1 md:grid-cols-12 gap-8 items-start"
+              style={{
+                backgroundColor: 'var(--color-paper-2)',
+                borderColor: 'var(--color-rule)',
+              }}
+            >
+              <div className="md:col-span-5">
+                <div className="flex items-baseline gap-3 mb-2">
+                  <span className="hm-fig" style={{ fontSize: 'var(--text-section)', color: 'var(--color-ink)' }}>
+                    ₹{BUSINESS_CONFIG.priceInr}
+                  </span>
+                  <span className="font-mono text-base line-through" style={{ color: 'var(--color-muted)' }}>
+                    ₹{BUSINESS_CONFIG.originalPriceInr}
                   </span>
                 </div>
+                <p className="text-sm mb-6" style={{ color: 'var(--color-muted)' }}>
+                  Inclusive of all features. Billed once in INR via Razorpay.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => (onBuyClick ? onBuyClick() : navigateTo('/'))}
+                  className="midnight-btn-primary w-full min-h-[46px] px-5 text-sm cursor-pointer"
+                >
+                  Buy lifetime access
+                </button>
+              </div>
 
-                <ul className="space-y-2 text-xs sm:text-sm text-slate-200">
+              <div className="md:col-span-7 border-t md:border-t-0 md:border-l pt-6 md:pt-0 md:pl-8" style={{ borderColor: 'var(--color-rule)' }}>
+                <h2 className="text-sm font-medium mb-4" style={{ color: 'var(--color-ink)' }}>
+                  Included in every license
+                </h2>
+                <ul className="space-y-3 text-sm" style={{ color: 'var(--color-ink-2)' }}>
                   {[
-                    'Full access to all 6 Life OS workspaces (Today, Tasks, Week, 2027, Maps, Me)',
-                    'AI Life Co-Pilot (Voice & Text Auto-Sorter + Smart Coach)',
-                    'Private Supabase Cloud Sync across up to 2 personal devices',
-                    'Installable Android PWA + offline support',
-                    'All Life OS 2.x updates included at no extra cost',
+                    'Six integrated workspaces: Today, Tasks, Week, 2027, Mind Map, and Analytics',
+                    'AI Life Co-Pilot daily voice/text planner and full-year Blueprint Importer',
+                    'Automatic personal account saving isolated by Row-Level Security policies',
+                    'Installable standalone Android PWA with offline persistence and JSON backups',
                   ].map((item) => (
-                    <li key={item} className="flex items-start gap-2">
-                      <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                    <li key={item} className="flex items-start gap-2.5">
+                      <Check className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--color-accent)' }} />
                       <span>{item}</span>
                     </li>
                   ))}
                 </ul>
+              </div>
+            </div>
+          </div>
+        );
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (onBuyClick) {
-                      onBuyClick();
-                    } else {
-                      navigateTo('/#pricing');
-                    }
-                  }}
-                  className="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25"
-                >
-                  <span>Get Instant Access — ₹{BUSINESS_CONFIG.priceInr}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+      case '/about':
+        return (
+          <div className="space-y-6 max-w-[66ch]">
+            <header>
+              <p className="text-sm mb-2" style={{ color: 'var(--color-muted)' }}>
+                About the software
+              </p>
+              <h1
+                className="hm-display min-w-0 break-words"
+                style={{ fontSize: 'var(--text-section)', color: 'var(--color-ink)' }}
+              >
+                {BUSINESS_CONFIG.brandName}
+              </h1>
+            </header>
+            <p className="text-base leading-relaxed" style={{ color: 'var(--color-ink-2)' }}>
+              {BUSINESS_CONFIG.brandName} is a digital personal productivity and life-planning application developed by {BUSINESS_CONFIG.legalName}. It unifies daily task management, hydration tracking, weekly time-blocking, annual goal cascades, visual mind mapping, and structured AI schedule planning inside one private workspace.
+            </p>
+            <p className="text-base leading-relaxed" style={{ color: 'var(--color-ink-2)' }}>
+              The platform runs as a responsive web application and an installable Progressive Web App for Android and desktop browsers, saving encrypted user planner records to your personal account across devices.
+            </p>
+            <div
+              className="p-5 border rounded-[4px] space-y-2 text-sm"
+              style={{
+                backgroundColor: 'var(--color-paper-2)',
+                borderColor: 'var(--color-rule)',
+                color: 'var(--color-ink-2)',
+              }}
+            >
+              <div>
+                <span style={{ color: 'var(--color-muted)' }}>Legal proprietor: </span>
+                <span>{BUSINESS_CONFIG.legalName}</span>
               </div>
-            </>
-          )}
+              <div>
+                <span style={{ color: 'var(--color-muted)' }}>Location: </span>
+                <span>{BUSINESS_CONFIG.operationalAddress}</span>
+              </div>
+              <div>
+                <span style={{ color: 'var(--color-muted)' }}>Support contact: </span>
+                <span>{BUSINESS_CONFIG.supportEmail}</span>
+              </div>
+            </div>
+          </div>
+        );
 
-          {path === '/contact' && (
-            <>
-              <div className="space-y-2">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-blue-400">
-                  Contact &amp; Support
-                </span>
-                <h1 className="text-2xl sm:text-3xl font-bold text-white">Contact Us</h1>
-                <p className="text-xs sm:text-sm text-muted">
-                  Need help with your license, billing, or account access? Reach out anytime.
-                </p>
+      case '/contact':
+        return (
+          <div className="space-y-6 max-w-[66ch]">
+            <header>
+              <p className="text-sm mb-2" style={{ color: 'var(--color-muted)' }}>
+                Customer support
+              </p>
+              <h1
+                className="hm-display min-w-0 break-words"
+                style={{ fontSize: 'var(--text-section)', color: 'var(--color-ink)' }}
+              >
+                Contact us.
+              </h1>
+            </header>
+            <p className="text-base leading-relaxed" style={{ color: 'var(--color-ink-2)' }}>
+              Need help activating a license, correcting a checkout email, or troubleshooting account saving? Reach our support desk directly using the details below. Typical response time is within 24 to 48 business hours.
+            </p>
+            <dl
+              className="border-t border-b divide-y text-sm"
+              style={{ borderColor: 'var(--color-rule)' }}
+            >
+              <div className="py-4 grid grid-cols-1 sm:grid-cols-3 gap-2" style={{ borderColor: 'var(--color-rule)' }}>
+                <dt className="font-medium" style={{ color: 'var(--color-muted)' }}>
+                  Support email
+                </dt>
+                <dd className="sm:col-span-2 font-mono" style={{ color: 'var(--color-ink)' }}>
+                  {BUSINESS_CONFIG.supportEmail}
+                </dd>
               </div>
+              <div className="py-4 grid grid-cols-1 sm:grid-cols-3 gap-2" style={{ borderColor: 'var(--color-rule)' }}>
+                <dt className="font-medium" style={{ color: 'var(--color-muted)' }}>
+                  Phone
+                </dt>
+                <dd className="sm:col-span-2 font-mono" style={{ color: 'var(--color-ink)' }}>
+                  {BUSINESS_CONFIG.supportPhone}
+                </dd>
+              </div>
+              <div className="py-4 grid grid-cols-1 sm:grid-cols-3 gap-2" style={{ borderColor: 'var(--color-rule)' }}>
+                <dt className="font-medium" style={{ color: 'var(--color-muted)' }}>
+                  Legal entity
+                </dt>
+                <dd className="sm:col-span-2" style={{ color: 'var(--color-ink)' }}>
+                  {BUSINESS_CONFIG.legalName}
+                </dd>
+              </div>
+              <div className="py-4 grid grid-cols-1 sm:grid-cols-3 gap-2" style={{ borderColor: 'var(--color-rule)' }}>
+                <dt className="font-medium" style={{ color: 'var(--color-muted)' }}>
+                  Operational address
+                </dt>
+                <dd className="sm:col-span-2" style={{ color: 'var(--color-ink)' }}>
+                  {BUSINESS_CONFIG.operationalAddress}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        );
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                <div className="p-4 rounded-xl bg-[#090C12] border border-white/[0.08] space-y-1.5">
-                  <div className="flex items-center gap-2 text-blue-400 text-xs font-semibold">
-                    <Mail className="w-4 h-4" />
-                    <span>Support Email</span>
-                  </div>
-                  <div className="text-white font-mono text-xs sm:text-sm break-all">
-                    {BUSINESS_CONFIG.supportEmail}
-                  </div>
-                </div>
+      case '/privacy':
+        return (
+          <div className="space-y-6 max-w-[66ch]">
+            <header>
+              <p className="text-sm mb-2" style={{ color: 'var(--color-muted)' }}>
+                Data protection
+              </p>
+              <h1
+                className="hm-display min-w-0 break-words"
+                style={{ fontSize: 'var(--text-section)', color: 'var(--color-ink)' }}
+              >
+                Privacy policy.
+              </h1>
+            </header>
+            <div className="space-y-5 text-sm leading-relaxed" style={{ color: 'var(--color-ink-2)' }}>
+              <section className="space-y-2">
+                <h2 className="text-base font-medium" style={{ color: 'var(--color-ink)' }}>
+                  1. Information we collect
+                </h2>
+                <p>
+                  When you register or purchase a license for {BUSINESS_CONFIG.brandName}, we collect your email address, optional display name, authentication metadata managed by Supabase Auth, and the productivity records you store inside your workspace (tasks, habits, schedules, hydration logs, and notes).
+                </p>
+              </section>
+              <section className="space-y-2">
+                <h2 className="text-base font-medium" style={{ color: 'var(--color-ink)' }}>
+                  2. Row-level database isolation
+                </h2>
+                <p>
+                  All user workspace tables enforce PostgreSQL Row-Level Security policies bound to your authenticated Supabase user ID. Other users cannot inspect, modify, or delete your personal data.
+                </p>
+              </section>
+              <section className="space-y-2">
+                <h2 className="text-base font-medium" style={{ color: 'var(--color-ink)' }}>
+                  3. Payment processing &amp; analytics
+                </h2>
+                <p>
+                  Checkouts are processed securely by Razorpay. We never receive or store credit card, debit card, or UPI PIN credentials. Standard conversion telemetry (such as Meta Pixel checkout events when enabled) may be used strictly to measure storefront performance.
+                </p>
+              </section>
+              <section className="space-y-2">
+                <h2 className="text-base font-medium" style={{ color: 'var(--color-ink)' }}>
+                  4. Data deletion &amp; export
+                </h2>
+                <p>
+                  You can export a complete JSON backup or wipe your saved account data at any time from the Me workspace, or contact {BUSINESS_CONFIG.supportEmail} for account deletion requests.
+                </p>
+              </section>
+            </div>
+          </div>
+        );
 
-                <div className="p-4 rounded-xl bg-[#090C12] border border-white/[0.08] space-y-1.5">
-                  <div className="flex items-center gap-2 text-emerald-400 text-xs font-semibold">
-                    <Phone className="w-4 h-4" />
-                    <span>Support Phone</span>
-                  </div>
-                  <div className="text-white font-mono text-xs sm:text-sm">
-                    {BUSINESS_CONFIG.supportPhone}
-                  </div>
-                </div>
+      case '/terms':
+        return (
+          <div className="space-y-6 max-w-[66ch]">
+            <header>
+              <p className="text-sm mb-2" style={{ color: 'var(--color-muted)' }}>
+                License agreement
+              </p>
+              <h1
+                className="hm-display min-w-0 break-words"
+                style={{ fontSize: 'var(--text-section)', color: 'var(--color-ink)' }}
+              >
+                Terms and conditions.
+              </h1>
+            </header>
+            <div className="space-y-5 text-sm leading-relaxed" style={{ color: 'var(--color-ink-2)' }}>
+              <section className="space-y-2">
+                <h2 className="text-base font-medium" style={{ color: 'var(--color-ink)' }}>
+                  1. Personal single-user license
+                </h2>
+                <p>
+                  Each paid license grants one individual non-transferable lifetime access to {BUSINESS_CONFIG.brandName}. Active session limits may enforce reasonable single-user usage across your personal phone and computer.
+                </p>
+              </section>
+              <section className="space-y-2">
+                <h2 className="text-base font-medium" style={{ color: 'var(--color-ink)' }}>
+                  2. Restrictions
+                </h2>
+                <p>
+                  Account credential sharing, bulk redistribution, automated scraping of backend endpoints, or reselling access is prohibited and may result in license revocation without refund.
+                </p>
+              </section>
+              <section className="space-y-2">
+                <h2 className="text-base font-medium" style={{ color: 'var(--color-ink)' }}>
+                  3. AI Co-Pilot &amp; availability
+                </h2>
+                <p>
+                  Built-in AI schedule planning features enforce reasonable daily fair-use limits to keep infrastructure sustainable. Local client-side JSON blueprint imports and offline workspace storage remain accessible without server limits.
+                </p>
+              </section>
+              <section className="space-y-2">
+                <h2 className="text-base font-medium" style={{ color: 'var(--color-ink)' }}>
+                  4. Governing law
+                </h2>
+                <p>
+                  These terms are operated under Indian law by {BUSINESS_CONFIG.legalName} ({BUSINESS_CONFIG.operationalAddress}).
+                </p>
+              </section>
+            </div>
+          </div>
+        );
 
-                <div className="p-4 rounded-xl bg-[#090C12] border border-white/[0.08] space-y-1.5">
-                  <div className="flex items-center gap-2 text-cyan-400 text-xs font-semibold">
-                    <MapPin className="w-4 h-4" />
-                    <span>Operational Address</span>
-                  </div>
-                  <div className="text-slate-200 text-xs sm:text-sm">
-                    {BUSINESS_CONFIG.legalName}
-                    <br />
-                    {BUSINESS_CONFIG.operationalAddress}
-                  </div>
-                </div>
+      case '/refund-policy':
+        return (
+          <div className="space-y-6 max-w-[66ch]">
+            <header>
+              <p className="text-sm mb-2" style={{ color: 'var(--color-muted)' }}>
+                Cancellations and refunds
+              </p>
+              <h1
+                className="hm-display min-w-0 break-words"
+                style={{ fontSize: 'var(--text-section)', color: 'var(--color-ink)' }}
+              >
+                Refund policy.
+              </h1>
+            </header>
+            <div className="space-y-5 text-sm leading-relaxed" style={{ color: 'var(--color-ink-2)' }}>
+              <section className="space-y-2">
+                <h2 className="text-base font-medium" style={{ color: 'var(--color-ink)' }}>
+                  7-day fair refund window
+                </h2>
+                <p>
+                  Because {BUSINESS_CONFIG.brandName} is a one-time purchase digital software product, you may request a full refund within 7 calendar days of purchase if you experience unresolved technical issues preventing normal operation or if a duplicate payment occurred.
+                </p>
+              </section>
+              <section className="space-y-2">
+                <h2 className="text-base font-medium" style={{ color: 'var(--color-ink)' }}>
+                  How to request a refund
+                </h2>
+                <p>
+                  Send your registered checkout email and Razorpay Payment ID to{' '}
+                  <span className="font-mono">{BUSINESS_CONFIG.supportEmail}</span>. Approved refunds are initiated back to your original payment method via Razorpay within 5 to 7 business days, at which point license access is deactivated.
+                </p>
+              </section>
+            </div>
+          </div>
+        );
 
-                <div className="p-4 rounded-xl bg-[#090C12] border border-white/[0.08] space-y-1.5">
-                  <div className="flex items-center gap-2 text-amber-400 text-xs font-semibold">
-                    <Clock className="w-4 h-4" />
-                    <span>Response Time</span>
-                  </div>
-                  <div className="text-slate-200 text-xs sm:text-sm">
-                    Within 24–48 business hours (Monday to Saturday).
-                  </div>
-                </div>
-              </div>
-            </>
-          )}
+      case '/shipping-policy':
+        return (
+          <div className="space-y-6 max-w-[66ch]">
+            <header>
+              <p className="text-sm mb-2" style={{ color: 'var(--color-muted)' }}>
+                Software fulfillment
+              </p>
+              <h1
+                className="hm-display min-w-0 break-words"
+                style={{ fontSize: 'var(--text-section)', color: 'var(--color-ink)' }}
+              >
+                Digital delivery policy.
+              </h1>
+            </header>
+            <div className="space-y-5 text-sm leading-relaxed" style={{ color: 'var(--color-ink-2)' }}>
+              <section className="space-y-2">
+                <h2 className="text-base font-medium" style={{ color: 'var(--color-ink)' }}>
+                  100% electronic fulfillment
+                </h2>
+                <p>
+                  {BUSINESS_CONFIG.brandName} is a purely digital personal productivity web application and installable Progressive Web App. Zero physical goods are shipped or couriered.
+                </p>
+              </section>
+              <section className="space-y-2">
+                <h2 className="text-base font-medium" style={{ color: 'var(--color-ink)' }}>
+                  Instant delivery timeline
+                </h2>
+                <p>
+                  Immediately after Razorpay verifies your payment (typically within 1 to 3 seconds), your checkout email is authorized in our license database. Sign in on the main landing page with that same email address to access your workspace right away.
+                </p>
+              </section>
+              <section className="space-y-2">
+                <h2 className="text-base font-medium" style={{ color: 'var(--color-ink)' }}>
+                  Delivery support
+                </h2>
+                <p>
+                  If activation takes longer than two minutes due to a browser interruption, contact{' '}
+                  <span className="font-mono">{BUSINESS_CONFIG.supportEmail}</span> with your payment reference for immediate manual account activation.
+                </p>
+              </section>
+            </div>
+          </div>
+        );
+    }
+  };
 
-          {path === '/privacy' && (
-            <>
-              <div className="space-y-2">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-blue-400">
-                  Legal
-                </span>
-                <h1 className="text-2xl sm:text-3xl font-bold text-white">Privacy Policy</h1>
-              </div>
-              <div className="space-y-4 text-xs sm:text-sm text-slate-300 leading-relaxed">
-                <p>
-                  {BUSINESS_CONFIG.brandName} respects your privacy. This policy explains how{' '}
-                  {BUSINESS_CONFIG.legalName} collects, stores, and protects your data.
-                </p>
-                <h2 className="text-sm font-bold text-white">1. Authentication &amp; User Data</h2>
-                <p>
-                  Accounts are authenticated via Supabase Auth (Email/Password, Magic Link, or
-                  Google OAuth). Your personal planner data (tasks, habits, journal entries,
-                  calendar blocks, and goals) is stored in Supabase PostgreSQL protected by strict
-                  Row-Level Security (RLS) so only your authenticated account can access your data.
-                </p>
-                <h2 className="text-sm font-bold text-white">2. Payment Processing</h2>
-                <p>
-                  All payments are processed securely by Razorpay. We never collect, process, or
-                  store your credit/debit card numbers, UPI PINs, or bank credentials on our servers.
-                </p>
-                <h2 className="text-sm font-bold text-white">3. Analytics &amp; Meta Pixel</h2>
-                <p>
-                  We may use Meta Pixel cookies on the public landing page to measure ad campaign
-                  effectiveness (`PageView`, `ViewContent`, `InitiateCheckout`, `Purchase`). No
-                  private planner entries are ever shared with advertising networks.
-                </p>
-                <h2 className="text-sm font-bold text-white">4. Data Deletion</h2>
-                <p>
-                  You can export a full JSON backup or permanently delete your cloud data anytime
-                  from the <strong>Me</strong> tab, or by emailing {BUSINESS_CONFIG.supportEmail}.
-                </p>
-              </div>
-            </>
-          )}
+  return (
+    <div
+      className="min-h-[100dvh] flex flex-col"
+      style={{
+        backgroundColor: 'var(--color-paper)',
+        color: 'var(--color-ink)',
+      }}
+    >
+      <header
+        className="border-b"
+        style={{
+          backgroundColor: 'var(--color-paper)',
+          borderColor: 'var(--color-rule)',
+        }}
+      >
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 h-16 flex items-center justify-between gap-4">
+          <button
+            type="button"
+            onClick={handleBackHome}
+            className="inline-flex items-center gap-2 text-sm font-medium hover:text-[var(--color-ink)] transition-colors cursor-pointer"
+            style={{ color: 'var(--color-ink-2)' }}
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back to {BUSINESS_CONFIG.brandName}</span>
+          </button>
 
-          {path === '/terms' && (
-            <>
-              <div className="space-y-2">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-blue-400">
-                  Legal
-                </span>
-                <h1 className="text-2xl sm:text-3xl font-bold text-white">
-                  Terms &amp; Conditions
-                </h1>
-              </div>
-              <div className="space-y-4 text-xs sm:text-sm text-slate-300 leading-relaxed">
-                <p>
-                  By purchasing or using {BUSINESS_CONFIG.brandName}, operated by{' '}
-                  {BUSINESS_CONFIG.legalName}, you agree to these terms:
-                </p>
-                <h2 className="text-sm font-bold text-white">1. Personal Single-User License</h2>
-                <p>
-                  Each purchase grants one individual a non-transferable, personal lifetime license
-                  to access {BUSINESS_CONFIG.brandName} across up to 2 concurrent personal devices
-                  (e.g., your phone and laptop).
-                </p>
-                <h2 className="text-sm font-bold text-white">2. Prohibited Sharing &amp; Abuse</h2>
-                <p>
-                  Sharing account credentials publicly, reselling access, or attempting to bypass
-                  authentication or rate limits may result in automatic session termination or
-                  license revocation.
-                </p>
-                <h2 className="text-sm font-bold text-white">3. Service Availability</h2>
-                <p>
-                  While we aim for 99.9% uptime and provide offline-first local caching, occasional
-                  maintenance or third-party provider outages may occur.
-                </p>
-              </div>
-            </>
-          )}
-
-          {path === '/refund-policy' && (
-            <>
-              <div className="space-y-2">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-blue-400">
-                  Billing &amp; Refunds
-                </span>
-                <h1 className="text-2xl sm:text-3xl font-bold text-white">
-                  Refund &amp; Cancellation Policy
-                </h1>
-              </div>
-              <div className="space-y-4 text-xs sm:text-sm text-slate-300 leading-relaxed">
-                <p>
-                  We want you to love using {BUSINESS_CONFIG.brandName}. Because this is an
-                  instant-access digital software license, please review our fair refund terms:
-                </p>
-                <ul className="list-disc list-inside space-y-2">
-                  <li>
-                    <strong>7-Day Refund Window:</strong> You may request a full refund within{' '}
-                    <strong>7 days of purchase</strong> if the application does not function as
-                    described on your supported device or if you experienced a duplicate charge.
-                  </li>
-                  <li>
-                    <strong>How to Request:</strong> Email{' '}
-                    <span className="font-mono text-cyan-300">{BUSINESS_CONFIG.supportEmail}</span>{' '}
-                    with your Razorpay Payment ID or purchase email.
-                  </li>
-                  <li>
-                    <strong>Processing Time:</strong> Approved refunds are processed via Razorpay to
-                    your original payment method within <strong>5–7 business days</strong>. Upon
-                    refund, the associated license is automatically deactivated.
-                  </li>
-                  <li>
-                    <strong>Cancellations:</strong> Since this is a one-time payment (not a
-                    subscription), there are no recurring charges to cancel.
-                  </li>
-                </ul>
-              </div>
-            </>
-          )}
-
-          {path === '/shipping-policy' && (
-            <>
-              <div className="space-y-2">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-blue-400">
-                  Fulfillment
-                </span>
-                <h1 className="text-2xl sm:text-3xl font-bold text-white">
-                  Digital Delivery &amp; Shipping Policy
-                </h1>
-              </div>
-              <div className="space-y-4 text-xs sm:text-sm text-slate-300 leading-relaxed">
-                <div className="p-4 rounded-xl bg-blue-500/10 border border-blue-500/25 flex items-start gap-3">
-                  <ShieldCheck className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
-                  <p className="text-blue-100">
-                    <strong>100% Digital Product:</strong> {BUSINESS_CONFIG.brandName} is a
-                    cloud-based web &amp; PWA software product. No physical goods are shipped.
-                  </p>
-                </div>
-                <p>
-                  Immediately upon successful payment verification via Razorpay, your account
-                  license is activated electronically in our database. You can sign in right away
-                  using the exact email address entered at checkout to access the full application
-                  and install it on your Android device or desktop.
-                </p>
-                <p>
-                  If you do not see access unlocked within 2 minutes of payment, email{' '}
-                  <span className="font-mono text-cyan-300">{BUSINESS_CONFIG.supportEmail}</span>{' '}
-                  with your payment receipt.
-                </p>
-              </div>
-            </>
-          )}
+          <button
+            type="button"
+            onClick={() => (onBuyClick ? onBuyClick() : navigateTo('/'))}
+            className="midnight-btn-primary h-9 px-4 text-sm cursor-pointer"
+          >
+            Get access, ₹{BUSINESS_CONFIG.priceInr}
+          </button>
         </div>
+
+        {/* Sub-navigation across all public legal/policy pages */}
+        <div
+          className="max-w-[1440px] mx-auto px-5 md:px-10 pb-3 flex items-center gap-2 overflow-x-auto no-scrollbar"
+          aria-label="Policy navigation"
+        >
+          {ROUTE_LINKS.map((item) => {
+            const active = item.path === path;
+            return (
+              <button
+                key={item.path}
+                type="button"
+                onClick={() => navigateTo(item.path)}
+                className="px-3 py-1.5 text-xs font-medium rounded-[2px] border whitespace-nowrap transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: active ? 'var(--color-paper-3)' : 'transparent',
+                  borderColor: active ? 'var(--color-rule-2)' : 'var(--color-rule)',
+                  color: active ? 'var(--color-ink)' : 'var(--color-muted)',
+                }}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-5 md:px-10 py-10 md:py-16">
+        {renderContent()}
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-white/[0.07] py-6 px-4 text-center text-xs text-muted space-y-3">
-        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-          {navLinks.map((link) => (
-            <button
-              key={link.path}
-              type="button"
-              onClick={() => navigateTo(link.path)}
-              className={`hover:text-white transition-colors ${
-                path === link.path ? 'text-blue-400 font-semibold' : ''
-              }`}
-            >
-              {link.label}
-            </button>
-          ))}
-        </div>
-        <div className="text-[11px] text-slate-500">
-          © {new Date().getFullYear()} {BUSINESS_CONFIG.brandName} · {BUSINESS_CONFIG.supportEmail}{' '}
-          · {BUSINESS_CONFIG.operationalAddress}
+      <footer
+        className="border-t py-6 text-xs"
+        style={{
+          backgroundColor: 'var(--color-paper-2)',
+          borderColor: 'var(--color-rule)',
+          color: 'var(--color-muted)',
+        }}
+      >
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+          <span>
+            {BUSINESS_CONFIG.legalName}, {BUSINESS_CONFIG.operationalAddress}
+          </span>
+          <span>Support: {BUSINESS_CONFIG.supportEmail}</span>
         </div>
       </footer>
     </div>

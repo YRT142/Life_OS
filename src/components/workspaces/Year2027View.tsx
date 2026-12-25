@@ -63,7 +63,7 @@ export const Year2027View: React.FC = () => {
               <button
                 type="button"
                 onClick={openArchitectTab}
-                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-blue-600/25 to-cyan-500/20 hover:from-blue-600/35 hover:to-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-all"
+                className="midnight-btn-secondary px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5"
               >
                 <Zap className="w-3.5 h-3.5 text-cyan-300" />
                 <span>Architect Your Year</span>
@@ -181,7 +181,7 @@ export const Year2027View: React.FC = () => {
                     cy={y}
                     r="4.2"
                     fill={LIFE_WHEEL_PILLARS[i] === lowest.key ? '#FBBF24' : '#60A5FA'}
-                    stroke="#090C12"
+                    stroke="var(--color-paper)"
                     strokeWidth="1.5"
                   />
                 ))}
@@ -201,7 +201,7 @@ export const Year2027View: React.FC = () => {
                 value={state.year2027.lowestAction}
                 placeholder="Write one concrete action to improve this pillar..."
                 onChange={(e) => dispatch({ type: 'UPDATE_LOWEST_ACTION', text: e.target.value })}
-                className="mt-1.5 w-full bg-[#090C12]/70 border border-white/[0.1] rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400/50"
+                className="mt-1.5 w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-3 py-1.5 text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400/50"
               />
             </div>
           </div>
@@ -239,10 +239,10 @@ export const Year2027View: React.FC = () => {
               return (
                 <div
                   key={qObj.id}
-                  className="p-3 rounded-xl bg-[#090C12]/65 border border-white/[0.06] space-y-2"
+                  className="p-3 rounded-[4px] bg-canvas border border-[var(--color-rule)] space-y-2"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono font-bold text-blue-400">
+                    <span className="text-xs font-mono font-bold text-[var(--color-accent)]">
                       {qObj.q} Milestones
                     </span>
                     <span className="text-[10px] font-mono text-muted tabular-nums">
@@ -251,7 +251,7 @@ export const Year2027View: React.FC = () => {
                   </div>
                   <div className="w-full h-1 rounded-full bg-white/[0.06] overflow-hidden">
                     <div
-                      className="h-full bg-blue-500 transition-all"
+                      className="h-full bg-accent transition-opacity"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -384,7 +384,7 @@ export const Year2027View: React.FC = () => {
                                     setNewActionText((p) => ({ ...p, [item.id]: e.target.value }))
                                   }
                                   placeholder="+ action step..."
-                                  className="flex-1 bg-[#090C12] border border-white/[0.08] rounded px-2 py-0.5 text-[10px] text-white focus:outline-none focus:border-blue-500"
+                                  className="flex-1 bg-canvas border border-[var(--color-rule)] rounded-[2px] px-2 py-0.5 text-[10px] text-white focus:outline-none focus:border-[var(--color-focus)]"
                                 />
                               </form>
                             </div>
@@ -411,7 +411,7 @@ export const Year2027View: React.FC = () => {
                         setNewQuarterText((p) => ({ ...p, [qObj.id]: e.target.value }))
                       }
                       placeholder={`Add ${qObj.q} milestone...`}
-                      className="flex-1 bg-[#090C12] border border-white/[0.08] rounded-lg px-2 py-1 text-[11px] text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
+                      className="flex-1 bg-canvas border border-[var(--color-rule)] rounded-[4px] px-2 py-1 text-base sm:text-[11px] text-white placeholder-slate-600 focus:outline-none focus:border-[var(--color-focus)]"
                     />
                     <button
                       type="submit"

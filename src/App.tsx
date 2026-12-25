@@ -10,6 +10,7 @@ import { CommandPalette } from './components/ui/CommandPalette';
 import { FocusTimer } from './components/ui/FocusTimer';
 import { AICopilot } from './components/AICopilot';
 import { OnboardingModal } from './components/auth/OnboardingModal';
+import { PasswordRecoveryModal } from './components/auth/PasswordRecoveryModal';
 import { MergeDataModal } from './components/auth/MergeDataModal';
 import { SalesLanding } from './components/SalesLanding';
 import { PaywallGate } from './components/PaywallGate';
@@ -40,7 +41,14 @@ const MeView = React.lazy(() =>
 
 const AppShell: React.FC = () => {
   const { state, dispatch, setCommandOpen, commandOpen, copilotOpen, setCopilotOpen } = useLifeOS();
-  const { user, authReady, licenseStatus, authModalOpen, setAuthModalOpen } = useSync();
+  const {
+    user,
+    authReady,
+    licenseStatus,
+    authModalOpen,
+    setAuthModalOpen,
+    passwordRecoveryOpen,
+  } = useSync();
   const { canInstall, bannerDismissed, promptInstall, dismissBanner } = usePWAInstall();
 
   const [timerLabel, setTimerLabel] = useState('25:00');
@@ -69,7 +77,7 @@ const AppShell: React.FC = () => {
     onSwitchView: useCallback((view) => dispatch({ type: 'SET_VIEW', view }), [dispatch]),
     onToggleCommandPalette: useCallback(() => setCommandOpen((o) => !o), [setCommandOpen]),
     onToggleCopilot: useCallback(() => setCopilotOpen((o) => !o), [setCopilotOpen]),
-    disabled: !isAuthorized || commandOpen || copilotOpen || authModalOpen,
+    disabled: !isAuthorized || commandOpen || copilotOpen || authModalOpen || passwordRecoveryOpen,
   });
 
   const closeAuthModal = useCallback(() => setAuthModalOpen(false), [setAuthModalOpen]);
@@ -87,6 +95,7 @@ const AppShell: React.FC = () => {
             }, 80);
           }}
         />
+        <PasswordRecoveryModal />
         <ToastContainer />
       </>
     );
@@ -95,8 +104,8 @@ const AppShell: React.FC = () => {
   // 1. Wait for Supabase auth & license verification
   if (!authReady || (user && licenseStatus === 'loading')) {
     return (
-      <div className="min-h-[100dvh] bg-[#090C12] text-white flex flex-col items-center justify-center gap-3">
-        <Loader2 className="w-7 h-7 text-blue-400 animate-spin" />
+      <div className="min-h-[100dvh] bg-canvas text-[var(--color-ink)] flex flex-col items-center justify-center gap-3">
+        <Loader2 className="w-7 h-7 text-[var(--color-accent)] animate-spin" />
         <div className="text-xs font-mono text-muted">Verifying Life OS access...</div>
       </div>
     );
@@ -108,6 +117,7 @@ const AppShell: React.FC = () => {
       <>
         <SalesLanding />
         <OnboardingModal open={authModalOpen} onClose={closeAuthModal} />
+        <PasswordRecoveryModal />
         <ToastContainer />
       </>
     );
@@ -118,6 +128,7 @@ const AppShell: React.FC = () => {
     return (
       <>
         <PaywallGate />
+        <PasswordRecoveryModal />
         <ToastContainer />
       </>
     );
@@ -174,11 +185,11 @@ const AppShell: React.FC = () => {
   })();
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#090C12] text-[#F5F5F5] overflow-x-clip">
+    <div className="min-h-[100dvh] flex flex-col bg-canvas text-[var(--color-ink)] overflow-x-clip">
       <Header timerLabel={timerLabel} timerRunning={timerRunning} />
 
       {canInstall && !bannerDismissed && (
-        <div className="bg-gradient-to-r from-blue-600/20 via-cyan-500/15 to-blue-600/20 border-b border-blue-400/25 px-3 sm:px-6 py-2">
+        <div className="bg-card border-b border-[var(--color-rule)] px-3 sm:px-6 py-2">
           <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-2 text-xs">
             <span className="text-slate-200 truncate">
               Install <strong>Life OS</strong> for full-screen offline access
@@ -213,6 +224,7 @@ const AppShell: React.FC = () => {
       <FocusTimer onTimerUpdate={handleTimerUpdate} />
       <CommandPalette />
       <AICopilot />
+      <PasswordRecoveryModal />
       <ToastContainer />
       <MergeDataModal />
     </div>

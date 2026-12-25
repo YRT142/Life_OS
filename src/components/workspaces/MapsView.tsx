@@ -204,12 +204,12 @@ export const MapsView: React.FC = () => {
             <button
               type="button"
               onClick={() => openAddModal(centerNode.id)}
-              className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
+              className="midnight-btn-primary px-3 py-1.5 text-xs flex items-center gap-1.5"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Child</span>
             </button>
-            <div className="hidden sm:flex items-center bg-[#11151E] border border-white/[0.08] rounded-lg p-0.5">
+            <div className="hidden sm:flex items-center bg-card border border-[var(--color-rule)] rounded-[4px] p-0.5">
               <button
                 type="button"
                 onClick={() => zoomBy(-0.15)}
@@ -239,7 +239,7 @@ export const MapsView: React.FC = () => {
               onClick={() => dispatch({ type: 'RESET_MAP_OFFSETS', nodeId: centerNode.id })}
               title="Auto-layout & center"
               aria-label="Auto-layout and center mind map"
-              className="p-1.5 rounded-lg bg-[#11151E] border border-white/[0.08] text-muted hover:text-white"
+              className="p-1.5 rounded-[4px] bg-card border border-[var(--color-rule)] text-muted hover:text-white"
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
@@ -283,11 +283,11 @@ export const MapsView: React.FC = () => {
 
             {/* Center Node */}
             <div
-              className="map-node-el group absolute -translate-x-1/2 -translate-y-1/2 px-5 sm:px-6 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-br from-blue-600/30 to-cyan-500/15 border border-blue-400/60 glow-blue-strong text-center min-w-[140px] z-10"
+              className="map-node-el group absolute -translate-x-1/2 -translate-y-1/2 px-5 sm:px-6 py-3.5 sm:py-4 rounded-[6px] bg-cardHover border border-[var(--color-accent)] text-center min-w-[140px] z-10"
               style={{ left: cx, top: cy }}
             >
               <div className="text-sm sm:text-base font-bold text-white">{centerNode.label}</div>
-              <div className="text-[10px] font-mono text-blue-300 mt-0.5">
+              <div className="text-[10px] font-mono text-[var(--color-accent)] mt-0.5">
                 {children.length} {children.length === 1 ? 'branch' : 'branches'}
               </div>
               <div className="opacity-80 sm:opacity-0 sm:group-hover:opacity-100 absolute -top-3 right-1 flex gap-1 transition-opacity">
@@ -295,7 +295,7 @@ export const MapsView: React.FC = () => {
                   type="button"
                   onClick={() => openEditModal(centerNode)}
                   aria-label="Edit center node"
-                  className="p-1 rounded-md bg-[#11151E] border border-white/15 text-blue-300 hover:text-white"
+                  className="p-1 rounded-[4px] bg-card border border-[var(--color-rule-2)] text-[var(--color-accent)] hover:text-white"
                 >
                   <Pencil className="w-3 h-3" />
                 </button>
@@ -328,10 +328,10 @@ export const MapsView: React.FC = () => {
                   }}
                   style={{ left: nx, top: ny }}
                   className={cn(
-                    'map-node-el group absolute -translate-x-1/2 -translate-y-1/2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-[#11151E] border cursor-pointer transition-colors hover:scale-105 min-w-[110px] text-center',
+                    'map-node-el group absolute -translate-x-1/2 -translate-y-1/2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-[4px] bg-card border cursor-pointer transition-colors hover:scale-105 min-w-[110px] text-center',
                     child.done
                       ? 'border-emerald-500/50 text-emerald-300'
-                      : 'border-white/[0.14] hover:border-blue-400/60 text-white'
+                      : 'border-[var(--color-rule-2)] hover:border-[var(--color-accent)] text-white'
                   )}
                 >
                   <div className="text-xs sm:text-sm font-semibold">{child.label}</div>
@@ -346,7 +346,7 @@ export const MapsView: React.FC = () => {
                         dispatch({ type: 'TOGGLE_MAP_NODE_DONE', nodeId: child.id });
                       }}
                       aria-label="Toggle done"
-                      className="p-1 rounded-md bg-[#090C12] border border-white/15 text-emerald-400"
+                      className="p-1 rounded-[4px] bg-canvas border border-[var(--color-rule-2)] text-emerald-400"
                     >
                       <Check className="w-3 h-3" />
                     </button>
@@ -357,7 +357,7 @@ export const MapsView: React.FC = () => {
                         openEditModal(child);
                       }}
                       aria-label="Edit node"
-                      className="p-1 rounded-md bg-[#090C12] border border-white/15 text-blue-300"
+                      className="p-1 rounded-[4px] bg-canvas border border-[var(--color-rule-2)] text-[var(--color-accent)]"
                     >
                       <Pencil className="w-3 h-3" />
                     </button>
@@ -368,7 +368,7 @@ export const MapsView: React.FC = () => {
                         dispatch({ type: 'DELETE_MAP_NODE', nodeId: child.id });
                       }}
                       aria-label="Delete node"
-                      className="p-1 rounded-md bg-[#090C12] border border-white/15 text-rose-400"
+                      className="p-1 rounded-[4px] bg-canvas border border-[var(--color-rule-2)] text-rose-400"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -379,7 +379,7 @@ export const MapsView: React.FC = () => {
           </div>
 
           {/* Floating Touch Zoom Controls (+ / - / Fit) */}
-          <div className="sm:hidden absolute bottom-12 left-3 z-20 flex items-center gap-1 bg-[#090C12]/90 border border-white/[0.1] rounded-xl p-1 backdrop-blur-md">
+          <div className="sm:hidden absolute bottom-12 left-3 z-20 flex items-center gap-1 bg-canvas/92 border border-[var(--color-rule-2)] rounded-[4px] p-1 backdrop-blur-md">
             <button
               type="button"
               onClick={() => zoomBy(-0.15)}
@@ -407,7 +407,7 @@ export const MapsView: React.FC = () => {
             </button>
           </div>
 
-          <div className="absolute bottom-3 left-3 right-3 sm:right-auto text-[10px] sm:text-[11px] font-mono text-muted bg-[#090C12]/85 px-2.5 py-1 rounded-lg border border-white/[0.06] pointer-events-none truncate">
+          <div className="absolute bottom-3 left-3 right-3 sm:right-auto text-[10px] sm:text-[11px] font-mono text-muted bg-canvas/90 px-2.5 py-1 rounded-[4px] border border-[var(--color-rule)] pointer-events-none truncate">
             Pinch or wheel to zoom · Drag canvas to pan · Tap node to drill down
           </div>
         </div>
@@ -429,20 +429,20 @@ export const MapsView: React.FC = () => {
               value={nodeLabel}
               onChange={(e) => setNodeLabel(e.target.value)}
               placeholder="e.g. Marathon Training"
-              className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+              className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-[var(--color-focus)]"
             />
           </div>
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setModalMode(null)}
-              className="px-3.5 py-2 rounded-xl bg-white/[0.06] text-xs text-white"
+              className="midnight-btn-secondary px-3.5 py-2 text-xs text-white"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white"
+              className="midnight-btn-primary px-4 py-2 text-xs"
             >
               Save
             </button>

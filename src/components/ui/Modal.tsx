@@ -40,7 +40,7 @@ export const Modal: React.FC<ModalProps> = ({
       <div
         ref={cardRef}
         className={cn(
-          'bento-card w-full p-5 sm:p-6 shadow-2xl border-white/[0.12] toast-enter rounded-b-none rounded-t-2xl sm:rounded-2xl max-h-[90dvh] overflow-y-auto pb-safe sm:my-auto',
+          'bento-card w-full p-5 sm:p-6 shadow-2xl border-[var(--color-rule-2)] toast-enter rounded-b-none rounded-t-xl sm:rounded-md max-h-[90dvh] overflow-y-auto pb-safe sm:my-auto',
           maxWidthClass
         )}
       >
@@ -49,7 +49,7 @@ export const Modal: React.FC<ModalProps> = ({
 
         <div className="flex items-start justify-between gap-3 mb-4">
           <div>
-            <h3 className="text-base font-bold text-white leading-tight">{title}</h3>
+            <h3 className="text-base font-semibold text-white leading-tight">{title}</h3>
             {subtitle && <p className="text-xs text-muted mt-0.5">{subtitle}</p>}
           </div>
           <button
@@ -57,7 +57,7 @@ export const Modal: React.FC<ModalProps> = ({
             data-modal-close="true"
             onClick={onClose}
             aria-label="Close modal"
-            className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1.5 rounded-lg text-muted hover:text-white hover:bg-white/[0.06] transition-colors shrink-0 -mr-1.5 -mt-1.5 sm:mr-0 sm:mt-0"
+            className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1.5 rounded-[4px] text-muted hover:text-white hover:bg-white/[0.06] transition-colors shrink-0 -mr-1.5 -mt-1.5 sm:mr-0 sm:mt-0"
           >
             <X className="w-4 h-4" />
           </button>

@@ -33,11 +33,14 @@ export const MeView: React.FC = () => {
     syncNow,
     signOut,
     setAuthModalOpen,
+    updatePassword,
     deleteCloudData,
   } = useSync();
 
   const [resetOpen, setResetOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [updatingPass, setUpdatingPass] = useState(false);
   const { canInstall, isInstalled, promptInstall } = usePWAInstall();
 
   const tasksDone =
@@ -131,7 +134,7 @@ export const MeView: React.FC = () => {
                 </div>
                 <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
                   <div
-                    className="h-full rounded-full transition-all duration-500"
+                    className="h-full rounded-full transition-opacity duration-500"
                     style={{
                       width: `${Math.min(100, (cat.hours / maxCatHours) * 100)}%`,
                       backgroundColor: cat.color,
@@ -240,7 +243,7 @@ export const MeView: React.FC = () => {
                 type="text"
                 value={state.profile.name}
                 onChange={(e) => dispatch({ type: 'UPDATE_PROFILE_NAME', name: e.target.value })}
-                className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-3.5 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-[var(--color-focus)]"
               />
             </div>
             <div>
@@ -253,7 +256,7 @@ export const MeView: React.FC = () => {
                 onChange={(e) =>
                   dispatch({ type: 'UPDATE_TARGET', key: 'water', value: Number(e.target.value) })
                 }
-                className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3.5 py-2 text-sm font-mono text-white focus:outline-none focus:border-blue-500"
+                className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-3.5 py-2 text-base sm:text-sm font-mono text-white focus:outline-none focus:border-[var(--color-focus)]"
               />
             </div>
             <div>
@@ -266,7 +269,7 @@ export const MeView: React.FC = () => {
                 onChange={(e) =>
                   dispatch({ type: 'UPDATE_TARGET', key: 'reading', value: Number(e.target.value) })
                 }
-                className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3.5 py-2 text-sm font-mono text-white focus:outline-none focus:border-blue-500"
+                className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-3.5 py-2 text-base sm:text-sm font-mono text-white focus:outline-none focus:border-[var(--color-focus)]"
               />
             </div>
             <div>
@@ -279,7 +282,7 @@ export const MeView: React.FC = () => {
                 onChange={(e) =>
                   dispatch({ type: 'UPDATE_TARGET', key: 'move', value: Number(e.target.value) })
                 }
-                className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3.5 py-2 text-sm font-mono text-white focus:outline-none focus:border-blue-500"
+                className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-3.5 py-2 text-base sm:text-sm font-mono text-white focus:outline-none focus:border-[var(--color-focus)]"
               />
             </div>
             <div>
@@ -293,7 +296,7 @@ export const MeView: React.FC = () => {
                 onChange={(e) =>
                   dispatch({ type: 'UPDATE_TARGET', key: 'sleep', value: Number(e.target.value) })
                 }
-                className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3.5 py-2 text-sm font-mono text-white focus:outline-none focus:border-blue-500"
+                className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-3.5 py-2 text-base sm:text-sm font-mono text-white focus:outline-none focus:border-[var(--color-focus)]"
               />
             </div>
             <div>
@@ -311,7 +314,7 @@ export const MeView: React.FC = () => {
                     value: Number(e.target.value),
                   })
                 }
-                className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3.5 py-2 text-sm font-mono text-white focus:outline-none focus:border-blue-500"
+                className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-3.5 py-2 text-base sm:text-sm font-mono text-white focus:outline-none focus:border-[var(--color-focus)]"
               />
             </div>
           </div>
@@ -322,8 +325,8 @@ export const MeView: React.FC = () => {
           <div className="space-y-3">
             <h2 className="text-base font-bold text-white">Account &amp; Data</h2>
 
-            {/* Cloud Status Card */}
-            <div className="p-3.5 rounded-xl bg-[#090C12]/80 border border-white/[0.08] space-y-2">
+            {/* Account Status Card */}
+            <div className="p-3.5 rounded-[4px] bg-canvas border border-[var(--color-rule)] space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <Cloud className="w-4 h-4 text-cyan-400 shrink-0" />
@@ -337,7 +340,7 @@ export const MeView: React.FC = () => {
               </div>
               {lastSyncedAt && (
                 <div className="text-[10px] font-mono text-muted">
-                  Last synced: {new Date(lastSyncedAt).toLocaleString()}
+                  Last saved: {new Date(lastSyncedAt).toLocaleString()}
                 </div>
               )}
               {!isConfigured && (
@@ -354,7 +357,7 @@ export const MeView: React.FC = () => {
                       className="flex-1 py-1.5 px-3 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 text-blue-300 text-xs font-medium flex items-center justify-center gap-1.5"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      Sync Now
+                      Save Now
                     </button>
                     <button
                       type="button"
@@ -371,11 +374,55 @@ export const MeView: React.FC = () => {
                     onClick={() => setAuthModalOpen(true)}
                     className="w-full py-1.5 px-3 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/30 text-cyan-200 text-xs font-semibold"
                   >
-                    Sign In / Create Account to Sync
+                    Sign In to Save Your Progress
                   </button>
                 )}
               </div>
             </div>
+
+            {user && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (newPassword.length < 6) {
+                    showToast('Password must be at least 6 characters', 'warn');
+                    return;
+                  }
+                  setUpdatingPass(true);
+                  const err = await updatePassword(newPassword);
+                  setUpdatingPass(false);
+                  if (err) {
+                    showToast(err, 'error');
+                  } else {
+                    setNewPassword('');
+                  }
+                }}
+                className="p-3.5 rounded-[4px] bg-canvas border border-[var(--color-rule)] space-y-2"
+              >
+                <label htmlFor="me-new-password" className="block text-xs text-muted">
+                  Set or change account password
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="me-new-password"
+                    type="password"
+                    minLength={6}
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="New password (min 6 chars)"
+                    className="flex-1 min-h-[40px] bg-card border border-[var(--color-rule-2)] rounded-[4px] px-3 py-1.5 text-base sm:text-xs text-white focus:outline-none focus:border-[var(--color-focus)]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={updatingPass || newPassword.length < 6}
+                    className="midnight-btn-secondary px-3 py-1.5 text-xs disabled:opacity-50"
+                  >
+                    {updatingPass ? 'Saving...' : 'Update'}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -383,9 +430,9 @@ export const MeView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void promptInstall()}
-                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600/25 to-cyan-500/20 hover:from-blue-600/35 hover:to-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+                className="midnight-btn-secondary w-full py-2.5 px-4 text-xs flex items-center justify-center gap-2"
               >
-                <Smartphone className="w-4 h-4 text-cyan-300" />
+                <Smartphone className="w-4 h-4 text-[var(--color-accent)]" />
                 <span>Install Life OS App on Device</span>
               </button>
             )}
@@ -489,7 +536,7 @@ export const MeView: React.FC = () => {
         title="Delete All Account Data?"
         subtitle={
           user
-            ? 'This deletes your synced cloud state row and resets local storage. Export a JSON backup first.'
+            ? 'This deletes your saved personal account data and resets local storage. Export a JSON backup first.'
             : 'This permanently wipes all locally saved Life OS data.'
         }
         maxWidthClass="max-w-sm"

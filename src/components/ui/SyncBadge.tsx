@@ -9,8 +9,8 @@ export const SyncBadge: React.FC = () => {
   const config = {
     synced: {
       icon: Cloud,
-      label: 'Synced',
-      short: 'Synced',
+      label: 'Saved',
+      short: 'Saved',
       cls: 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300 hover:bg-emerald-500/20',
       spin: false,
     },
@@ -23,14 +23,14 @@ export const SyncBadge: React.FC = () => {
     },
     offline: {
       icon: CloudOff,
-      label: 'Offline — Saved Locally',
+      label: 'Offline — Saved on Device',
       short: 'Offline',
       cls: 'bg-amber-500/10 border-amber-500/25 text-amber-300 hover:bg-amber-500/20',
       spin: false,
     },
     error: {
       icon: RefreshCw,
-      label: 'Retry Sync',
+      label: 'Retry Save',
       short: 'Retry',
       cls: 'bg-rose-500/10 border-rose-500/25 text-rose-300 hover:bg-rose-500/20',
       spin: false,
@@ -49,10 +49,10 @@ export const SyncBadge: React.FC = () => {
           setAuthModalOpen(true);
         }
       }}
-      title={`${config.label} — Click to Sync Now`}
-      aria-label={`${config.label}. Click to sync now.`}
+      title={`${config.label} — Click to Save Progress Now`}
+      aria-label={`${config.label}. Click to save progress now.`}
       className={cn(
-        'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-medium transition-all whitespace-nowrap',
+        'flex items-center gap-1.5 px-2.5 py-1.5 rounded-[4px] border text-[11px] font-medium transition-colors whitespace-nowrap',
         config.cls
       )}
     >

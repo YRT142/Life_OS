@@ -354,7 +354,7 @@ export const TasksView: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center bg-[#11151E] p-1 rounded-xl border border-white/[0.07] overflow-x-auto no-scrollbar">
+          <div className="flex items-center bg-card p-1 rounded-[4px] border border-[var(--color-rule)] overflow-x-auto no-scrollbar">
             {VIEW_TABS.map((t) => {
               const Icon = t.icon;
               const active = mode === t.id;
@@ -364,8 +364,8 @@ export const TasksView: React.FC = () => {
                   type="button"
                   onClick={() => setMode(t.id)}
                   className={cn(
-                    'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 whitespace-nowrap transition-all',
-                    active ? 'bg-blue-600 text-white' : 'text-muted hover:text-white'
+                    'px-2.5 sm:px-3 py-1.5 rounded-[2px] text-xs font-medium flex items-center gap-1.5 whitespace-nowrap transition-colors',
+                    active ? 'bg-accent text-[var(--color-accent-ink)] font-semibold' : 'text-muted hover:text-white'
                   )}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -378,7 +378,7 @@ export const TasksView: React.FC = () => {
           <button
             type="button"
             onClick={openCreate}
-            className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-blue-600/20"
+            className="midnight-btn-primary px-3.5 py-2 text-xs flex items-center gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New Task</span>
@@ -395,7 +395,7 @@ export const TasksView: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search tasks or tags..."
-            className="w-full bg-[#090C12] border border-white/[0.08] rounded-xl pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+            className="w-full bg-canvas border border-[var(--color-rule)] rounded-[4px] pl-8 pr-3 py-1.5 text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[var(--color-focus)]"
           />
         </div>
 
@@ -403,7 +403,7 @@ export const TasksView: React.FC = () => {
           value={catFilter}
           onChange={(e) => setCatFilter(e.target.value as TaskCategory | 'all')}
           aria-label="Filter by category"
-          className="bg-[#090C12] border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500"
+          className="bg-canvas border border-[var(--color-rule)] rounded-[4px] px-3 py-1.5 text-base sm:text-xs text-white focus:outline-none focus:border-[var(--color-focus)]"
         >
           <option value="all">All Categories</option>
           <option value="deep">Deep Work</option>
@@ -418,11 +418,11 @@ export const TasksView: React.FC = () => {
             value={quickText}
             onChange={(e) => setQuickText(e.target.value)}
             placeholder="Quick add task..."
-            className="flex-1 bg-[#090C12] border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+            className="flex-1 bg-canvas border border-[var(--color-rule)] rounded-[4px] px-3 py-1.5 text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[var(--color-focus)]"
           />
           <button
             type="submit"
-            className="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-blue-600 text-white text-xs font-semibold transition-colors"
+            className="midnight-btn-secondary px-3 py-1.5 text-xs text-white"
           >
             Add
           </button>
@@ -764,7 +764,7 @@ export const TasksView: React.FC = () => {
               value={fText}
               onChange={(e) => setFText(e.target.value)}
               placeholder="e.g. Ship v2.0 onboarding flow"
-              className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+              className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-[var(--color-focus)]"
             />
           </div>
 
@@ -774,7 +774,7 @@ export const TasksView: React.FC = () => {
               <select
                 value={fStatus}
                 onChange={(e) => setFStatus(e.target.value as TaskStatus)}
-                className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-2 py-2 text-xs text-white"
+                className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-2 py-2 text-base sm:text-xs text-white"
               >
                 <option value="backlog">Backlog</option>
                 <option value="todo">To Do</option>
@@ -787,7 +787,7 @@ export const TasksView: React.FC = () => {
               <select
                 value={fPriority}
                 onChange={(e) => setFPriority(e.target.value as TaskPriority)}
-                className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-2 py-2 text-xs text-white"
+                className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-2 py-2 text-base sm:text-xs text-white"
               >
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
@@ -800,7 +800,7 @@ export const TasksView: React.FC = () => {
               <select
                 value={fCategory}
                 onChange={(e) => setFCategory(e.target.value as TaskCategory)}
-                className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-2 py-2 text-xs text-white"
+                className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-2 py-2 text-base sm:text-xs text-white"
               >
                 <option value="deep">Deep Work</option>
                 <option value="health">Health</option>
@@ -816,7 +816,7 @@ export const TasksView: React.FC = () => {
                 max={480}
                 value={fEstimate}
                 onChange={(e) => setFEstimate(e.target.value)}
-                className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-2 py-2 text-xs font-mono text-white"
+                className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-2 py-2 text-base sm:text-xs font-mono text-white"
               />
             </div>
           </div>
@@ -827,7 +827,7 @@ export const TasksView: React.FC = () => {
               <select
                 value={fQuadrant}
                 onChange={(e) => setFQuadrant(e.target.value as EisenhowerQuadrant)}
-                className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-2.5 py-2 text-xs text-white"
+                className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-2.5 py-2 text-base sm:text-xs text-white"
               >
                 {QUADRANTS.map((q) => (
                   <option key={q.id} value={q.id}>
@@ -842,7 +842,7 @@ export const TasksView: React.FC = () => {
                 type="date"
                 value={fDueDate}
                 onChange={(e) => setFDueDate(e.target.value)}
-                className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-2.5 py-2 text-xs font-mono text-white"
+                className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-2.5 py-2 text-base sm:text-xs font-mono text-white"
               />
             </div>
           </div>
@@ -854,7 +854,7 @@ export const TasksView: React.FC = () => {
               value={fTags}
               onChange={(e) => setFTags(e.target.value)}
               placeholder="launch, q1, health"
-              className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3 py-2 text-xs text-white"
+              className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-3 py-2 text-base sm:text-xs text-white"
             />
           </div>
 
@@ -865,7 +865,7 @@ export const TasksView: React.FC = () => {
               value={fNotes}
               onChange={(e) => setFNotes(e.target.value)}
               placeholder="Optional context or links..."
-              className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3 py-2 text-xs text-white resize-none"
+              className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-3 py-2 text-base sm:text-xs text-white resize-none"
             />
           </div>
 
@@ -911,7 +911,7 @@ export const TasksView: React.FC = () => {
                   }
                 }}
                 placeholder="Add subtask..."
-                className="flex-1 bg-[#090C12] border border-white/[0.1] rounded-xl px-3 py-1.5 text-xs text-white"
+                className="flex-1 bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-3 py-1.5 text-base sm:text-xs text-white"
               />
               <button
                 type="button"

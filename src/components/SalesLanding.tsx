@@ -1,673 +1,1128 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Activity,
-  ArrowRight,
-  Bot,
-  CalendarRange,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  Compass,
-  Droplets,
-  Layers,
-  LayoutGrid,
-  Loader2,
-  Minus,
-  Plus,
-  Smartphone,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
+import { BUSINESS_CONFIG } from '../config/business';
+import { startRazorpayCheckout } from '../lib/razorpay';
+import { trackPageView, trackViewContent } from '../lib/metaPixel';
 import { useSync } from '../store/SyncContext';
 import { useLifeOS } from '../store/LifeOSContext';
-import { BUSINESS_CONFIG } from '../config/business';
-import { trackPageView, trackViewContent } from '../lib/metaPixel';
-import { startRazorpayCheckout } from '../lib/razorpay';
-import { navigateTo, type LegalPath } from '../pages/LegalPages';
+import { HairlineCadence } from './HairlineCadence';
+import { LegalPath, navigateTo } from '../pages/LegalPages';
 
-const BENTO_FEATURES = [
+const ARCHITECTURE_ROWS: Array<{
+  index: string;
+  title: string;
+  module: string;
+  description: string;
+}> = [
   {
-    icon: Activity,
-    color: 'text-blue-400',
-    title: 'Today Command Center & Water Tracker',
-    desc: 'Live Triple Activity Rings, 3D animated liquid glass with slosh & haptics, and NLP Brain Dump.',
+    index: '01',
+    title: 'Today command',
+    module: 'Daily execution',
+    description:
+      'Triple activity rings, interactive liquid water logger, Top 3 priorities, and quick brain dump on one screen.',
   },
   {
-    icon: Bot,
-    color: 'text-cyan-400',
-    title: 'AI Life Co-Pilot',
-    desc: 'Speak or type your messy day → auto-sorts time blocks, tasks & catches schedule overload.',
+    index: '02',
+    title: 'AI life co-pilot',
+    module: 'Voice & text',
+    description:
+      'Talk or type through your rough plan. Structured Gemini output sorts time blocks, tasks, and catches sleep overloads.',
   },
   {
-    icon: LayoutGrid,
-    color: 'text-emerald-400',
-    title: '5-View Interactive Task Builder',
-    desc: 'Switch instantly between List, Kanban, Eisenhower Matrix, Calendar, and Timeline.',
+    index: '03',
+    title: 'Five-view tasks',
+    module: 'One store',
+    description:
+      'Switch cleanly between structured list, Kanban columns, Eisenhower matrix, calendar grid, and vertical timeline.',
   },
   {
-    icon: CalendarRange,
-    color: 'text-indigo-400',
-    title: 'Smart Weekly Time-Blocking',
-    desc: 'Drag-and-drop scheduling, 0.5h block resizing, conflict detection & mobile Day View.',
+    index: '04',
+    title: 'Weekly planner',
+    module: 'Time-blocking',
+    description:
+      'Resize blocks, catch overlapping schedules, and navigate day by day with touch swipe gestures on mobile.',
   },
   {
-    icon: Compass,
-    color: 'text-amber-400',
-    title: '2027 Life Wheel & Infinite Mind Map',
-    desc: '7-axis radar chart, Goal Cascade & pinch-to-zoom canvas connecting vision to today.',
+    index: '05',
+    title: '2027 architecture',
+    module: 'Macro planning',
+    description:
+      'Seven-domain life wheel, quarterly milestones, Year in Pixels mood history, and one-click external AI blueprint import.',
   },
   {
-    icon: Smartphone,
-    color: 'text-rose-400',
-    title: 'Private Cloud Sync + Android App Install',
-    desc: 'Installs to your Android home screen, works offline, and locks data with Row-Level Security.',
+    index: '06',
+    title: 'Mind map & saving',
+    module: 'Personal account',
+    description:
+      'Pinch-zoom canvas linked to daily projects, offline Android installation, and row-level Supabase database isolation.',
   },
 ];
 
-const FAQS = [
+const COMPARISON_ROWS: Array<{
+  dimension: string;
+  ordinary: string;
+  lifeOs: string;
+}> = [
   {
-    q: 'How do I get access after paying?',
-    a: 'Your license activates automatically in under 1 second after Razorpay verifies payment. Just click Sign In using the same email address (Email/Password, Magic Link, or Google) and your full Life OS unlocks immediately.',
+    dimension: 'Pricing',
+    ordinary: 'Monthly recurring subscription across separate apps',
+    lifeOs: `Single ₹${BUSINESS_CONFIG.priceInr} one-time payment`,
   },
   {
-    q: 'Does it work on Android & iPhone?',
-    a: 'Yes! Life OS is an installable Android PWA (with haptic feedback, bottom sheets, Day View swipe, and pinch-to-zoom Mind Map) and works smoothly on iPhone, Mac, and Windows browsers.',
+    dimension: 'Daily sorting',
+    ordinary: 'Manual drag-and-drop every morning',
+    lifeOs: 'AI Co-Pilot sorts voice notes and warns on overbooking',
   },
   {
-    q: 'Is this a one-time payment or subscription?',
-    a: `One-time payment of ₹${BUSINESS_CONFIG.priceInr}. Zero monthly subscriptions or hidden renewals—all Life OS 2.x updates are included.`,
+    dimension: 'Mobile experience',
+    ordinary: 'Cramped desktop web wrapper',
+    lifeOs: 'Installable Android PWA with offline cache and haptics',
   },
   {
-    q: 'Is my personal data private?',
-    a: '100%. Every account is isolated in Supabase PostgreSQL using strict Row-Level Security (RLS). Nobody else—including other users—can view or modify your tasks, habits, or journal.',
-  },
-  {
-    q: 'What if I need support or a refund?',
-    a: `Email ${BUSINESS_CONFIG.supportEmail} anytime. We offer a 7-day refund window if the app does not work as described or if a duplicate payment occurs.`,
+    dimension: 'Privacy',
+    ordinary: 'Ad profiling or open workspace spreadsheets',
+    lifeOs: 'Private Supabase account locked by Row-Level Security',
   },
 ];
 
-const FOOTER_LINKS: Array<{ path: LegalPath; label: string }> = [
-  { path: '/pricing', label: 'Pricing' },
-  { path: '/about', label: 'About Us' },
-  { path: '/contact', label: 'Contact Us' },
-  { path: '/privacy', label: 'Privacy Policy' },
-  { path: '/terms', label: 'Terms & Conditions' },
-  { path: '/refund-policy', label: 'Refund Policy' },
-  { path: '/shipping-policy', label: 'Digital Delivery' },
+const INCLUSIONS = [
+  'All six workspaces: Today, Tasks, Week, 2027, Mind Map, and Analytics',
+  'Built-in AI Co-Pilot plus BYO-AI Full-Year Blueprint Importer',
+  'Automatic account saving across devices with offline fallback',
+  'Installable Android home-screen app with full JSON backup',
+];
+
+const FAQ_ITEMS: Array<{ question: string; answer: string }> = [
+  {
+    question: 'How does my account activate after payment?',
+    answer:
+      'Immediately upon Razorpay verification, your email is registered in the paid licenses table. Sign in using that exact email via Google or password to enter your private workspace.',
+  },
+  {
+    question: 'Does this work smoothly on Android and iPhone?',
+    answer:
+      'Yes. You can install Life OS directly from Chrome on Android as a standalone home-screen app with offline support, bottom navigation, and haptic feedback. It also runs in Safari on iOS and every desktop browser.',
+  },
+  {
+    question: 'Is there any recurring fee later?',
+    answer: `No. Your ₹${BUSINESS_CONFIG.priceInr} checkout grants a lifetime personal license across desktop and mobile without monthly subscriptions.`,
+  },
+  {
+    question: 'Can anyone else see my personal plans or tasks?',
+    answer:
+      'No. Every table in Supabase enforces strict Row-Level Security bound to your authenticated user ID. Only your signed-in sessions can read or write your state.',
+  },
+  {
+    question: 'What if I pay with the wrong email or need a refund?',
+    answer: `Write to ${BUSINESS_CONFIG.supportEmail} with your Razorpay payment ID. Email corrections are handled promptly, and eligible refunds within 7 days are returned to your original payment method.`,
+  },
 ];
 
 export const SalesLanding: React.FC = () => {
   const { setAuthModalOpen } = useSync();
   const { showToast } = useLifeOS();
 
-  const pricingRef = useRef<HTMLElement>(null);
-  const heroRef = useRef<HTMLElement>(null);
-
-  const [email, setEmail] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [stageTab, setStageTab] = useState<'cadence' | 'vitals'>('cadence');
+  const [demoWaterMl, setDemoWaterMl] = useState<number>(1750);
+  const [demoTasksDone, setDemoTasksDone] = useState<number>(2);
+  const [checkoutEmail, setCheckoutEmail] = useState<string>('');
+  const [paying, setPaying] = useState<boolean>(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [paidEmail, setPaidEmail] = useState<string | null>(null);
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [showStickyCta, setShowStickyCta] = useState(false);
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [showKeyHint, setShowKeyHint] = useState<boolean>(false);
+  const [showStickyMobileCta, setShowStickyMobileCta] = useState<boolean>(false);
 
-  // Non-persisted interactive teaser state for the Hero Live Demo Card
-  const [demoWater, setDemoWater] = useState(5);
-  const [demoTasksDone, setDemoTasksDone] = useState(3);
-  const demoWaterRatio = Math.min(1, demoWater / 8);
-  const demoPulse = Math.round(
-    (demoTasksDone / 4) * 45 + 0.75 * 25 + demoWaterRatio * 30
-  );
+  const pricingRef = useRef<HTMLElement | null>(null);
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
+  const viewContentTrackedRef = useRef<boolean>(false);
 
   useEffect(() => {
     trackPageView();
   }, []);
 
-  // Track ViewContent once when #pricing enters viewport
   useEffect(() => {
     const el = pricingRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
-    let fired = false;
-    const obs = new IntersectionObserver(
+    const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting && !fired) {
-          fired = true;
+        if (entries.some((entry) => entry.isIntersecting) && !viewContentTrackedRef.current) {
+          viewContentTrackedRef.current = true;
           trackViewContent(BUSINESS_CONFIG.priceInr);
-          obs.disconnect();
         }
       },
-      { threshold: 0.25 }
+      { threshold: 0.2 }
     );
-    obs.observe(el);
-    return () => obs.disconnect();
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
-  // Show sticky mobile bottom CTA bar after scrolling past Hero
   useEffect(() => {
     const onScroll = () => {
-      const heroBottom = heroRef.current?.getBoundingClientRect().bottom ?? 500;
-      setShowStickyCta(heroBottom < 60);
+      setShowStickyMobileCta(window.scrollY > 440);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const scrollToSection = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+  const scrollToPricing = () => {
+    pricingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.setTimeout(() => {
+      emailInputRef.current?.focus({ preventScroll: true });
+    }, 360);
   };
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    const result = await startRazorpayCheckout(email);
-    setBusy(false);
-
-    if (result.ok && result.email) {
-      setPaidEmail(result.email);
-      showToast('Payment verified! Sign in with your email to launch Life OS.', 'success');
-    } else if (result.error && result.error !== 'Checkout cancelled.') {
-      showToast(result.error, 'error');
+    setCheckoutError(null);
+    const trimmed = checkoutEmail.trim().toLowerCase();
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setCheckoutError('Enter a valid email address so we can activate your license.');
+      emailInputRef.current?.focus();
+      return;
     }
+
+    setPaying(true);
+    const res = await startRazorpayCheckout(trimmed);
+    setPaying(false);
+
+    if (!res.ok) {
+      if (res.error && res.error !== 'Payment cancelled.') {
+        setCheckoutError(res.error);
+      }
+      return;
+    }
+
+    const activatedEmail = res.email ?? trimmed;
+    setPaidEmail(activatedEmail);
+    showToast(`License activated for ${activatedEmail}. Sign in to open Life OS.`, 'success');
   };
 
-  const r1 = 44;
-  const r2 = 34;
-  const r3 = 24;
-  const c1 = 2 * Math.PI * r1;
-  const c2 = 2 * Math.PI * r2;
-  const c3 = 2 * Math.PI * r3;
+  const handleNavLegal = (path: LegalPath) => {
+    navigateTo(path);
+  };
+
+  const waterPct = Math.min(100, Math.round((demoWaterMl / 3000) * 100));
+  const movePct = 76;
+  const taskPct = Math.min(100, Math.round((demoTasksDone / 3) * 100));
+
+  const ringCirc = (r: number) => 2 * Math.PI * r;
 
   return (
-    <div className="min-h-[100dvh] bg-[#090C12] text-[#F5F5F5] flex flex-col overflow-x-clip">
-      {/* 1. Sticky Minimal Header */}
-      <header className="sticky top-0 z-40 backdrop-blur-xl bg-[#090C12]/85 border-b border-white/[0.07]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="flex items-center gap-2.5 text-left"
+    <div
+      className="min-h-[100dvh] flex flex-col"
+      style={{
+        backgroundColor: 'var(--color-paper)',
+        color: 'var(--color-ink)',
+      }}
+    >
+      {/* Top Edge-Aligned Navigation */}
+      <header
+        className="sticky top-0 z-30 border-b backdrop-blur-md"
+        style={{
+          backgroundColor: 'color-mix(in oklab, var(--color-paper) 88%, transparent)',
+          borderColor: 'var(--color-rule)',
+        }}
+      >
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10 h-16 flex items-center justify-between gap-4">
+          <a
+            href="#top"
+            className="flex items-baseline gap-2.5 shrink-0 focus:outline-none"
           >
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/20">
-              <Layers className="w-4 h-4 text-white" />
-            </div>
-            <div>
-              <div className="text-xs sm:text-sm font-bold tracking-tight text-white leading-none">
-                Not Another Planner
-              </div>
-              <div className="text-[10px] font-mono text-muted tracking-wider uppercase mt-0.5">
-                Life OS · 2.0
-              </div>
-            </div>
-          </button>
-
-          <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-muted">
-            <button
-              type="button"
-              onClick={() => scrollToSection('features')}
-              className="hover:text-white transition-colors"
+            <span
+              className="text-base font-medium tracking-tight"
+              style={{ color: 'var(--color-ink)' }}
             >
-              Features
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('pricing')}
-              className="hover:text-white transition-colors"
+              Not Another Planner
+            </span>
+            <span
+              className="text-xs hidden sm:inline"
+              style={{ color: 'var(--color-muted)' }}
+            >
+              Life OS
+            </span>
+          </a>
+
+          <nav
+            aria-label="Primary landing navigation"
+            className="hidden md:flex items-center gap-7 text-sm"
+            style={{ color: 'var(--color-muted)' }}
+          >
+            <a
+              href="#architecture"
+              className="hover:text-[var(--color-ink)] transition-colors py-1"
+            >
+              Architecture
+            </a>
+            <a
+              href="#pricing"
+              className="hover:text-[var(--color-ink)] transition-colors py-1"
             >
               Pricing
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('faq')}
-              className="hover:text-white transition-colors"
+            </a>
+            <a
+              href="#faq"
+              className="hover:text-[var(--color-ink)] transition-colors py-1"
             >
-              FAQ
-            </button>
+              Questions
+            </a>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-xs font-medium text-white transition-colors"
+              className="midnight-btn-secondary h-9 px-3.5 text-sm whitespace-nowrap cursor-pointer"
             >
-              Sign In
+              Sign in
             </button>
             <button
               type="button"
-              onClick={() => scrollToSection('pricing')}
-              className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white shadow-md shadow-blue-600/25 transition-colors"
+              onClick={scrollToPricing}
+              className="midnight-btn-primary h-9 px-4 text-sm whitespace-nowrap cursor-pointer"
             >
-              Get Access
+              Get access
             </button>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-14 space-y-16 sm:space-y-20 pb-24 md:pb-16">
-        {/* 2. Hero Section + Interactive Mini Live Demo */}
-        <section ref={heroRef} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-7 space-y-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-300 text-[11px] font-mono">
-              <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
-              <span>Personal Operating System • Android &amp; Desktop</span>
-            </div>
-
-            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-[1.1]">
-              Stop Juggling 5 Apps.{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-cyan-300 to-violet-300">
-                Run Your Entire Life on One OS.
-              </span>
-            </h1>
-
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl">
-              Daily tasks, habits, hydration, time-blocking, 2027 goals, mind maps, and an AI
-              Co-Pilot that sorts your day when you talk—privately synced to your own account.
-            </p>
-
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => scrollToSection('pricing')}
-                className="min-h-[48px] px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-xl shadow-blue-600/30 transition-all"
+      {/* Main Content */}
+      <main id="top" className="flex-1">
+        {/* Hero Stage — Designed to fit 1280x800 cleanly */}
+        <section className="max-w-[1440px] mx-auto px-5 md:px-10 pt-8 pb-12 lg:pt-12 lg:pb-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+            {/* Hero Copy (Columns 1-5) */}
+            <div className="lg:col-span-5 min-w-0">
+              <p
+                className="text-sm mb-4"
+                style={{ color: 'var(--color-muted)' }}
               >
-                <span>Unlock Lifetime Access — ₹{BUSINESS_CONFIG.priceInr}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setAuthModalOpen(true)}
-                className="min-h-[44px] px-4 py-2 text-xs sm:text-sm font-medium text-slate-300 hover:text-white underline underline-offset-4"
+                Personal operating system for desktop and Android
+              </p>
+
+              <h1
+                className="hm-display min-w-0 break-words mb-5"
+                style={{
+                  fontSize: 'var(--text-display)',
+                  lineHeight: 0.98,
+                  color: 'var(--color-ink)',
+                }}
               >
-                Already Bought? Sign In
-              </button>
-            </div>
+                One operating system for the whole day.
+              </h1>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-mono text-muted pt-1">
-              <span>• One-Time Payment</span>
-              <span>• Instant Account Unlock</span>
-              <span>• Works Like a Native App on Android</span>
-              <span>• 100% Private Sync</span>
-            </div>
-          </div>
+              <p
+                className="max-w-[44ch] mb-7"
+                style={{
+                  fontSize: 'var(--text-lead)',
+                  lineHeight: 1.5,
+                  color: 'var(--color-ink-2)',
+                }}
+              >
+                Tasks, hydration, schedules, 2027 goals, and voice planning saved privately.
+              </p>
 
-          {/* Interactive Mini Live Demo Card */}
-          <div className="lg:col-span-5">
-            <div className="bento-card p-5 border-blue-500/30 glow-blue relative overflow-hidden space-y-4">
-              <div className="absolute -top-14 -right-14 w-40 h-40 bg-blue-500/15 rounded-full blur-3xl pointer-events-none" />
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-cyan-300">
-                  Interactive Live Preview
-                </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                  Tap to try
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                {/* Animated Activity Rings */}
-                <div className="p-3.5 rounded-xl bg-[#090C12]/80 border border-white/[0.07] flex flex-col items-center justify-between">
-                  <div className="relative w-24 h-24 flex items-center justify-center">
-                    <svg className="w-full h-full -rotate-90" viewBox="0 0 104 104">
-                      <circle cx="52" cy="52" r={r1} fill="none" stroke="rgba(59,130,246,0.15)" strokeWidth="7" />
-                      <circle
-                        cx="52"
-                        cy="52"
-                        r={r1}
-                        fill="none"
-                        stroke="#3B82F6"
-                        strokeWidth="7"
-                        strokeLinecap="round"
-                        strokeDasharray={c1}
-                        strokeDashoffset={c1 * (1 - demoTasksDone / 4)}
-                        className="transition-all duration-500"
-                      />
-                      <circle cx="52" cy="52" r={r2} fill="none" stroke="rgba(16,185,129,0.15)" strokeWidth="7" />
-                      <circle
-                        cx="52"
-                        cy="52"
-                        r={r2}
-                        fill="none"
-                        stroke="#10B981"
-                        strokeWidth="7"
-                        strokeLinecap="round"
-                        strokeDasharray={c2}
-                        strokeDashoffset={c2 * 0.25}
-                      />
-                      <circle cx="52" cy="52" r={r3} fill="none" stroke="rgba(34,211,238,0.15)" strokeWidth="7" />
-                      <circle
-                        cx="52"
-                        cy="52"
-                        r={r3}
-                        fill="none"
-                        stroke="#22D3EE"
-                        strokeWidth="7"
-                        strokeLinecap="round"
-                        strokeDasharray={c3}
-                        strokeDashoffset={c3 * (1 - demoWaterRatio)}
-                        className="transition-all duration-500"
-                      />
-                    </svg>
-                    <span className="absolute text-sm font-bold font-mono text-white">
-                      {demoPulse}%
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setDemoTasksDone((n) => (n >= 4 ? 1 : n + 1))}
-                    className="mt-2 w-full py-1.5 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/30 text-[11px] font-mono text-blue-300"
-                  >
-                    Task {demoTasksDone}/4 ✓
-                  </button>
-                </div>
-
-                {/* Clickable Mini 3D Water Glass */}
-                <div className="p-3.5 rounded-xl bg-[#090C12]/80 border border-white/[0.07] flex flex-col items-center justify-between">
-                  <div className="flex items-center gap-1 text-[11px] font-mono text-cyan-300">
-                    <Droplets className="w-3.5 h-3.5" />
-                    <span>{demoWater}/8</span>
-                  </div>
-                  <svg width="64" height="78" viewBox="0 0 104 128" className="my-1">
-                    <defs>
-                      <clipPath id="demo-glass-clip">
-                        <path d="M18 14 L86 14 L76 112 Q75 117 68 117 L36 117 Q29 117 28 112 Z" />
-                      </clipPath>
-                    </defs>
-                    <path
-                      d="M18 14 L86 14 L76 112 Q75 117 68 117 L36 117 Q29 117 28 112 Z"
-                      fill="rgba(255,255,255,0.03)"
-                      stroke="rgba(255,255,255,0.22)"
-                      strokeWidth="2"
-                    />
-                    <g clipPath="url(#demo-glass-clip)">
-                      <g
-                        style={{
-                          transform: `translateY(${117 - Math.round(demoWaterRatio * 96)}px)`,
-                          transition: 'transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1)',
-                        }}
-                      >
-                        <path
-                          className="wave-layer-1"
-                          d="M -120 0 Q -90 6 -60 0 T 0 0 T 60 0 T 120 0 T 180 0 V 130 H -120 Z"
-                          fill="#0EA5E9"
-                          opacity="0.9"
-                        />
-                      </g>
-                    </g>
-                  </svg>
-                  <div className="flex items-center gap-1.5 w-full">
-                    <button
-                      type="button"
-                      onClick={() => setDemoWater((w) => Math.max(0, w - 1))}
-                      aria-label="Demo minus water"
-                      className="p-1.5 rounded-lg bg-white/[0.06] text-white"
-                    >
-                      <Minus className="w-3 h-3" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDemoWater((w) => Math.min(8, w + 1))}
-                      aria-label="Demo plus water"
-                      className="flex-1 py-1 rounded-lg bg-cyan-500/20 border border-cyan-500/40 text-cyan-200 text-[11px] font-mono font-bold flex items-center justify-center gap-0.5"
-                    >
-                      <Plus className="w-3 h-3" />
-                      <span>250ml</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 3. Compact Comparison Grid */}
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bento-card p-6 border-white/[0.07] space-y-3">
-            <div className="text-xs font-mono uppercase tracking-wider text-rose-400">
-              Generic To-Do Apps &amp; Cluttered Templates
-            </div>
-            <ul className="space-y-2.5 text-xs sm:text-sm text-slate-400">
-              {[
-                'Separate apps for tasks, habits, calendar, and focus',
-                'Monthly subscriptions that drain ₹500–₹1,500 every month',
-                'Slow spreadsheets & bloated Notion pages on mobile',
-                'No AI schedule reality check or sleep protection',
-              ].map((item) => (
-                <li key={item} className="flex items-start gap-2">
-                  <X className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="bento-card p-6 border-blue-500/35 bg-gradient-to-br from-blue-500/[0.07] to-cyan-500/[0.03] space-y-3">
-            <div className="text-xs font-mono uppercase tracking-wider text-cyan-300">
-              {BUSINESS_CONFIG.brandName}
-            </div>
-            <ul className="space-y-2.5 text-xs sm:text-sm text-slate-100">
-              {[
-                '1-tap micro-interactions + real-data analytics in one OS',
-                `One-time ₹${BUSINESS_CONFIG.priceInr} lifetime unlock — zero recurring fees`,
-                'Installable Android PWA with offline speed & haptic feedback',
-                'AI Voice Co-Pilot auto-sorts messy dumps & guards your sleep',
-              ].map((item) => (
-                <li key={item} className="flex items-start gap-2">
-                  <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        {/* 4. 6-Card Bento Feature Showcase */}
-        <section id="features" className="space-y-6">
-          <div className="text-center space-y-1.5">
-            <span className="text-xs font-mono uppercase tracking-wider text-blue-400">
-              Everything Inside
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-bold text-white">
-              6 Workspaces Engineered to Work Together
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {BENTO_FEATURES.map((f) => {
-              const Icon = f.icon;
-              return (
-                <div key={f.title} className="bento-card p-5 space-y-2.5">
-                  <Icon className={`w-5 h-5 ${f.color}`} />
-                  <h3 className="text-sm font-bold text-white">{f.title}</h3>
-                  <p className="text-xs text-muted leading-relaxed">{f.desc}</p>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* 5. Transparent Pricing Card */}
-        <section id="pricing" ref={pricingRef} className="max-w-lg mx-auto">
-          <div className="bento-card p-6 sm:p-8 border-blue-500/40 glow-blue relative overflow-hidden">
-            <div className="absolute -top-16 -right-16 w-44 h-44 bg-cyan-500/15 rounded-full blur-3xl pointer-events-none" />
-
-            {paidEmail ? (
-              <div className="space-y-4 text-center py-4">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center mx-auto">
-                  <CheckCircle2 className="w-6 h-6 text-emerald-400" />
-                </div>
-                <h2 className="text-xl font-bold text-white">License Activated!</h2>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  Lifetime access is now unlocked for{' '}
-                  <strong className="text-cyan-300">{paidEmail}</strong>. Sign in with that email
-                  (or Google) to launch Life OS immediately.
-                </p>
+              <div className="flex flex-wrap items-center gap-3 mb-7">
+                <button
+                  type="button"
+                  onClick={scrollToPricing}
+                  className="midnight-btn-primary min-h-[46px] px-6 text-sm cursor-pointer"
+                >
+                  Buy lifetime access, ₹{BUSINESS_CONFIG.priceInr}
+                </button>
                 <button
                   type="button"
                   onClick={() => setAuthModalOpen(true)}
-                  className="w-full min-h-[48px] py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold flex items-center justify-center gap-2"
+                  className="midnight-btn-secondary min-h-[46px] px-5 text-sm cursor-pointer"
                 >
-                  <span>Sign In to Launch Life OS</span>
-                  <ArrowRight className="w-4 h-4" />
+                  Already bought? Sign in
                 </button>
               </div>
-            ) : (
-              <div className="space-y-5 relative z-10">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="text-xs font-mono uppercase tracking-wider text-cyan-300">
-                      Personal Lifetime License
-                    </span>
-                    <div className="flex items-baseline gap-2.5 mt-1">
-                      <span className="text-4xl sm:text-5xl font-extrabold font-mono text-white">
-                        ₹{BUSINESS_CONFIG.priceInr}
-                      </span>
-                      <span className="text-sm font-mono text-muted line-through">
-                        ₹{BUSINESS_CONFIG.originalPriceInr}
-                      </span>
+
+              <dl
+                className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-x-6 gap-y-2 pt-5 border-t text-xs"
+                style={{
+                  borderColor: 'var(--color-rule)',
+                  color: 'var(--color-muted)',
+                }}
+              >
+                <div>
+                  <dt className="font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                    Single payment
+                  </dt>
+                  <dd>No monthly renewal</dd>
+                </div>
+                <div>
+                  <dt className="font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                    Instant activation
+                  </dt>
+                  <dd>Verified on checkout</dd>
+                </div>
+                <div>
+                  <dt className="font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                    Android installable
+                  </dt>
+                  <dd>Works offline anytime</dd>
+                </div>
+                <div>
+                  <dt className="font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                    Personal account saving
+                  </dt>
+                  <dd>Isolated to your user ID</dd>
+                </div>
+              </dl>
+            </div>
+
+            {/* Interactive Hairline / Live Vitals Stage (Columns 6-12) */}
+            <div className="lg:col-span-7 min-w-0">
+              <div
+                className="border rounded-[4px] overflow-hidden"
+                style={{
+                  backgroundColor: 'var(--color-paper-2)',
+                  borderColor: 'var(--color-rule)',
+                }}
+              >
+                {/* Stage Switcher Bar */}
+                <div
+                  className="px-4 py-3 border-b flex items-center justify-between gap-3 flex-wrap"
+                  style={{ borderColor: 'var(--color-rule)' }}
+                >
+                  <div className="text-sm font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                    {stageTab === 'cadence'
+                      ? 'Interactive figure: weekly cadence model'
+                      : 'Interactive widget: today vitals'}
+                  </div>
+
+                  <div
+                    role="tablist"
+                    aria-label="Hero preview mode"
+                    className="inline-flex border rounded-[2px] p-0.5"
+                    style={{
+                      backgroundColor: 'var(--color-paper)',
+                      borderColor: 'var(--color-rule)',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={stageTab === 'cadence'}
+                      onClick={() => setStageTab('cadence')}
+                      className="px-3 py-1 text-xs font-medium rounded-[2px] transition-colors cursor-pointer"
+                      style={{
+                        backgroundColor:
+                          stageTab === 'cadence' ? 'var(--color-paper-3)' : 'transparent',
+                        color:
+                          stageTab === 'cadence' ? 'var(--color-ink)' : 'var(--color-muted)',
+                      }}
+                    >
+                      Cadence
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={stageTab === 'vitals'}
+                      onClick={() => setStageTab('vitals')}
+                      className="px-3 py-1 text-xs font-medium rounded-[2px] transition-colors cursor-pointer"
+                      style={{
+                        backgroundColor:
+                          stageTab === 'vitals' ? 'var(--color-paper-3)' : 'transparent',
+                        color:
+                          stageTab === 'vitals' ? 'var(--color-ink)' : 'var(--color-muted)',
+                      }}
+                    >
+                      Live vitals
+                    </button>
+                  </div>
+                </div>
+
+                {/* Stage Viewport */}
+                {stageTab === 'cadence' ? (
+                  <div className="h-[340px] sm:h-[400px] lg:h-[430px] w-full">
+                    <HairlineCadence />
+                  </div>
+                ) : (
+                  <div className="min-h-[340px] sm:min-h-[400px] lg:min-h-[430px] p-5 sm:p-8 flex flex-col justify-between gap-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 items-center my-auto">
+                      {/* Triple Activity Rings Preview */}
+                      <div className="flex flex-col items-center gap-4">
+                        <svg viewBox="0 0 180 180" className="w-40 h-40" aria-label="Daily activity rings preview">
+                          <g transform="rotate(-90 90 90)">
+                            <circle cx="90" cy="90" r="72" fill="none" stroke="var(--color-rule)" strokeWidth="10" />
+                            <circle
+                              cx="90"
+                              cy="90"
+                              r="72"
+                              fill="none"
+                              stroke="var(--color-accent)"
+                              strokeWidth="10"
+                              strokeLinecap="round"
+                              strokeDasharray={ringCirc(72)}
+                              strokeDashoffset={ringCirc(72) * (1 - waterPct / 100)}
+                            />
+                            <circle cx="90" cy="90" r="54" fill="none" stroke="var(--color-rule)" strokeWidth="10" />
+                            <circle
+                              cx="90"
+                              cy="90"
+                              r="54"
+                              fill="none"
+                              stroke="var(--color-ink-2)"
+                              strokeWidth="10"
+                              strokeLinecap="round"
+                              strokeDasharray={ringCirc(54)}
+                              strokeDashoffset={ringCirc(54) * (1 - movePct / 100)}
+                            />
+                            <circle cx="90" cy="90" r="36" fill="none" stroke="var(--color-rule)" strokeWidth="10" />
+                            <circle
+                              cx="90"
+                              cy="90"
+                              r="36"
+                              fill="none"
+                              stroke="var(--color-success)"
+                              strokeWidth="10"
+                              strokeLinecap="round"
+                              strokeDasharray={ringCirc(36)}
+                              strokeDashoffset={ringCirc(36) * (1 - taskPct / 100)}
+                            />
+                          </g>
+                          <text
+                            x="90"
+                            y="95"
+                            textAnchor="middle"
+                            className="font-mono text-sm font-medium"
+                            fill="var(--color-ink)"
+                          >
+                            {waterPct}%
+                          </text>
+                        </svg>
+
+                        <div className="flex items-center gap-4 text-xs" style={{ color: 'var(--color-muted)' }}>
+                          <span>
+                            Water <span className="font-mono">{waterPct}%</span>
+                          </span>
+                          <span>
+                            Move <span className="font-mono">{movePct}%</span>
+                          </span>
+                          <span>
+                            Top 3 <span className="font-mono">{demoTasksDone}/3</span>
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Animated Water Vessel Preview */}
+                      <div className="flex flex-col items-center gap-4">
+                        <div className="relative w-24 h-36">
+                          <svg viewBox="0 0 100 140" className="w-full h-full" aria-label="Interactive hydration vessel preview">
+                            <defs>
+                              <clipPath id="landing-vessel-clip">
+                                <path d="M18,16 L82,16 L75,124 C74,129 69,132 64,132 L36,132 C31,132 26,129 25,124 Z" />
+                              </clipPath>
+                            </defs>
+                            <g clipPath="url(#landing-vessel-clip)">
+                              <rect x="0" y="0" width="100" height="140" fill="var(--color-paper)" />
+                              <g
+                                style={{
+                                  transform: `translateY(${Math.round(132 - (116 * waterPct) / 100)}px)`,
+                                  transition: 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)',
+                                }}
+                              >
+                                <rect x="10" y="0" width="80" height="140" fill="var(--color-accent)" opacity="0.72" />
+                                <line x1="12" y1="0" x2="88" y2="0" stroke="var(--color-ink)" strokeWidth="2" />
+                              </g>
+                            </g>
+                            <path
+                              d="M18,16 L82,16 L75,124 C74,129 69,132 64,132 L36,132 C31,132 26,129 25,124 Z"
+                              fill="none"
+                              stroke="var(--color-ink-2)"
+                              strokeWidth="1.5"
+                            />
+                          </svg>
+                        </div>
+
+                        <div className="text-center">
+                          <div className="font-mono text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
+                            {demoWaterMl} / 3000 ml
+                          </div>
+                          <div className="flex items-center justify-center gap-2 mt-2">
+                            <button
+                              type="button"
+                              onClick={() => setDemoWaterMl((v) => Math.min(3500, v + 250))}
+                              className="midnight-btn-primary px-3 py-1.5 text-xs cursor-pointer"
+                            >
+                              +250 ml
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDemoTasksDone((t) => (t >= 3 ? 0 : t + 1))}
+                              className="midnight-btn-secondary px-3 py-1.5 text-xs cursor-pointer"
+                            >
+                              Toggle Top 3 ({demoTasksDone}/3)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDemoWaterMl(1750);
+                                setDemoTasksDone(2);
+                              }}
+                              className="px-2.5 py-1.5 text-xs cursor-pointer transition-colors"
+                              style={{ color: 'var(--color-muted)' }}
+                            >
+                              Reset
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div
+                      className="pt-4 border-t text-xs flex items-center justify-between gap-3"
+                      style={{
+                        borderColor: 'var(--color-rule)',
+                        color: 'var(--color-muted)',
+                      }}
+                    >
+                      <span>Interactive sandbox: live app persists every tap to your private database.</span>
                     </div>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-mono font-semibold">
-                    Launch Offer
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Architecture Section: Clean Ruled System Breakdown */}
+        <section
+          id="architecture"
+          className="border-t py-14 md:py-20"
+          style={{ borderColor: 'var(--color-rule)' }}
+        >
+          <div className="max-w-[1440px] mx-auto px-5 md:px-10">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-10">
+              <div className="lg:col-span-5">
+                <h2
+                  className="hm-display min-w-0 break-words"
+                  style={{
+                    fontSize: 'var(--text-section)',
+                    lineHeight: 1.05,
+                    color: 'var(--color-ink)',
+                  }}
+                >
+                  Six connected workspaces.
+                </h2>
+              </div>
+              <div className="lg:col-span-7 flex items-end">
+                <p
+                  className="max-w-[54ch]"
+                  style={{
+                    fontSize: 'var(--text-lead)',
+                    lineHeight: 1.5,
+                    color: 'var(--color-muted)',
+                  }}
+                >
+                  Every action inside Today, Tasks, Week, 2027, Mind Map, and Analytics writes to one unified store.
+                </p>
+              </div>
+            </div>
+
+            <div className="border-t" style={{ borderColor: 'var(--color-rule)' }}>
+              {ARCHITECTURE_ROWS.map((row) => (
+                <div
+                  key={row.index}
+                  className="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-8 py-5 border-b items-baseline"
+                  style={{ borderColor: 'var(--color-rule)' }}
+                >
+                  <div className="md:col-span-1 font-mono text-xs" style={{ color: 'var(--color-muted)' }}>
+                    {row.index}
+                  </div>
+                  <div className="md:col-span-4 flex items-baseline justify-between md:block gap-3">
+                    <h3
+                      className="font-medium"
+                      style={{ fontSize: 'var(--text-title)', color: 'var(--color-ink)' }}
+                    >
+                      {row.title}
+                    </h3>
+                    <span className="text-xs font-mono" style={{ color: 'var(--color-muted)' }}>
+                      {row.module}
+                    </span>
+                  </div>
+                  <p
+                    className="md:col-span-7 leading-relaxed"
+                    style={{ fontSize: 'var(--text-md)', color: 'var(--color-ink-2)' }}
+                  >
+                    {row.description}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Direct Comparison Table (Zero Outer Card) */}
+        <section
+          className="border-t py-14 md:py-20"
+          style={{ borderColor: 'var(--color-rule)' }}
+        >
+          <div className="max-w-[1440px] mx-auto px-5 md:px-10">
+            <h2
+              className="hm-display mb-8 min-w-0 break-words"
+              style={{
+                fontSize: 'var(--text-section)',
+                lineHeight: 1.05,
+                color: 'var(--color-ink)',
+              }}
+            >
+              Built to replace scattered trackers.
+            </h2>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[540px]">
+                <thead>
+                  <tr className="border-b" style={{ borderColor: 'var(--color-rule)' }}>
+                    <th className="py-3 pr-4 text-sm font-medium" style={{ color: 'var(--color-muted)' }}>
+                      Area
+                    </th>
+                    <th className="py-3 px-4 text-sm font-medium" style={{ color: 'var(--color-muted)' }}>
+                      Ordinary planners
+                    </th>
+                    <th className="py-3 pl-4 text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
+                      Not Another Planner
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {COMPARISON_ROWS.map((row) => (
+                    <tr
+                      key={row.dimension}
+                      className="border-b"
+                      style={{ borderColor: 'var(--color-rule)' }}
+                    >
+                      <td className="py-4 pr-4 text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
+                        {row.dimension}
+                      </td>
+                      <td className="py-4 px-4 text-sm" style={{ color: 'var(--color-muted)' }}>
+                        {row.ordinary}
+                      </td>
+                      <td className="py-4 pl-4 text-sm font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                        {row.lifeOs}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        {/* Signature Price & Instant Checkout Band */}
+        <section
+          id="pricing"
+          ref={pricingRef}
+          className="border-t border-b py-14 md:py-20"
+          style={{
+            backgroundColor: 'var(--color-paper-2)',
+            borderColor: 'var(--color-rule)',
+          }}
+        >
+          <div className="max-w-[1440px] mx-auto px-5 md:px-10">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+              {/* Giant Numeral & Inclusions */}
+              <div className="lg:col-span-6 min-w-0">
+                <p className="text-sm mb-3" style={{ color: 'var(--color-muted)' }}>
+                  Personal lifetime license
+                </p>
+
+                <div className="flex items-baseline gap-4 flex-wrap mb-4">
+                  <span
+                    className="hm-fig"
+                    style={{
+                      fontSize: 'var(--text-display)',
+                      lineHeight: 0.92,
+                      color: 'var(--color-ink)',
+                    }}
+                  >
+                    ₹{BUSINESS_CONFIG.priceInr}
+                  </span>
+                  <span
+                    className="font-mono text-lg line-through"
+                    style={{ color: 'var(--color-muted)' }}
+                  >
+                    ₹{BUSINESS_CONFIG.originalPriceInr}
                   </span>
                 </div>
 
-                <ul className="space-y-2 text-xs sm:text-sm text-slate-200">
-                  {[
-                    'All 6 Workspaces + 3D Water Tracker + Zen Focus Engine',
-                    'AI Life Co-Pilot (Voice & Text Auto-Sorter + Coach)',
-                    'Private Supabase Cloud Sync (up to 2 devices)',
-                    'Installable Android PWA + Offline Mode',
-                    'Lifetime access — no recurring fees',
-                  ].map((item) => (
-                    <li key={item} className="flex items-start gap-2">
-                      <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <p
+                  className="max-w-[44ch] mb-7"
+                  style={{ fontSize: 'var(--text-lead)', color: 'var(--color-ink-2)' }}
+                >
+                  One payment. Lifetime personal access across desktop and Android.
+                </p>
+
+                <ul className="border-t" style={{ borderColor: 'var(--color-rule)' }}>
+                  {INCLUSIONS.map((item) => (
+                    <li
+                      key={item}
+                      className="flex items-start gap-3 py-3 border-b text-sm"
+                      style={{
+                        borderColor: 'var(--color-rule)',
+                        color: 'var(--color-ink-2)',
+                      }}
+                    >
+                      <Check
+                        className="w-4 h-4 shrink-0 mt-0.5"
+                        style={{ color: 'var(--color-accent)' }}
+                      />
                       <span>{item}</span>
                     </li>
                   ))}
                 </ul>
+              </div>
 
-                <form onSubmit={handleCheckout} className="space-y-3 pt-1">
-                  <div>
-                    <label className="block text-xs text-muted mb-1">
-                      Enter your email to activate your license
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@gmail.com"
-                      className="w-full bg-[#090C12] border border-white/[0.12] rounded-xl px-3.5 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={busy}
-                    className="w-full min-h-[48px] py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-lg shadow-blue-600/30"
-                  >
-                    {busy ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <>
-                        <span>Pay with UPI / GPay / PhonePe / Card</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </>
-                    )}
-                  </button>
-                </form>
+              {/* Razorpay Checkout Well */}
+              <div className="lg:col-span-6 min-w-0">
+                <div
+                  className="p-6 sm:p-8 border rounded-[4px]"
+                  style={{
+                    backgroundColor: 'var(--color-paper-3)',
+                    borderColor: 'var(--color-rule)',
+                  }}
+                >
+                  {paidEmail ? (
+                    <div className="space-y-4">
+                      <h3
+                        className="text-xl font-medium"
+                        style={{ color: 'var(--color-ink)' }}
+                      >
+                        License active for {paidEmail}
+                      </h3>
+                      <p className="text-sm leading-relaxed" style={{ color: 'var(--color-ink-2)' }}>
+                        Your payment verified cleanly. Sign in with this exact email address (Google or email link) to open your private dashboard.
+                      </p>
+                      <div className="flex flex-wrap gap-3 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setAuthModalOpen(true)}
+                          className="midnight-btn-primary min-h-[46px] px-6 text-sm cursor-pointer"
+                        >
+                          Sign in with {paidEmail}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPaidEmail(null)}
+                          className="midnight-btn-secondary min-h-[46px] px-5 text-sm cursor-pointer"
+                        >
+                          Buy another license
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleCheckout} className="space-y-4" noValidate>
+                      <div>
+                        <h3
+                          className="text-lg font-medium mb-1"
+                          style={{ color: 'var(--color-ink)' }}
+                        >
+                          Get instant access
+                        </h3>
+                        <p className="text-sm" style={{ color: 'var(--color-muted)' }}>
+                          Pay with UPI, GPay, PhonePe, or Card via Razorpay. Your license binds automatically to the email below.
+                        </p>
+                      </div>
 
-                <div className="text-center pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setAuthModalOpen(true)}
-                    className="text-xs text-muted hover:text-cyan-300 transition-colors"
-                  >
-                    Have a License Key? Sign in to redeem it.
-                  </button>
+                      <div>
+                        <label
+                          htmlFor="checkout-email"
+                          className="block text-sm font-medium mb-1.5"
+                          style={{ color: 'var(--color-ink-2)' }}
+                        >
+                          Your email address
+                        </label>
+                        <input
+                          ref={emailInputRef}
+                          id="checkout-email"
+                          type="email"
+                          required
+                          autoComplete="email"
+                          inputMode="email"
+                          value={checkoutEmail}
+                          onChange={(e) => setCheckoutEmail(e.target.value)}
+                          placeholder="you@example.com"
+                          className="w-full min-h-[46px] px-3.5 py-2.5 text-base border rounded-[2px] focus:outline-none"
+                          style={{
+                            backgroundColor: 'var(--color-paper)',
+                            borderColor: 'var(--color-rule-2)',
+                            color: 'var(--color-ink)',
+                          }}
+                        />
+                      </div>
+
+                      {checkoutError && (
+                        <div
+                          role="alert"
+                          className="p-3 border rounded-[2px] text-sm"
+                          style={{
+                            borderColor: 'var(--color-error)',
+                            backgroundColor: 'color-mix(in oklab, var(--color-error) 12%, var(--color-paper))',
+                            color: 'var(--color-ink)',
+                          }}
+                        >
+                          {checkoutError}
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={paying}
+                        className="midnight-btn-primary w-full min-h-[48px] px-6 text-sm cursor-pointer disabled:opacity-60"
+                      >
+                        {paying
+                          ? 'Opening Razorpay checkout...'
+                          : `Pay ₹${BUSINESS_CONFIG.priceInr} via UPI or Card`}
+                      </button>
+
+                      <div
+                        className="pt-3 border-t flex items-center justify-between gap-3 flex-wrap text-xs"
+                        style={{
+                          borderColor: 'var(--color-rule)',
+                          color: 'var(--color-muted)',
+                        }}
+                      >
+                        <span>Secured by Razorpay Checkout</span>
+                        <button
+                          type="button"
+                          onClick={() => setShowKeyHint((prev) => !prev)}
+                          className="underline hover:text-[var(--color-ink)] cursor-pointer"
+                        >
+                          Have a license key?
+                        </button>
+                      </div>
+
+                      {showKeyHint && (
+                        <div
+                          className="p-3 border rounded-[2px] text-xs leading-relaxed"
+                          style={{
+                            borderColor: 'var(--color-rule)',
+                            backgroundColor: 'var(--color-paper)',
+                            color: 'var(--color-ink-2)',
+                          }}
+                        >
+                          Sign in first to open your account gate, then enter your{' '}
+                          <code>LIFEOS-XXXX-XXXX</code> key.{' '}
+                          <button
+                            type="button"
+                            onClick={() => setAuthModalOpen(true)}
+                            className="underline font-medium ml-1 cursor-pointer"
+                            style={{ color: 'var(--color-accent)' }}
+                          >
+                            Sign in now
+                          </button>
+                        </div>
+                      )}
+                    </form>
+                  )}
                 </div>
               </div>
-            )}
+            </div>
           </div>
         </section>
 
-        {/* 6. FAQ Accordion */}
-        <section id="faq" className="max-w-2xl mx-auto space-y-4">
-          <h2 className="text-xl sm:text-2xl font-bold text-white text-center">
-            Frequently Asked Questions
-          </h2>
-          <div className="space-y-2.5">
-            {FAQS.map((faq, idx) => {
-              const isOpen = openFaq === idx;
-              return (
-                <div key={faq.q} className="bento-card overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left"
-                  >
-                    <span className="text-xs sm:text-sm font-semibold text-white">{faq.q}</span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-muted shrink-0 transition-transform ${
-                        isOpen ? 'rotate-180 text-blue-400' : ''
-                      }`}
-                    />
-                  </button>
-                  {isOpen && (
-                    <div className="px-5 pb-4 text-xs sm:text-sm text-slate-300 leading-relaxed border-t border-white/[0.06] pt-3">
-                      {faq.a}
+        {/* FAQ Disclosure List */}
+        <section id="faq" className="py-14 md:py-20">
+          <div className="max-w-[1440px] mx-auto px-5 md:px-10">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+              <div className="lg:col-span-4">
+                <h2
+                  className="hm-display min-w-0 break-words"
+                  style={{
+                    fontSize: 'var(--text-section)',
+                    lineHeight: 1.05,
+                    color: 'var(--color-ink)',
+                  }}
+                >
+                  Common questions.
+                </h2>
+              </div>
+
+              <div className="lg:col-span-8 border-t" style={{ borderColor: 'var(--color-rule)' }}>
+                {FAQ_ITEMS.map((item, idx) => {
+                  const isOpen = openFaqIndex === idx;
+                  return (
+                    <div
+                      key={item.question}
+                      className="border-b"
+                      style={{ borderColor: 'var(--color-rule)' }}
+                    >
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                        className="w-full py-5 flex items-center justify-between gap-4 text-left cursor-pointer"
+                      >
+                        <span
+                          className="text-base font-medium"
+                          style={{ color: 'var(--color-ink)' }}
+                        >
+                          {item.question}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 shrink-0 transition-transform ${
+                            isOpen ? 'rotate-180' : ''
+                          }`}
+                          style={{ color: 'var(--color-muted)' }}
+                        />
+                      </button>
+                      {isOpen && (
+                        <p
+                          className="pb-5 text-sm leading-relaxed max-w-[66ch]"
+                          style={{ color: 'var(--color-ink-2)' }}
+                        >
+                          {item.answer}
+                        </p>
+                      )}
                     </div>
-                  )}
-                </div>
-              );
-            })}
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </section>
       </main>
 
-      {/* 7. Sticky Mobile Bottom CTA Bar (< 768px) */}
-      {showStickyCta && !paidEmail && (
-        <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-xl bg-[#090C12]/95 border-t border-white/[0.1] px-4 pt-2.5 pb-safe toast-enter">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <div className="text-xs font-bold text-white">Lifetime Access</div>
-              <div className="text-[11px] font-mono text-cyan-300">
-                ₹{BUSINESS_CONFIG.priceInr}{' '}
-                <span className="text-muted line-through">₹{BUSINESS_CONFIG.originalPriceInr}</span>
+      {/* Colophon Footer */}
+      <footer
+        className="border-t py-12"
+        style={{
+          backgroundColor: 'var(--color-paper-2)',
+          borderColor: 'var(--color-rule)',
+        }}
+      >
+        <div className="max-w-[1440px] mx-auto px-5 md:px-10">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-8 border-b" style={{ borderColor: 'var(--color-rule)' }}>
+            <div className="md:col-span-5">
+              <div className="text-base font-medium mb-2" style={{ color: 'var(--color-ink)' }}>
+                {BUSINESS_CONFIG.brandName}
               </div>
+              <p className="text-sm leading-relaxed max-w-[42ch]" style={{ color: 'var(--color-muted)' }}>
+                Private personal operating system with daily metrics, task views, time-blocking, and voice planning.
+              </p>
             </div>
-            <button
-              type="button"
-              onClick={() => scrollToSection('pricing')}
-              className="min-h-[44px] px-5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-blue-600/25"
-            >
-              <span>Get Instant Access</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
 
-      {/* 8. Razorpay-Compliant Footer */}
-      <footer className="border-t border-white/[0.07] bg-[#070A0F] py-8 px-4 text-center text-xs text-muted space-y-4">
-        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 max-w-4xl mx-auto">
-          {FOOTER_LINKS.map((link) => (
-            <button
-              key={link.path}
-              type="button"
-              onClick={() => navigateTo(link.path)}
-              className="hover:text-white transition-colors"
-            >
-              {link.label}
-            </button>
-          ))}
-        </div>
-        <div className="text-[11px] text-slate-500 space-y-1">
-          <div>
-            {BUSINESS_CONFIG.brandName} · Support: {BUSINESS_CONFIG.supportEmail}
+            <div className="md:col-span-4">
+              <div className="text-sm font-medium mb-3" style={{ color: 'var(--color-ink)' }}>
+                Company &amp; policies
+              </div>
+              <ul className="grid grid-cols-2 gap-y-2 gap-x-4 text-sm" style={{ color: 'var(--color-muted)' }}>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleNavLegal('/pricing')}
+                    className="hover:text-[var(--color-ink)] transition-colors cursor-pointer"
+                  >
+                    Pricing
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleNavLegal('/about')}
+                    className="hover:text-[var(--color-ink)] transition-colors cursor-pointer"
+                  >
+                    About us
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleNavLegal('/contact')}
+                    className="hover:text-[var(--color-ink)] transition-colors cursor-pointer"
+                  >
+                    Contact
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleNavLegal('/privacy')}
+                    className="hover:text-[var(--color-ink)] transition-colors cursor-pointer"
+                  >
+                    Privacy policy
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleNavLegal('/terms')}
+                    className="hover:text-[var(--color-ink)] transition-colors cursor-pointer"
+                  >
+                    Terms
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleNavLegal('/refund-policy')}
+                    className="hover:text-[var(--color-ink)] transition-colors cursor-pointer"
+                  >
+                    Refund policy
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleNavLegal('/shipping-policy')}
+                    className="hover:text-[var(--color-ink)] transition-colors cursor-pointer"
+                  >
+                    Digital delivery
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            <div className="md:col-span-3 text-sm space-y-1.5" style={{ color: 'var(--color-muted)' }}>
+              <div className="font-medium mb-2" style={{ color: 'var(--color-ink)' }}>
+                Support
+              </div>
+              <div>{BUSINESS_CONFIG.supportEmail}</div>
+              <div>{BUSINESS_CONFIG.supportPhone}</div>
+              <div>{BUSINESS_CONFIG.operationalAddress}</div>
+            </div>
           </div>
-          <div>{BUSINESS_CONFIG.operationalAddress}</div>
+
+          <div
+            className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs"
+            style={{ color: 'var(--color-muted)' }}
+          >
+            <span>Legal entity: {BUSINESS_CONFIG.legalName}</span>
+            <span>All user data isolated by authenticated Supabase policy</span>
+          </div>
         </div>
       </footer>
+
+      {/* Mobile Sticky Checkout Bar */}
+      {showStickyMobileCta && (
+        <div
+          className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t px-4 py-3 pb-safe flex items-center justify-between gap-3"
+          style={{
+            backgroundColor: 'color-mix(in oklab, var(--color-paper-2) 95%, transparent)',
+            borderColor: 'var(--color-rule)',
+          }}
+        >
+          <div>
+            <div className="font-mono text-base font-medium" style={{ color: 'var(--color-ink)' }}>
+              ₹{BUSINESS_CONFIG.priceInr} lifetime
+            </div>
+            <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
+              One-time personal license
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={scrollToPricing}
+            className="midnight-btn-primary min-h-[44px] px-5 text-sm shrink-0 cursor-pointer"
+          >
+            Get access
+          </button>
+        </div>
+      )}
     </div>
   );
 };

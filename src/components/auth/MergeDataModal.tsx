@@ -27,14 +27,14 @@ export const MergeDataModal: React.FC = () => {
     >
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-3 text-center">
-          <div className="p-3 rounded-xl bg-[#090C12] border border-white/[0.08]">
+          <div className="p-3 rounded-[4px] bg-canvas border border-[var(--color-rule)]">
             <HardDrive className="w-4 h-4 text-amber-400 mx-auto mb-1" />
             <div className="text-xs font-semibold text-white">Local Guest</div>
             <div className="text-[11px] font-mono text-muted mt-0.5">{localCount} items</div>
           </div>
-          <div className="p-3 rounded-xl bg-[#090C12] border border-white/[0.08]">
-            <Cloud className="w-4 h-4 text-cyan-400 mx-auto mb-1" />
-            <div className="text-xs font-semibold text-white">Cloud Account</div>
+          <div className="p-3 rounded-[4px] bg-canvas border border-[var(--color-rule)]">
+            <Cloud className="w-4 h-4 text-blue-400 mx-auto mb-1" />
+            <div className="text-xs font-semibold text-white">Personal Account</div>
             <div className="text-[11px] font-mono text-muted mt-0.5">{cloudCount} items</div>
           </div>
         </div>
@@ -42,7 +42,7 @@ export const MergeDataModal: React.FC = () => {
         <button
           type="button"
           onClick={() => void resolveMerge('merge')}
-          className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+          className="midnight-btn-primary w-full py-2.5 px-4 text-xs sm:text-sm flex items-center justify-center gap-2"
         >
           <GitMerge className="w-4 h-4" />
           <span>Merge Both (Recommended — Zero Data Loss)</span>
@@ -52,14 +52,14 @@ export const MergeDataModal: React.FC = () => {
           <button
             type="button"
             onClick={() => void resolveMerge('use_cloud')}
-            className="py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs text-slate-200 transition-colors"
+            className="midnight-btn-secondary py-2 text-xs text-slate-200"
           >
-            Keep Cloud Only
+            Keep Account Data Only
           </button>
           <button
             type="button"
             onClick={() => void resolveMerge('use_local')}
-            className="py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs text-slate-200 transition-colors"
+            className="midnight-btn-secondary py-2 text-xs text-slate-200"
           >
             Replace with Local
           </button>

@@ -127,7 +127,7 @@ export const CommandPalette: React.FC = () => {
       },
       {
         id: 'act-sync',
-        label: 'Sync Now to Cloud',
+        label: 'Save Progress Now',
         group: 'System',
         icon: RefreshCw,
         run: () => void syncNow(),
@@ -242,7 +242,7 @@ export const CommandPalette: React.FC = () => {
     >
       <div
         ref={containerRef}
-        className="bento-card w-full max-w-xl overflow-hidden shadow-2xl border-white/[0.14] toast-enter"
+        className="bento-card w-full max-w-xl overflow-hidden shadow-2xl border-[var(--color-rule-2)] toast-enter"
       >
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/[0.08]">
           <Search className="w-4 h-4 text-blue-400 shrink-0" />
@@ -284,8 +284,8 @@ export const CommandPalette: React.FC = () => {
                   type="button"
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => runItem(item)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-xs sm:text-sm transition-colors ${
-                    active ? 'bg-blue-600/25 text-white border border-blue-500/30' : 'text-slate-300 border border-transparent hover:bg-white/[0.04]'
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[4px] text-left text-xs sm:text-sm transition-colors ${
+                    active ? 'bg-accent/20 text-white border border-accent/40' : 'text-slate-300 border border-transparent hover:bg-white/[0.04]'
                   }`}
                 >
                   <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-blue-400' : 'text-muted'}`} />

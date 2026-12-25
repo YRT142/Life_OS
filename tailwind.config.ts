@@ -6,16 +6,17 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        sans: ['"Mona Sans"', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['"Mona Sans"', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       colors: {
-        canvas: '#090C12',
-        card: '#11151E',
-        cardHover: '#151A25',
-        accent: '#3B82F6',
-        accentGlow: '#60A5FA',
-        muted: '#8B95A5',
+        canvas: 'var(--color-paper)',
+        card: 'var(--color-paper-2)',
+        cardHover: 'var(--color-paper-3)',
+        accent: 'var(--color-accent)',
+        accentGlow: 'var(--color-focus)',
+        muted: 'var(--color-muted)',
       },
     },
   },

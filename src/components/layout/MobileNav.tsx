@@ -75,7 +75,7 @@ export const MobileNav: React.FC = () => {
                 setFabOpen(false);
                 setCommandOpen(true);
               }}
-              className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-[#11151E]/95 border border-white/[0.14] text-xs font-medium text-white shadow-xl flex items-center gap-2 backdrop-blur-xl"
+              className="min-h-[44px] px-3.5 py-2 rounded-[4px] bg-card/95 border border-[var(--color-rule-2)] text-xs font-medium text-white shadow-xl flex items-center gap-2 backdrop-blur-xl"
             >
               <Search className="w-4 h-4 text-slate-300" />
               <span>Command Palette</span>
@@ -86,7 +86,7 @@ export const MobileNav: React.FC = () => {
                 setFabOpen(false);
                 setQuickTaskOpen(true);
               }}
-              className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-[#11151E]/95 border border-blue-500/35 text-xs font-medium text-white shadow-xl flex items-center gap-2 backdrop-blur-xl"
+              className="min-h-[44px] px-3.5 py-2 rounded-[4px] bg-card/95 border border-accent/40 text-xs font-medium text-white shadow-xl flex items-center gap-2 backdrop-blur-xl"
             >
               <CheckSquare className="w-4 h-4 text-blue-400" />
               <span>Quick Task</span>
@@ -97,9 +97,9 @@ export const MobileNav: React.FC = () => {
                 setFabOpen(false);
                 setCopilotOpen(true);
               }}
-              className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-gradient-to-r from-blue-600/90 to-cyan-500/90 border border-cyan-300/40 text-xs font-semibold text-white shadow-xl flex items-center gap-2"
+              className="min-h-[44px] px-3.5 py-2 rounded-[4px] bg-accent border border-[var(--color-focus)] text-xs font-semibold text-[var(--color-accent-ink)] shadow-xl flex items-center gap-2"
             >
-              <Sparkles className="w-4 h-4 text-white" />
+              <Sparkles className="w-4 h-4 text-[var(--color-accent-ink)]" />
               <span>AI Co-Pilot</span>
             </button>
           </div>
@@ -110,10 +110,10 @@ export const MobileNav: React.FC = () => {
           onClick={() => setFabOpen((v) => !v)}
           aria-label={fabOpen ? 'Close quick actions' : 'Open quick actions'}
           className={cn(
-            'w-12 h-12 rounded-2xl flex items-center justify-center shadow-2xl border transition-all',
+            'w-12 h-12 rounded-[6px] flex items-center justify-center shadow-2xl border transition-transform',
             fabOpen
-              ? 'bg-[#11151E] border-white/20 text-white rotate-45'
-              : 'bg-gradient-to-br from-blue-600 to-cyan-500 border-cyan-300/40 text-white glow-blue'
+              ? 'bg-card border-[var(--color-rule-2)] text-white rotate-45'
+              : 'bg-accent border-[var(--color-focus)] text-[var(--color-accent-ink)]'
           )}
         >
           <Plus className="w-5 h-5" />
@@ -122,7 +122,7 @@ export const MobileNav: React.FC = () => {
 
       {/* Bottom Navigation Bar (5 crisp slots: Today, Tasks, Week, 2027, More) */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-xl bg-[#090C12]/94 border-t border-white/[0.08] px-2 pt-1.5 pb-safe"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-xl bg-canvas/94 border-t border-[var(--color-rule)] px-2 pt-1.5 pb-safe"
         aria-label="Mobile workspace navigation"
       >
         <div className="grid grid-cols-5 gap-1">
@@ -199,8 +199,8 @@ export const MobileNav: React.FC = () => {
                 className={cn(
                   'min-h-[56px] p-3.5 rounded-xl border text-left flex items-center gap-3',
                   state.activeView === 'maps'
-                    ? 'bg-blue-600/20 border-blue-500/40 text-white'
-                    : 'bg-[#090C12]/70 border-white/[0.08] text-slate-200'
+                    ? 'bg-accent/20 border-accent/45 text-white'
+                    : 'bg-canvas border-[var(--color-rule)] text-slate-200'
                 )}
               >
                 <GitFork className="w-5 h-5 text-blue-400 shrink-0" />
@@ -219,8 +219,8 @@ export const MobileNav: React.FC = () => {
                 className={cn(
                   'min-h-[56px] p-3.5 rounded-xl border text-left flex items-center gap-3',
                   state.activeView === 'me'
-                    ? 'bg-blue-600/20 border-blue-500/40 text-white'
-                    : 'bg-[#090C12]/70 border-white/[0.08] text-slate-200'
+                    ? 'bg-accent/20 border-accent/45 text-white'
+                    : 'bg-canvas border-[var(--color-rule)] text-slate-200'
                 )}
               >
                 <User className="w-5 h-5 text-emerald-400 shrink-0" />
@@ -251,7 +251,7 @@ export const MobileNav: React.FC = () => {
                   setMoreOpen(false);
                   setCommandOpen(true);
                 }}
-                className="min-h-[56px] p-3.5 rounded-xl border bg-[#090C12]/70 border-white/[0.08] text-left flex items-center gap-3 text-slate-200"
+                className="min-h-[56px] p-3.5 rounded-[4px] border bg-canvas border-[var(--color-rule)] text-left flex items-center gap-3 text-slate-200"
               >
                 <Search className="w-5 h-5 text-amber-400 shrink-0" />
                 <div>
@@ -278,7 +278,7 @@ export const MobileNav: React.FC = () => {
             value={quickTitle}
             onChange={(e) => setQuickTitle(e.target.value)}
             placeholder="What needs to get done?"
-            className="w-full bg-[#090C12] border border-white/[0.1] rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-blue-500"
+            className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-3.5 py-2.5 text-white focus:outline-none focus:border-[var(--color-focus)]"
           />
           <button
             type="submit"
