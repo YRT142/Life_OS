@@ -16,6 +16,8 @@ import {
   getCategoryBreakdown,
   getWeeklyPerformanceReview,
 } from '../../lib/analytics';
+import { RollingNumber } from '../RollingNumber';
+import { SpotlightCard } from '../SpotlightCard';
 import { cn } from '../../lib/utils';
 
 export const AnalyticsView: React.FC = () => {
@@ -82,45 +84,67 @@ export const AnalyticsView: React.FC = () => {
 
       {/* Top 4 Real-Data KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bento-card p-5">
+        <SpotlightCard tilt className="p-5">
           <div className="text-xs text-zinc-400 mb-1">Habit Consistency (7d)</div>
-          <div className="text-3xl font-bold font-mono tabular-nums text-[#22C55E]">
-            {review.habitConsistencyPct}%
+          <div className="text-3xl font-bold font-mono tabular-nums text-[#22C55E] inline-flex items-baseline">
+            <RollingNumber value={review.habitConsistencyPct} />
+            <span>%</span>
           </div>
           <div className="text-[11px] font-mono text-zinc-500 mt-1">
             {state.today.habits.length} tracked habits
           </div>
-        </div>
+        </SpotlightCard>
 
-        <div className="bento-card p-5">
+        <SpotlightCard tilt className="p-5">
           <div className="text-xs text-zinc-400 mb-1">Avg Execution Score</div>
-          <div className="text-3xl font-bold font-mono tabular-nums text-white">
-            {review.avgExecutionScore !== null ? `${review.avgExecutionScore}/10` : '—'}
+          <div className="text-3xl font-bold font-mono tabular-nums text-white inline-flex items-baseline">
+            {review.avgExecutionScore !== null ? (
+              <>
+                <RollingNumber value={review.avgExecutionScore} />
+                <span>/10</span>
+              </>
+            ) : (
+              '—'
+            )}
           </div>
           <div className="text-[11px] font-mono text-zinc-500 mt-1">
             {review.shutdownHistory.length} shutdown logs
           </div>
-        </div>
+        </SpotlightCard>
 
-        <div className="bento-card p-5">
+        <SpotlightCard tilt className="p-5">
           <div className="text-xs text-zinc-400 mb-1">Emotional Energy Wave</div>
-          <div className="text-3xl font-bold font-mono tabular-nums text-purple-400">
-            {review.avgEnergyWave !== null ? `${review.avgEnergyWave}/10` : '—'}
+          <div className="text-3xl font-bold font-mono tabular-nums text-purple-400 inline-flex items-baseline">
+            {review.avgEnergyWave !== null ? (
+              <>
+                <RollingNumber value={review.avgEnergyWave} />
+                <span>/10</span>
+              </>
+            ) : (
+              '—'
+            )}
           </div>
           <div className="text-[11px] font-mono text-zinc-500 mt-1">
             Logged in Evening Shutdown
           </div>
-        </div>
+        </SpotlightCard>
 
-        <div className="bento-card p-5">
+        <SpotlightCard tilt className="p-5">
           <div className="text-xs text-zinc-400 mb-1">Focus Time Accuracy</div>
-          <div className="text-3xl font-bold font-mono tabular-nums text-sky-400">
-            {review.timeAccuracyPct !== null ? `${review.timeAccuracyPct}%` : '—'}
+          <div className="text-3xl font-bold font-mono tabular-nums text-sky-400 inline-flex items-baseline">
+            {review.timeAccuracyPct !== null ? (
+              <>
+                <RollingNumber value={review.timeAccuracyPct} />
+                <span>%</span>
+              </>
+            ) : (
+              '—'
+            )}
           </div>
           <div className="text-[11px] font-mono text-zinc-500 mt-1">
             {review.focusTotalMinutes}m across {review.focusSessionsCount} sessions
           </div>
-        </div>
+        </SpotlightCard>
       </div>
 
       {/* Main Analytics Grid */}

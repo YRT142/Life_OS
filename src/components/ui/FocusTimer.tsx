@@ -13,6 +13,8 @@ import {
 import { useLifeOS } from '../../store/LifeOSContext';
 import { useAndroidBackButton } from '../../hooks/useAndroidBackButton';
 import { brownNoise } from '../../lib/audio';
+import { RollingNumber } from '../RollingNumber';
+import { soundEffects } from '../../utils/soundEffects';
 import { cn, createId, getTodayKey } from '../../lib/utils';
 
 interface FocusTimerProps {
@@ -20,7 +22,16 @@ interface FocusTimerProps {
 }
 
 export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
-  const { focusOpen, setFocusOpen, focusTaskTitle, focusTaskId, dispatch, showToast } = useLifeOS();
+  const {
+    focusOpen,
+    setFocusOpen,
+    focusTaskTitle,
+    focusTaskId,
+    dispatch,
+    showToast,
+    setFocusTelemetry,
+    registerTimerToggle,
+  } = useLifeOS();
 
   const [totalSec, setTotalSec] = useState(25 * 60);
   const [remainingSec, setRemainingSec] = useState(25 * 60);
@@ -38,7 +49,12 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
 
   useEffect(() => {
     onTimerUpdate(formatted, running);
-  }, [formatted, running, onTimerUpdate]);
+    setFocusTelemetry(formatted, running, noiseEnabled);
+  }, [formatted, running, noiseEnabled, onTimerUpdate, setFocusTelemetry]);
+
+  useEffect(() => {
+    registerTimerToggle(() => setRunning((r) => !r));
+  }, [registerTimerToggle]);
 
   useEffect(() => {
     if (!running) return;
@@ -53,6 +69,7 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
             taskTitle: focusTaskTitle,
             taskId: focusTaskId,
           });
+          soundEffects.playSuccessChord();
           showToast(`Focus session complete. +${loggedMins}m logged.`, 'success');
           return totalSec;
         }
@@ -190,6 +207,12 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
           </div>
 
           <div className="relative w-72 h-72 sm:w-80 sm:h-80 flex items-center justify-center">
+            {running && (
+              <div
+                aria-hidden="true"
+                className="zen-breathe pointer-events-none absolute inset-4 rounded-full bg-[#22C55E]/[0.07] blur-2xl"
+              />
+            )}
             <svg className="w-full h-full -rotate-90" viewBox="0 0 280 280">
               <circle
                 cx="140"
@@ -213,9 +236,10 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-6xl sm:text-7xl font-bold font-mono tabular-nums text-white tracking-tight">
-                {formatted}
-              </span>
+              <RollingNumber
+                value={formatted}
+                className="text-6xl sm:text-7xl font-bold text-white tracking-tight"
+              />
               <span className="text-xs font-mono text-zinc-500 mt-2">
                 {running ? 'In Flow' : 'Paused'}
               </span>
@@ -278,6 +302,17 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
             >
               {noiseEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
               <span>Brown Noise</span>
+              {noiseEnabled && (
+                <span className="flex items-end gap-[2px] h-3 ml-0.5" aria-hidden="true">
+                  {[0.7, 0.5, 0.85, 0.6].map((d, i) => (
+                    <span
+                      key={i}
+                      className="eq-bar w-[2px] h-full rounded-full bg-[#22C55E]"
+                      style={{ '--eq-dur': `${d}s`, '--eq-delay': `${i * 0.12}s` } as React.CSSProperties}
+                    />
+                  ))}
+                </span>
+              )}
             </button>
             <input
               type="range"

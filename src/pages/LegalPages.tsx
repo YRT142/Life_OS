@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, Check } from 'lucide-react';
 import { BUSINESS_CONFIG } from '../config/business';
+import { ReactiveDotBackground } from '../components/ReactiveDotBackground';
 
 export type LegalPath =
   | '/pricing'
@@ -410,14 +411,15 @@ export const LegalPages: React.FC<LegalPagesProps> = ({ path, onBuyClick }) => {
 
   return (
     <div
-      className="min-h-[100dvh] flex flex-col"
+      className="min-h-[100dvh] flex flex-col relative overflow-x-clip"
       style={{
-        backgroundColor: 'var(--color-paper)',
+        backgroundColor: 'var(--bg-landing)',
         color: 'var(--color-ink)',
       }}
     >
+      <ReactiveDotBackground variant="landing" />
       <header
-        className="border-b"
+        className="border-b relative z-10 backdrop-blur-md"
         style={{
           backgroundColor: 'var(--color-paper)',
           borderColor: 'var(--color-rule)',

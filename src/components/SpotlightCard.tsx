@@ -7,11 +7,13 @@ interface SpotlightCardProps extends React.HTMLAttributes<HTMLDivElement> {
   spotlightColor?: string;
   borderGlowColor?: string;
   liftOnHover?: boolean;
+  tilt?: boolean;
 }
 
 /**
- * High-precision dark card with pointer-tracking interior emerald sheen
- * and masked 1px edge highlight updated via CSS custom properties (zero re-renders).
+ * High-precision dark card with pointer-tracking interior emerald sheen,
+ * masked 1px edge highlight, and optional ±2.5deg desktop 3D tilt
+ * updated via DOM ref CSS custom properties (zero React re-renders).
  */
 export const SpotlightCard: React.FC<SpotlightCardProps> = ({
   children,
@@ -19,8 +21,10 @@ export const SpotlightCard: React.FC<SpotlightCardProps> = ({
   spotlightColor = 'rgba(34, 197, 94, 0.08)',
   borderGlowColor = 'rgba(34, 197, 94, 0.55)',
   liftOnHover = true,
+  tilt = false,
   onPointerMove,
   onPointerLeave,
+  style,
   ...rest
 }) => {
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -28,9 +32,20 @@ export const SpotlightCard: React.FC<SpotlightCardProps> = ({
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== 'touch' && cardRef.current) {
       const rect = cardRef.current.getBoundingClientRect();
-      cardRef.current.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
-      cardRef.current.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      cardRef.current.style.setProperty('--mouse-x', `${px}px`);
+      cardRef.current.style.setProperty('--mouse-y', `${py}px`);
       cardRef.current.style.setProperty('--spot-opacity', '1');
+
+      if (tilt && rect.width > 0 && rect.height > 0) {
+        const nx = (px / rect.width - 0.5) * 2; // -1 .. 1
+        const ny = (py / rect.height - 0.5) * 2; // -1 .. 1
+        const rx = (-ny * 2.4).toFixed(2);
+        const ry = (nx * 2.4).toFixed(2);
+        cardRef.current.style.setProperty('--tilt-rx', `${rx}deg`);
+        cardRef.current.style.setProperty('--tilt-ry', `${ry}deg`);
+      }
     }
     onPointerMove?.(e);
   };
@@ -38,6 +53,10 @@ export const SpotlightCard: React.FC<SpotlightCardProps> = ({
   const handlePointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
     if (cardRef.current) {
       cardRef.current.style.setProperty('--spot-opacity', '0');
+      if (tilt) {
+        cardRef.current.style.setProperty('--tilt-rx', '0deg');
+        cardRef.current.style.setProperty('--tilt-ry', '0deg');
+      }
     }
     onPointerLeave?.(e);
   };
@@ -52,6 +71,12 @@ export const SpotlightCard: React.FC<SpotlightCardProps> = ({
           '--mouse-x': '-999px',
           '--mouse-y': '-999px',
           '--spot-opacity': '0',
+          '--tilt-rx': '0deg',
+          '--tilt-ry': '0deg',
+          transform: tilt
+            ? 'perspective(1000px) rotateX(var(--tilt-rx)) rotateY(var(--tilt-ry))'
+            : undefined,
+          ...style,
         } as React.CSSProperties
       }
       className={cn(

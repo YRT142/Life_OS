@@ -1,0 +1,271 @@
+/**
+ * Zero-dependency Web Audio API tactile sound synthesizer & Android haptic helper.
+ * Respects a persistent mute toggle saved under `nap_lifeos_sound_muted`.
+ */
+
+const MUTE_STORAGE_KEY = 'nap_lifeos_sound_muted';
+
+type MuteListener = (muted: boolean) => void;
+
+class SoundEngine {
+  private ctx: AudioContext | null = null;
+  private muted = false;
+  private lastTickMs = 0;
+  private listeners = new Set<MuteListener>();
+
+  constructor() {
+    if (typeof window !== 'undefined') {
+      try {
+        this.muted = window.localStorage.getItem(MUTE_STORAGE_KEY) === 'true';
+      } catch {
+        this.muted = false;
+      }
+    }
+  }
+
+  public isMuted(): boolean {
+    return this.muted;
+  }
+
+  public setMuted(next: boolean): void {
+    this.muted = next;
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(MUTE_STORAGE_KEY, String(next));
+      } catch {
+        // Storage unavailable
+      }
+    }
+    this.listeners.forEach((cb) => cb(next));
+  }
+
+  public toggleMute(): boolean {
+    const next = !this.muted;
+    this.setMuted(next);
+    return next;
+  }
+
+  public subscribe(listener: MuteListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private ensureContext(): AudioContext | null {
+    if (this.muted || typeof window === 'undefined') return null;
+    try {
+      if (!this.ctx) {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtx) return null;
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === 'suspended') {
+        void this.ctx.resume();
+      }
+      return this.ctx;
+    } catch {
+      return null;
+    }
+  }
+
+  private vibrate(pattern: number | number[]): void {
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(pattern);
+      }
+    } catch {
+      // Haptics unsupported
+    }
+  }
+
+  /** Soft filtered stream + rising aqua droplet harmonics timed with pouring water jug. */
+  public playWaterPour(): void {
+    this.vibrate(14);
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+
+      // Soft filtered water stream noise
+      const len = Math.floor(ctx.sampleRate * 0.36);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        ch[i] = (Math.random() * 2 - 1) * 0.45;
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(650, now);
+      filter.frequency.exponentialRampToValueAtTime(1450, now + 0.32);
+      filter.Q.value = 2.4;
+
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.setValueAtTime(0.0001, now);
+      noiseGain.gain.exponentialRampToValueAtTime(0.055, now + 0.06);
+      noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+
+      noise.connect(filter);
+      filter.connect(noiseGain);
+      noiseGain.connect(ctx.destination);
+      noise.start(now);
+
+      // Rising aqua droplet plink harmonics
+      [
+        { t: 0.05, f0: 540, f1: 880 },
+        { t: 0.16, f0: 680, f1: 1080 },
+      ].forEach(({ t, f0, f1 }) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f0, now + t);
+        osc.frequency.exponentialRampToValueAtTime(f1, now + t + 0.09);
+        g.gain.setValueAtTime(0.0001, now + t);
+        g.gain.exponentialRampToValueAtTime(0.045, now + t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + t + 0.14);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now + t);
+        osc.stop(now + t + 0.15);
+      });
+    } catch {
+      // Ignore audio scheduling errors
+    }
+  }
+
+  /** Warm, crisp two-note marimba/glass chime on task completion. */
+  public playTaskComplete(): void {
+    this.vibrate(12);
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const notes = [
+        { freq: 523.25, offset: 0, gain: 0.055 },
+        { freq: 783.99, offset: 0.065, gain: 0.06 },
+      ];
+      notes.forEach(({ freq, offset, gain }) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + offset);
+        g.gain.setValueAtTime(0.0001, now + offset);
+        g.gain.exponentialRampToValueAtTime(gain, now + offset + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.24);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.25);
+      });
+    } catch {
+      // Ignore
+    }
+  }
+
+  /** Bright ascending harmonic triad when checking habits or extending streaks. */
+  public playHabitStreak(): void {
+    this.vibrate(15);
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      [523.25, 659.25, 783.99].forEach((freq, i) => {
+        const t = now + i * 0.055;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.045, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.24);
+      });
+    } catch {
+      // Ignore
+    }
+  }
+
+  /** Ultra-quiet 8ms mechanical watch tick for sliders and drag detents. */
+  public playMechanicalTick(): void {
+    const perfNow = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (perfNow - this.lastTickMs < 28) return;
+    this.lastTickMs = perfNow;
+
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1450, now);
+      osc.frequency.exponentialRampToValueAtTime(700, now + 0.008);
+      g.gain.setValueAtTime(0.022, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.01);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.012);
+    } catch {
+      // Ignore
+    }
+  }
+
+  /** Muted tactile detent on tab switches and pill selections. */
+  public playSoftClick(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.02);
+      g.gain.setValueAtTime(0.032, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.025);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.03);
+    } catch {
+      // Ignore
+    }
+  }
+
+  /** Calm emerald ambient chord on 100% water, focus completion, shutdown, or blueprint apply. */
+  public playSuccessChord(): void {
+    this.vibrate([18, 35, 25]);
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const chord = [523.25, 659.25, 783.99, 987.77];
+      chord.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.035);
+        g.gain.setValueAtTime(0.0001, now + i * 0.035);
+        g.gain.exponentialRampToValueAtTime(0.035, now + i * 0.035 + 0.06);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.68);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now + i * 0.035);
+        osc.stop(now + 0.7);
+      });
+    } catch {
+      // Ignore
+    }
+  }
+}
+
+export const soundEffects = new SoundEngine();

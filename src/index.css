@@ -548,6 +548,82 @@ input[type='range'].life-slider::-moz-range-thumb {
   animation: skeletonShimmer 1.5s infinite linear;
 }
 
+/* Orbiting Conic Border Beam (Pricing Card & Focused Surfaces) */
+@property --beam-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes spinBeam {
+  to {
+    --beam-angle: 360deg;
+  }
+}
+
+.pricing-orbit-beam {
+  position: relative;
+}
+
+.pricing-orbit-beam::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--beam-angle),
+    transparent 0deg,
+    transparent 285deg,
+    rgba(34, 197, 94, 0.78) 330deg,
+    rgba(74, 222, 128, 0.95) 348deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: spinBeam 6.5s linear infinite;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Calm Emerald Horizon Sweep on Evening Shutdown */
+@keyframes horizonSweep {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(120%);
+    opacity: 0;
+  }
+}
+
+.horizon-sweep {
+  animation: horizonSweep 1.15s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+/* Equalizer Bars for Focus Brown Noise */
+@keyframes eqPulse {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.eq-bar {
+  transform-origin: bottom;
+  animation: eqPulse var(--eq-dur, 0.75s) ease-in-out infinite;
+  animation-delay: var(--eq-delay, 0s);
+}
+
 /* Safe area padding for mobile bottom nav */
 .pb-safe {
   padding-bottom: max(var(--space-xs), env(safe-area-inset-bottom));
@@ -563,7 +639,10 @@ input[type='range'].life-slider::-moz-range-thumb {
   .toast-enter,
   .midnight-settle,
   .zen-breathe,
-  .skeleton-shimmer {
+  .skeleton-shimmer,
+  .horizon-sweep,
+  .eq-bar,
+  .pricing-orbit-beam::before {
     animation: none !important;
   }
   *:not(.keep-motion),

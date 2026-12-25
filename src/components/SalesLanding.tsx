@@ -6,6 +6,7 @@ import {
   useScroll,
   useSpring,
   useTransform,
+  type MotionValue,
 } from 'framer-motion';
 import {
   Activity,
@@ -30,6 +31,8 @@ import {
   Sunrise,
   Target,
   Undo2,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { BUSINESS_CONFIG } from '../config/business';
 import { startRazorpayCheckout } from '../lib/razorpay';
@@ -38,6 +41,12 @@ import { useSync } from '../store/SyncContext';
 import { useLifeOS } from '../store/LifeOSContext';
 import { LegalPath, navigateTo } from '../pages/LegalPages';
 import { SpotlightCard } from './SpotlightCard';
+import { ReactiveDotBackground } from './ReactiveDotBackground';
+import { RollingNumber } from './RollingNumber';
+import { WaterVessel } from './WaterVessel';
+import { TactileCheckbox } from './ui/TactileCheckbox';
+import { ChaosVsClaritySlider } from './ChaosVsClaritySlider';
+import { soundEffects } from '../utils/soundEffects';
 import { cn } from '../lib/utils';
 
 type PreviewTabId = 'today_water' | 'daily_rhythm' | 'tasks_drip' | 'vision_2027';
@@ -178,7 +187,7 @@ const OUTCOME_CARDS: Array<{
     items: [
       {
         heading: 'Signature 3D Animated Water Vessel',
-        detail: 'Interactive glass with dual sine waves, slosh physics, ml logs, undo, and haptics.',
+        detail: 'Interactive glass with pouring carafe physics, wave slosh, ml logs, undo, and haptics.',
       },
       {
         heading: 'Habit Streaks & Activity Rings',
@@ -348,7 +357,7 @@ const FRAMEWORK_INDEX: Array<{
     heading: 'HABITS & HEALTH',
     rows: [
       { item: 'Triple Activity Rings', source: 'Daily Pulse' },
-      { item: '3D Hydration Vessel', source: 'Wave Physics + Log' },
+      { item: '3D Hydration Vessel', source: 'Pour Physics + Log' },
       { item: 'Avoidance Streaks', source: 'Days-Since Meter' },
       { item: 'Sleep & Move Targets', source: 'Biometric Rhythm' },
     ],
@@ -399,7 +408,102 @@ const FAQ_ITEMS: Array<{ question: string; answer: string }> = [
   },
 ];
 
+const MANIFESTO_TOKENS: Array<{ text: string; emerald?: boolean }> = [
+  { text: 'Your' },
+  { text: 'brain' },
+  { text: 'is' },
+  { text: 'for' },
+  { text: 'having' },
+  { text: 'ideas,' },
+  { text: 'not' },
+  { text: 'holding' },
+  { text: '42', emerald: true },
+  { text: 'open', emerald: true },
+  { text: 'loops.', emerald: true },
+  { text: 'Close', emerald: true },
+  { text: 'every', emerald: true },
+  { text: 'loop.', emerald: true },
+  { text: 'Guard', emerald: true },
+  { text: 'your', emerald: true },
+  { text: 'energy.', emerald: true },
+  { text: 'Execute' },
+  { text: 'on' },
+  { text: 'one', emerald: true },
+  { text: 'calm', emerald: true },
+  { text: 'system.', emerald: true },
+];
+
 const CARD_EASE: [number, number, number, number] = [0.2, 0.8, 0.2, 1];
+
+const ManifestoWord: React.FC<{
+  text: string;
+  emerald?: boolean;
+  progress: MotionValue<number>;
+  start: number;
+  end: number;
+}> = ({ text, emerald, progress, start, end }) => {
+  const prefersReducedMotion = useReducedMotion();
+  const targetColor = emerald ? '#22C55E' : '#FAFAFA';
+  const color = useTransform(progress, [start, end], ['#2E3330', targetColor]);
+
+  if (prefersReducedMotion) {
+    return (
+      <>
+        <span className="inline-block" style={{ color: targetColor }}>
+          {text}
+        </span>{' '}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <motion.span className="inline-block" style={{ color }}>
+        {text}
+      </motion.span>{' '}
+    </>
+  );
+};
+
+const KineticManifesto: React.FC = () => {
+  const containerRef = useRef<HTMLElement | null>(null);
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ['start 85%', 'end 45%'],
+  });
+
+  const total = MANIFESTO_TOKENS.length;
+
+  return (
+    <section
+      ref={containerRef}
+      id="manifesto"
+      className="relative py-20 sm:py-28 px-4 sm:px-8 border-t border-white/[0.06]"
+    >
+      <div className="max-w-4xl mx-auto text-center space-y-5">
+        <div className="text-xs font-mono uppercase tracking-widest text-zinc-500">
+          WHY ONE SYSTEM CHANGES EVERYTHING
+        </div>
+        <p className="obsidian-display text-2xl sm:text-4xl lg:text-[2.75rem] leading-[1.22] tracking-tight">
+          {MANIFESTO_TOKENS.map((tok, i) => {
+            const start = (i / total) * 0.78;
+            const end = start + 0.18;
+            return (
+              <ManifestoWord
+                key={`${tok.text}-${i}`}
+                text={tok.text}
+                emerald={tok.emerald}
+                progress={scrollYProgress}
+                start={start}
+                end={Math.min(1, end)}
+              />
+            );
+          })}
+        </p>
+      </div>
+    </section>
+  );
+};
 
 const CountUpMetric: React.FC<{ card: MetricCardItem }> = ({ card }) => {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -450,7 +554,6 @@ const CascadingLoopRow: React.FC<{ loop: CascadingLoopItem }> = ({ loop }) => {
 
   return (
     <div ref={rowRef} className="relative">
-      {/* Node circle seated squarely on the vertical spine */}
       <motion.span
         aria-hidden="true"
         animate={prefersReducedMotion ? undefined : { scale: isActive ? 1.15 : 1 }}
@@ -508,7 +611,8 @@ export const SalesLanding: React.FC = () => {
   // Interactive Showcase Frame State (zero persistence needed)
   const [previewTab, setPreviewTab] = useState<PreviewTabId>('today_water');
   const [demoWaterGlasses, setDemoWaterGlasses] = useState(5);
-  const [sloshKey, setSloshKey] = useState(0);
+  const [demoPourNonce, setDemoPourNonce] = useState(0);
+  const [muted, setMuted] = useState(() => soundEffects.isMuted());
   const [demoHabits, setDemoHabits] = useState([
     { id: 'dh1', label: 'Deep Work 90m (Morning)', done: true },
     { id: 'dh2', label: 'Strength & Mobility 45m', done: true },
@@ -571,6 +675,7 @@ export const SalesLanding: React.FC = () => {
 
   useEffect(() => {
     trackPageView();
+    return soundEffects.subscribe(setMuted);
   }, []);
 
   useEffect(() => {
@@ -604,6 +709,7 @@ export const SalesLanding: React.FC = () => {
   }, [demoTimerRunning]);
 
   const scrollToPricing = () => {
+    soundEffects.playSoftClick();
     pricingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     window.setTimeout(() => {
       emailInputRef.current?.focus({ preventScroll: true });
@@ -611,6 +717,7 @@ export const SalesLanding: React.FC = () => {
   };
 
   const scrollToPreview = () => {
+    soundEffects.playSoftClick();
     previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -637,13 +744,13 @@ export const SalesLanding: React.FC = () => {
 
     const activatedEmail = res.email ?? trimmed;
     setPaidEmail(activatedEmail);
+    soundEffects.playSuccessChord();
     showToast(`License activated for ${activatedEmail}. Sign in to open Life OS.`, 'success');
   };
 
   // Water glass math
   const waterGoal = 8;
   const waterRatio = Math.min(1, demoWaterGlasses / waterGoal);
-  const liquidTopY = 122 - Math.round(waterRatio * 98);
   const habitsDoneCount = demoHabits.filter((h) => h.done).length;
   const habitPct = Math.round((habitsDoneCount / demoHabits.length) * 100);
   const waterPct = Math.round(waterRatio * 100);
@@ -662,6 +769,9 @@ export const SalesLanding: React.FC = () => {
 
   return (
     <div className="obsidian-landing-canvas min-h-[100dvh] flex flex-col overflow-x-clip">
+      {/* Global Cursor-Reactive HiDPI Obsidian Dot-Matrix Canvas */}
+      <ReactiveDotBackground variant="landing" />
+
       {/* Top 2px Scroll Progress Hairline */}
       <motion.div
         aria-hidden="true"
@@ -669,20 +779,14 @@ export const SalesLanding: React.FC = () => {
         className="fixed top-0 left-0 right-0 h-[2px] origin-left bg-gradient-to-r from-[#22C55E]/40 via-[#22C55E] to-[#4ADE80] pointer-events-none z-50"
       />
 
-      {/* Subtle Masked Dot-Matrix Background Layer */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 h-[820px] obsidian-dot-grid z-0"
-      />
-
       {/* SECTION 1 — Minimal Sticky Top Nav */}
       <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#070908]/90 backdrop-blur-md">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
-          <a href="#top" className="flex items-center gap-2.5 shrink-0">
-            <div className="w-8 h-8 rounded-lg bg-[#22C55E] flex items-center justify-center">
-              <Layers className="w-4 h-4 text-[#05120A]" />
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
+          <a href="#top" className="flex items-center gap-2 shrink-0 min-w-0">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#22C55E] flex items-center justify-center shrink-0">
+              <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#05120A]" />
             </div>
-            <span className="text-sm sm:text-base font-bold tracking-tight text-white">
+            <span className="text-[13px] sm:text-base font-bold tracking-tight text-white truncate">
               Not Another Planner
             </span>
           </a>
@@ -705,21 +809,24 @@ export const SalesLanding: React.FC = () => {
             </a>
           </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={() => setAuthModalOpen(true)}
-              className="obsidian-btn-secondary h-9 px-4 text-xs sm:text-sm whitespace-nowrap cursor-pointer"
+              onClick={() => {
+                soundEffects.playSoftClick();
+                setAuthModalOpen(true);
+              }}
+              className="obsidian-btn-secondary h-8 sm:h-9 px-3 sm:px-4 text-xs sm:text-sm whitespace-nowrap cursor-pointer"
             >
               Sign In
             </button>
             <button
               type="button"
               onClick={scrollToPricing}
-              className="obsidian-btn-primary h-9 px-4 text-xs sm:text-sm inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="obsidian-btn-primary h-8 sm:h-9 px-3 sm:px-4 text-xs sm:text-sm inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <span>Get Life OS</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5 hidden sm:inline" />
             </button>
           </div>
         </div>
@@ -788,7 +895,7 @@ export const SalesLanding: React.FC = () => {
             >
               <div className="space-y-1 text-right pr-2">
                 <div className="text-[11px] font-mono text-white leading-tight">
-                  Tap +250ml live
+                  Tap +250ml pour
                 </div>
                 <svg viewBox="0 0 96 42" className="w-24 h-10 ml-auto text-white/85" fill="none">
                   <motion.path
@@ -932,11 +1039,24 @@ export const SalesLanding: React.FC = () => {
                 }
                 className="max-w-5xl mx-auto rounded-2xl bg-[#0E1110] border emerald-frame-glow overflow-hidden will-change-transform"
               >
-                {/* Frame Bar + 4 Preview Tabs */}
+                {/* Frame Bar + Sound Toggle + 4 Preview Tabs */}
                 <div className="px-4 sm:px-6 py-3 border-b border-white/[0.08] bg-[#0A0C0B] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
-                    <span className="w-2 h-2 rounded-full bg-[#22C55E]" />
-                    <span>Interactive Life OS Sandbox — Zero login needed</span>
+                  <div className="flex items-center justify-between sm:justify-start gap-3">
+                    <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
+                      <span className="w-2 h-2 rounded-full bg-[#22C55E]" />
+                      <span>Interactive Life OS Sandbox — Zero login needed</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextMuted = soundEffects.toggleMute();
+                        if (!nextMuted) soundEffects.playSoftClick();
+                      }}
+                      aria-label={muted ? 'Unmute interactive sound effects' : 'Mute interactive sound effects'}
+                      className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                    >
+                      {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5 text-[#22C55E]" />}
+                    </button>
                   </div>
 
                   <div
@@ -959,7 +1079,10 @@ export const SalesLanding: React.FC = () => {
                           type="button"
                           role="tab"
                           aria-selected={active}
-                          onClick={() => setPreviewTab(tab.id)}
+                          onClick={() => {
+                            soundEffects.playSoftClick();
+                            setPreviewTab(tab.id);
+                          }}
                           className={cn(
                             'px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer',
                             active
@@ -978,7 +1101,7 @@ export const SalesLanding: React.FC = () => {
                 <div className="p-5 sm:p-8 min-h-[380px]">
                   {previewTab === 'today_water' && (
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-                      {/* Activity Rings & Habit Toggles */}
+                      {/* Activity Rings & Tactile Habit Checkboxes */}
                       <div className="md:col-span-7 space-y-5">
                         <div className="flex flex-col sm:flex-row items-center gap-6 p-5 rounded-xl bg-[#0A0C0B] border border-white/[0.08]">
                           <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
@@ -1011,7 +1134,10 @@ export const SalesLanding: React.FC = () => {
                               />
                             </svg>
                             <div className="absolute inset-0 flex flex-col items-center justify-center">
-                              <span className="font-mono text-lg font-bold text-white">{pulseScore}%</span>
+                              <span className="font-mono text-lg font-bold text-white inline-flex items-baseline">
+                                <RollingNumber value={pulseScore} />
+                                <span>%</span>
+                              </span>
                               <span className="text-[10px] text-zinc-500">Pulse</span>
                             </div>
                           </div>
@@ -1019,44 +1145,48 @@ export const SalesLanding: React.FC = () => {
                           <div className="flex-1 w-full space-y-2">
                             <div className="flex items-center justify-between text-xs mb-1">
                               <span className="font-semibold text-white">Today Habits</span>
-                              <span className="font-mono text-[#22C55E]">{habitsDoneCount}/{demoHabits.length}</span>
+                              <span className="font-mono text-[#22C55E]">
+                                {habitsDoneCount}/{demoHabits.length}
+                              </span>
                             </div>
                             {demoHabits.map((h) => (
-                              <button
+                              <div
                                 key={h.id}
-                                type="button"
-                                onClick={() =>
-                                  setDemoHabits((prev) =>
-                                    prev.map((x) => (x.id === h.id ? { ...x, done: !x.done } : x))
-                                  )
-                                }
-                                className="w-full flex items-center gap-2.5 p-2 rounded-lg bg-[#0E1110] border border-white/[0.06] hover:border-white/[0.15] text-left transition-colors cursor-pointer"
+                                className="w-full flex items-center gap-2.5 p-2 rounded-lg bg-[#0E1110] border border-white/[0.06] hover:border-white/[0.15] text-left transition-colors"
                               >
-                                <span
-                                  className={cn(
-                                    'w-4 h-4 rounded border flex items-center justify-center shrink-0',
-                                    h.done
-                                      ? 'bg-[#22C55E] border-[#22C55E] text-[#05120A]'
-                                      : 'border-white/25'
-                                  )}
-                                >
-                                  {h.done && <Check className="w-3 h-3 stroke-[3]" />}
-                                </span>
+                                <TactileCheckbox
+                                  variant="habit"
+                                  checked={h.done}
+                                  ariaLabel={`Toggle demo habit ${h.label}`}
+                                  onToggle={() =>
+                                    setDemoHabits((prev) =>
+                                      prev.map((x) => (x.id === h.id ? { ...x, done: !x.done } : x))
+                                    )
+                                  }
+                                />
                                 <span className={cn('text-xs', h.done ? 'text-white' : 'text-zinc-400')}>
                                   {h.label}
                                 </span>
-                              </button>
+                              </div>
                             ))}
                           </div>
                         </div>
 
                         <div className="grid grid-cols-3 gap-3 text-center">
                           <div className="p-3 rounded-xl bg-[#0A0C0B] border border-white/[0.08]">
-                            <div className="font-mono text-sm font-bold text-[#22C55E]">{habitPct}%</div>
+                            <div className="font-mono text-sm font-bold text-[#22C55E] flex justify-center">
+                              <RollingNumber value={habitPct} />%
+                            </div>
                             <div className="text-[11px] text-zinc-500">Habits</div>
                           </div>
                           <div className="p-3 rounded-xl bg-[#0A0C0B] border border-white/[0.08]">
-                            <div className="font-mono text-sm font-bold text-sky-400">{demoWaterGlasses * 250} ml</div>
+                            <div className="font-mono text-sm font-bold text-sky-400 flex justify-center gap-1">
+                              <RollingNumber
+                                value={demoWaterGlasses * 250}
+                                format={(n) => n.toLocaleString()}
+                              />
+                              <span>ml</span>
+                            </div>
                             <div className="text-[11px] text-zinc-500">Hydration</div>
                           </div>
                           <div className="p-3 rounded-xl bg-[#0A0C0B] border border-white/[0.08]">
@@ -1066,74 +1196,32 @@ export const SalesLanding: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Signature Live 3D SVG Water Vessel */}
-                      <div className="md:col-span-5 p-5 rounded-xl bg-[#0A0C0B] border border-white/[0.08] flex flex-col items-center justify-between gap-4">
+                      {/* Signature Pouring Water Carafe + 3D SVG Liquid Vessel */}
+                      <div className="md:col-span-5 p-5 rounded-xl bg-[#0A0C0B] border border-white/[0.08] flex flex-col items-center justify-between gap-3">
                         <div className="w-full flex items-center justify-between">
                           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
                             <Droplets className="w-4 h-4 text-sky-400" />
                             <span>Hydration Vessel</span>
                           </span>
-                          <span className="font-mono text-xs font-bold text-sky-400">
-                            {demoWaterGlasses} / {waterGoal} glasses
+                          <span className="font-mono text-xs font-bold text-sky-400 inline-flex items-center gap-1">
+                            <RollingNumber value={demoWaterGlasses} />
+                            <span>/ {waterGoal} glasses</span>
                           </span>
                         </div>
 
-                        <div key={sloshKey} className={sloshKey > 0 ? 'water-slosh' : ''}>
-                          <svg width="104" height="136" viewBox="0 0 104 136" aria-label="Interactive 3D Water Glass">
-                            <defs>
-                              <clipPath id="landing-3d-clip">
-                                <path d="M16 18 L88 18 L77 118 Q76 123 69 123 L35 123 Q28 123 27 118 Z" />
-                              </clipPath>
-                              <linearGradient id="landing-water-front" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.92" />
-                                <stop offset="100%" stopColor="#0369A1" stopOpacity="0.98" />
-                              </linearGradient>
-                              <linearGradient id="landing-water-back" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stopColor="#67E8F9" stopOpacity="0.55" />
-                                <stop offset="100%" stopColor="#0284C7" stopOpacity="0.65" />
-                              </linearGradient>
-                            </defs>
-                            <ellipse cx="52" cy="18" rx="36" ry="6" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.16)" strokeWidth="1.2" />
-                            <g clipPath="url(#landing-3d-clip)">
-                              {waterRatio > 0 && (
-                                <g
-                                  style={{
-                                    transform: `translateY(${liquidTopY}px)`,
-                                    transition: 'transform 0.55s cubic-bezier(0.34, 1.4, 0.64, 1)',
-                                  }}
-                                >
-                                  <path
-                                    className="wave-layer-2"
-                                    d="M -120 0 Q -90 -6 -60 0 T 0 0 T 60 0 T 120 0 T 180 0 T 240 0 V 140 H -120 Z"
-                                    fill="url(#landing-water-back)"
-                                  />
-                                  <path
-                                    className="wave-layer-1"
-                                    d="M -120 2 Q -90 8 -60 2 T 0 2 T 60 2 T 120 2 T 180 2 T 240 2 V 140 H -120 Z"
-                                    fill="url(#landing-water-front)"
-                                  />
-                                </g>
-                              )}
-                              {waterRatio > 0.1 && (
-                                <>
-                                  <circle cx="38" cy="118" r="2.2" fill="rgba(224,242,254,0.6)" className="water-bubble" style={{ '--dur': '3.4s' } as React.CSSProperties} />
-                                  <circle cx="64" cy="117" r="2" fill="rgba(186,230,253,0.5)" className="water-bubble" style={{ '--dur': '2.8s', '--delay': '1s' } as React.CSSProperties} />
-                                </>
-                              )}
-                            </g>
-                            <path d="M16 18 L88 18 L77 118 Q76 123 69 123 L35 123 Q28 123 27 118 Z" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="1.6" />
-                            <text x="52" y="78" textAnchor="middle" className="font-mono font-bold" fontSize="14" fill="#ffffff">
-                              {waterPct}%
-                            </text>
-                          </svg>
-                        </div>
+                        <WaterVessel
+                          current={demoWaterGlasses}
+                          goal={waterGoal}
+                          mlPerGlass={250}
+                          compact
+                          pourTrigger={demoPourNonce}
+                        />
 
                         <div className="flex items-center gap-2 w-full">
                           <button
                             type="button"
                             onClick={() => {
                               setDemoWaterGlasses((v) => Math.max(0, v - 1));
-                              setSloshKey((k) => k + 1);
                             }}
                             className="app-btn-secondary min-h-[42px] px-3 text-xs font-mono cursor-pointer"
                             aria-label="Decrease demo water"
@@ -1144,9 +1232,9 @@ export const SalesLanding: React.FC = () => {
                             type="button"
                             onClick={() => {
                               setDemoWaterGlasses((v) => Math.min(12, v + 1));
-                              setSloshKey((k) => k + 1);
+                              setDemoPourNonce((n) => n + 1);
                             }}
-                            className="min-h-[42px] flex-1 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-200 font-mono text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                            className="min-h-[42px] flex-1 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-200 font-mono text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors active:scale-[0.98] cursor-pointer"
                           >
                             <Plus className="w-4 h-4" />
                             <span>+250ml</span>
@@ -1170,7 +1258,10 @@ export const SalesLanding: React.FC = () => {
                             <button
                               key={s.id}
                               type="button"
-                              onClick={() => setDemoRhythm(s.id)}
+                              onClick={() => {
+                                soundEffects.playSoftClick();
+                                setDemoRhythm(s.id);
+                              }}
                               className={cn(
                                 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer',
                                 demoRhythm === s.id
@@ -1225,13 +1316,18 @@ export const SalesLanding: React.FC = () => {
                             </div>
                           </div>
                           <div className="flex items-center gap-4">
-                            <div className="font-mono text-4xl font-bold text-white tabular-nums">
-                              {String(Math.floor(demoTimerSec / 60)).padStart(2, '0')}:
-                              {String(demoTimerSec % 60).padStart(2, '0')}
-                            </div>
+                            <RollingNumber
+                              value={`${String(Math.floor(demoTimerSec / 60)).padStart(2, '0')}:${String(
+                                demoTimerSec % 60
+                              ).padStart(2, '0')}`}
+                              className="text-4xl font-bold text-white"
+                            />
                             <button
                               type="button"
-                              onClick={() => setDemoTimerRunning((r) => !r)}
+                              onClick={() => {
+                                soundEffects.playSoftClick();
+                                setDemoTimerRunning((r) => !r);
+                              }}
                               className="obsidian-btn-primary px-5 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
                             >
                               {demoTimerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
@@ -1253,7 +1349,10 @@ export const SalesLanding: React.FC = () => {
                                 </span>
                                 <button
                                   type="button"
-                                  onClick={() => setDemoPushedCount((c) => c + 1)}
+                                  onClick={() => {
+                                    soundEffects.playSoftClick();
+                                    setDemoPushedCount((c) => c + 1);
+                                  }}
                                   className="px-2 py-1 rounded bg-white/[0.06] text-[11px] text-zinc-200 cursor-pointer"
                                 >
                                   Push Tomorrow
@@ -1339,8 +1438,13 @@ export const SalesLanding: React.FC = () => {
                               strokeWidth="1"
                             />
                           ))}
-                          <polygon
-                            points={wheelPoints}
+                          <motion.polygon
+                            animate={{ points: wheelPoints }}
+                            transition={
+                              prefersReducedMotion
+                                ? { duration: 0.01 }
+                                : { type: 'spring', stiffness: 220, damping: 24 }
+                            }
                             fill="rgba(34,197,94,0.22)"
                             stroke="#22C55E"
                             strokeWidth="2"
@@ -1359,12 +1463,13 @@ export const SalesLanding: React.FC = () => {
                               min={1}
                               max={10}
                               value={demoWheel[k]}
-                              onChange={(e) =>
+                              onChange={(e) => {
+                                soundEffects.playMechanicalTick();
                                 setDemoWheel((prev) => ({
                                   ...prev,
                                   [k]: Number(e.target.value),
-                                }))
-                              }
+                                }));
+                              }}
                               aria-label={`${k} score slider`}
                               className="life-slider w-full"
                             />
@@ -1380,7 +1485,7 @@ export const SalesLanding: React.FC = () => {
             {/* Mobile Callout Pills (< lg) */}
             <div className="lg:hidden grid grid-cols-2 gap-2 mt-4 max-w-md mx-auto">
               {[
-                'Tap +250ml live',
+                'Tap +250ml pour',
                 'Real Activity Rings',
                 'Startup to Shutdown loop',
                 '4 interactive views',
@@ -1395,6 +1500,9 @@ export const SalesLanding: React.FC = () => {
             </div>
           </div>
         </section>
+
+        {/* SECTION 3.5 — Apple-Style Scroll-Driven Kinetic Manifesto */}
+        <KineticManifesto />
 
         {/* SECTION 4 — Author Framework Authority Strip & 4 Honest Metric Cards */}
         <section id="frameworks" className="border-t border-white/[0.08] py-16">
@@ -1421,7 +1529,7 @@ export const SalesLanding: React.FC = () => {
                   viewport={{ once: true, amount: 0.12 }}
                   transition={{ duration: 0.44, delay: idx * 0.07, ease: CARD_EASE }}
                 >
-                  <SpotlightCard className="p-6 rounded-2xl bg-[#0E1110] border border-white/[0.08] h-full">
+                  <SpotlightCard tilt className="p-6 rounded-2xl bg-[#0E1110] border border-white/[0.08] h-full">
                     <div className="space-y-1.5">
                       <CountUpMetric card={card} />
                       <div className="text-sm font-semibold text-white">{card.title}</div>
@@ -1434,7 +1542,7 @@ export const SalesLanding: React.FC = () => {
           </div>
         </section>
 
-        {/* SECTION 5 — Agitation Grid ("Sound Familiar?") + Bridge Banner */}
+        {/* SECTION 5 — Agitation Grid + Interactive Chaos vs Clarity Drag-Reveal Slider */}
         <section className="border-t border-white/[0.08] py-16 sm:py-24">
           <div className="max-w-6xl mx-auto px-4 sm:px-8 space-y-12">
             <div className="text-center space-y-3">
@@ -1458,7 +1566,7 @@ export const SalesLanding: React.FC = () => {
                     viewport={{ once: true, amount: 0.12 }}
                     transition={{ duration: 0.44, delay: idx * 0.07, ease: CARD_EASE }}
                   >
-                    <SpotlightCard className="p-6 rounded-2xl bg-[#0E1110] border border-white/[0.08] h-full">
+                    <SpotlightCard tilt className="p-6 rounded-2xl bg-[#0E1110] border border-white/[0.08] h-full">
                       <div className="space-y-3">
                         <div className="w-10 h-10 rounded-xl bg-[#22C55E]/10 border border-[#22C55E]/30 flex items-center justify-center">
                           <Icon className="w-5 h-5 text-[#22C55E]" />
@@ -1472,27 +1580,32 @@ export const SalesLanding: React.FC = () => {
               })}
             </div>
 
+            {/* Interactive Chaos vs Life OS Comparison Drag-Reveal */}
             <motion.div
               initial={prefersReducedMotion ? false : { opacity: 0, y: 28 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.12 }}
               transition={{ duration: 0.44, ease: CARD_EASE }}
-              className="max-w-3xl mx-auto p-7 sm:p-10 rounded-2xl bg-[#0E1110] border border-white/[0.12] text-center space-y-5"
+              className="max-w-4xl mx-auto p-6 sm:p-8 rounded-2xl bg-[#0E1110] border border-white/[0.12] space-y-6"
             >
-              <p className="text-lg sm:text-xl font-medium text-white leading-snug">
-                The solution isn&apos;t another clunky template or five separate apps.{' '}
-                <span className="text-[#22C55E] font-semibold">
-                  It&apos;s a fast, self-contained operating system built on real productivity science.
-                </span>
-              </p>
-              <button
-                type="button"
-                onClick={scrollToPricing}
-                className="obsidian-btn-primary min-h-[46px] px-7 text-sm inline-flex items-center gap-2 cursor-pointer"
-              >
-                <span>Get Life OS Now</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+              <ChaosVsClaritySlider />
+
+              <div className="text-center space-y-4 pt-2 border-t border-white/[0.08]">
+                <p className="text-base sm:text-lg font-medium text-white leading-snug max-w-2xl mx-auto">
+                  The solution isn&apos;t another clunky template or five separate apps.{' '}
+                  <span className="text-[#22C55E] font-semibold">
+                    It&apos;s a fast, self-contained operating system built on real productivity science.
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  onClick={scrollToPricing}
+                  className="obsidian-btn-primary min-h-[46px] px-7 text-sm inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <span>Get Life OS Now</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
             </motion.div>
           </div>
         </section>
@@ -1520,7 +1633,7 @@ export const SalesLanding: React.FC = () => {
                     viewport={{ once: true, amount: 0.12 }}
                     transition={{ duration: 0.44, delay: idx * 0.07, ease: CARD_EASE }}
                   >
-                    <SpotlightCard className="p-7 rounded-2xl bg-[#0E1110] border border-white/[0.08] h-full">
+                    <SpotlightCard tilt className="p-7 rounded-2xl bg-[#0E1110] border border-white/[0.08] h-full">
                       <div className="flex flex-col space-y-5">
                         <div className="flex items-center gap-3 pb-4 border-b border-white/[0.08]">
                           <div className="w-9 h-9 rounded-xl bg-[#22C55E]/10 border border-[#22C55E]/30 flex items-center justify-center shrink-0">
@@ -1634,7 +1747,7 @@ export const SalesLanding: React.FC = () => {
                   viewport={{ once: true, amount: 0.12 }}
                   transition={{ duration: 0.44, delay: idx * 0.07, ease: CARD_EASE }}
                 >
-                  <SpotlightCard className="p-6 rounded-2xl bg-[#0E1110] border border-white/[0.08] h-full">
+                  <SpotlightCard tilt className="p-6 rounded-2xl bg-[#0E1110] border border-white/[0.08] h-full">
                     <div className="space-y-4">
                       <div className="text-xs font-mono uppercase tracking-wider text-[#22C55E] font-semibold">
                         {group.heading}
@@ -1686,7 +1799,7 @@ export const SalesLanding: React.FC = () => {
           </div>
         </section>
 
-        {/* SECTION 9 — Lifetime Offer Card (#pricing) & FAQ */}
+        {/* SECTION 9 — Lifetime Offer Card (#pricing) with Orbiting Conic Beam & FAQ */}
         <section id="pricing" ref={pricingRef} className="border-t border-white/[0.08] py-16 sm:py-24">
           <div className="max-w-4xl mx-auto px-4 sm:px-8 space-y-14">
             <motion.div
@@ -1694,12 +1807,13 @@ export const SalesLanding: React.FC = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.12 }}
               transition={{ duration: 0.48, ease: CARD_EASE }}
+              className="pricing-orbit-beam rounded-2xl"
             >
               <SpotlightCard
                 spotlightColor="rgba(34, 197, 94, 0.09)"
                 borderGlowColor="rgba(34, 197, 94, 0.65)"
                 liftOnHover={false}
-                className="p-7 sm:p-10 rounded-2xl bg-[#0E1110] border border-white/[0.1] hover:border-[#22C55E]/30 transition-colors"
+                className="p-7 sm:p-10 rounded-2xl bg-[#0E1110] border border-white/[0.1] hover:border-[#22C55E]/35 transition-colors"
               >
                 {/* Pointer-Reactive Emerald Top Beam */}
                 <div
@@ -1870,7 +1984,10 @@ export const SalesLanding: React.FC = () => {
                       <button
                         type="button"
                         aria-expanded={isOpen}
-                        onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                        onClick={() => {
+                          soundEffects.playSoftClick();
+                          setOpenFaqIndex(isOpen ? null : idx);
+                        }}
                         className="w-full py-5 flex items-center justify-between gap-4 text-left cursor-pointer"
                       >
                         <span className="text-sm sm:text-base font-medium text-white">

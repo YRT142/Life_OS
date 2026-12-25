@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertTriangle,
   Bot,
@@ -27,6 +28,8 @@ import { useSync } from '../store/SyncContext';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { useAndroidBackButton } from '../hooks/useAndroidBackButton';
 import { BlueprintImporter } from './BlueprintImporter';
+import { AICoreOrb, type AICoreStatus } from './AICoreOrb';
+import { soundEffects } from '../utils/soundEffects';
 import { cn, createId, getTodayKey } from '../lib/utils';
 
 interface ChatTurn {
@@ -61,6 +64,12 @@ interface SpeechRecognitionLike {
   stop: () => void;
 }
 
+const QUICK_SHUFFLE_CHIPS = [
+  'Low energy today — lighten my schedule',
+  'Push unfinished tasks to tomorrow',
+  'Block 2h deep work now',
+] as const;
+
 const EXAMPLE_CHIPS = [
   'Plan my college + gym + projects day',
   'Rebalance my remaining evening',
@@ -87,8 +96,10 @@ export const AICopilot: React.FC = () => {
     setCopilotTab,
     copilotDraft,
     setCopilotDraft,
+    setCopilotStatus,
   } = useLifeOS();
 
+  const prefersReducedMotion = useReducedMotion();
   const drawerRef = useRef<HTMLDivElement>(null);
   const scrollEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -96,6 +107,7 @@ export const AICopilot: React.FC = () => {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
+  const [speechPulse, setSpeechPulse] = useState(0);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
 
   // Approval card state for the latest structured AI response
@@ -133,6 +145,17 @@ export const AICopilot: React.FC = () => {
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [turns, loading]);
+
+  const orbStatus: AICoreStatus = useMemo(() => {
+    if (listening) return 'listening';
+    if (loading) return 'thinking';
+    if (turns.some((t) => t.role === 'assistant' && t.data)) return 'ready';
+    return 'idle';
+  }, [listening, loading, turns]);
+
+  useEffect(() => {
+    setCopilotStatus(orbStatus);
+  }, [orbStatus, setCopilotStatus]);
 
   // Latest assistant turn that has structured plan data
   const latestDataTurn = useMemo(() => {
@@ -301,6 +324,7 @@ export const AICopilot: React.FC = () => {
       for (let i = 0; i < ev.results.length; i++) {
         combined += ev.results[i][0].transcript;
       }
+      setSpeechPulse((p) => p + 1);
       setInput(baseText ? `${baseText} ${combined.trim()}` : combined.trim());
     };
     rec.onerror = () => setListening(false);
@@ -345,6 +369,7 @@ export const AICopilot: React.FC = () => {
     if (chosenTasks.length) summaryParts.push(`${chosenTasks.length} tasks`);
     if (chosenTop3?.length) summaryParts.push('Top 3');
 
+    soundEffects.playSuccessChord();
     showToast(`Applied ${summaryParts.join(', ')} to Life OS`, 'success', {
       actionLabel: 'Undo',
       onAction: () => {
@@ -372,24 +397,9 @@ export const AICopilot: React.FC = () => {
         ref={drawerRef}
         className="w-full max-w-xl h-[92dvh] sm:h-[100dvh] rounded-t-xl sm:rounded-none bg-canvas border-t sm:border-t-0 sm:border-l border-[var(--color-rule-2)] shadow-2xl flex flex-col toast-enter pb-safe"
       >
-        {/* Drawer Header */}
-        <div className="px-5 py-4 border-b border-[var(--color-rule)] flex items-center justify-between gap-3 bg-card">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-[4px] bg-accent/20 border border-accent/40 flex items-center justify-center">
-              <Bot className="w-4 h-4 text-[var(--color-accent)]" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-bold text-white">AI Life Co-Pilot</h2>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/30 text-blue-300">
-                  Ctrl+J
-                </span>
-              </div>
-              <p className="text-[11px] text-muted">
-                Auto-sorts messy dumps &amp; reality-checks your day
-              </p>
-            </div>
-          </div>
+        {/* Drawer Header with Alive AI Core Orb */}
+        <div className="px-5 py-3.5 border-b border-[var(--color-rule)] flex items-center justify-between gap-3 bg-card">
+          <AICoreOrb status={orbStatus} speechPulse={speechPulse} size={52} />
 
           <div className="flex items-center gap-1.5">
             {copilotTab === 'daily' && turns.length > 0 && (
@@ -517,9 +527,14 @@ export const AICopilot: React.FC = () => {
             </div>
           )}
 
-          {/* Interactive Preview & Approval Card */}
+          {/* Interactive Preview & Approval Card with Kinetic Cascade */}
           {data && activePlan && !loading && (
-            <div className="bento-card p-4 space-y-4 border-blue-500/30">
+            <motion.div
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ staggerChildren: 0.04, duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
+              className="bento-card p-4 space-y-4 border-[#22C55E]/35"
+            >
               {/* Reality Check Banner */}
               <div
                 className={cn(
@@ -776,12 +791,12 @@ export const AICopilot: React.FC = () => {
               <button
                 type="button"
                 onClick={handleApply}
-                className="obsidian-btn-primary w-full py-2.5 px-4 text-xs sm:text-sm flex items-center justify-center gap-2"
+                className="obsidian-btn-primary w-full py-2.5 px-4 text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Check className="w-4 h-4" />
                 <span>Apply to Life OS</span>
               </button>
-            </div>
+            </motion.div>
           )}
 
           <div ref={scrollEndRef} />
@@ -811,6 +826,32 @@ export const AICopilot: React.FC = () => {
               placeholder="Talk or type your day... (e.g. 'College till 3pm, gym 1h, finish Trade Bot & Digital Marketing, sleep by 11pm')"
               className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-3.5 py-2.5 text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[var(--color-focus)] resize-none"
             />
+            {/* Amie-style 1-Tap Quick-Shuffle Chips */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {QUICK_SHUFFLE_CHIPS.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => {
+                    soundEffects.playSoftClick();
+                    void sendMessage(chip);
+                  }}
+                  className="px-2.5 py-1 rounded-full bg-white/[0.04] hover:bg-[#22C55E]/15 border border-white/[0.08] hover:border-[#22C55E]/35 text-[11px] text-zinc-300 hover:text-white whitespace-nowrap transition-colors cursor-pointer"
+                >
+                  {chip}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  soundEffects.playSoftClick();
+                  setCopilotTab('architect');
+                }}
+                className="px-2.5 py-1 rounded-full bg-[#22C55E]/10 hover:bg-[#22C55E]/20 border border-[#22C55E]/35 text-[11px] text-[#22C55E] font-medium whitespace-nowrap transition-colors cursor-pointer"
+              >
+                Architect my full 2027 &amp; week
+              </button>
+            </div>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 {speechSupported && (

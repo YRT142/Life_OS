@@ -4,6 +4,7 @@ import { BUSINESS_CONFIG } from '../config/business';
 import { startRazorpayCheckout } from '../lib/razorpay';
 import { useSync } from '../store/SyncContext';
 import { useLifeOS } from '../store/LifeOSContext';
+import { ReactiveDotBackground } from './ReactiveDotBackground';
 
 export const PaywallGate: React.FC = () => {
   const { user, session, signOut, refreshLicense } = useSync();
@@ -86,14 +87,15 @@ export const PaywallGate: React.FC = () => {
 
   return (
     <div
-      className="min-h-[100dvh] flex items-center justify-center p-5 md:p-10"
+      className="min-h-[100dvh] flex items-center justify-center p-5 md:p-10 relative overflow-x-clip"
       style={{
-        backgroundColor: 'var(--color-paper)',
+        backgroundColor: 'var(--bg-landing)',
         color: 'var(--color-ink)',
       }}
     >
+      <ReactiveDotBackground variant="landing" />
       <div
-        className="w-full max-w-[540px] border rounded-[4px] p-6 sm:p-8 space-y-6"
+        className="w-full max-w-[540px] border rounded-2xl p-6 sm:p-8 space-y-6 relative z-10"
         style={{
           backgroundColor: 'var(--color-paper-2)',
           borderColor: 'var(--color-rule)',

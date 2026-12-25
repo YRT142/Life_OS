@@ -1418,6 +1418,17 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
   }
 }
 
+export interface IslandNotice {
+  id: string;
+  kind: 'water' | 'toast';
+  text: string;
+  type?: ToastType;
+  waterCurrentMl?: number;
+  waterGoalMl?: number;
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
 interface ToastOptions {
   actionLabel?: string;
   onAction?: () => void;
@@ -1444,6 +1455,19 @@ interface LifeOSContextValue {
   setCopilotTab: React.Dispatch<React.SetStateAction<'daily' | 'architect'>>;
   copilotDraft: string;
   setCopilotDraft: React.Dispatch<React.SetStateAction<string>>;
+  copilotStatus: 'idle' | 'listening' | 'thinking' | 'ready';
+  setCopilotStatus: React.Dispatch<React.SetStateAction<'idle' | 'listening' | 'thinking' | 'ready'>>;
+  todayHeaderRingsVisible: boolean;
+  setTodayHeaderRingsVisible: React.Dispatch<React.SetStateAction<boolean>>;
+  timerLabel: string;
+  timerRunning: boolean;
+  noisePlaying: boolean;
+  setFocusTelemetry: (label: string, running: boolean, noise: boolean) => void;
+  registerTimerToggle: (fn: () => void) => void;
+  toggleTimerRun: () => void;
+  islandNotice: IslandNotice | null;
+  triggerWaterIsland: (deltaMl: number, currentMl: number, goalMl: number) => void;
+  dismissIslandNotice: () => void;
   openCopilotWithPrompt: (prompt?: string) => void;
   openArchitectTab: () => void;
 }
@@ -1465,6 +1489,21 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [copilotTab, setCopilotTab] = useState<'daily' | 'architect'>('daily');
   const [copilotDraft, setCopilotDraft] = useState('');
+  const [copilotStatus, setCopilotStatus] = useState<'idle' | 'listening' | 'thinking' | 'ready'>('idle');
+  const [todayHeaderRingsVisible, setTodayHeaderRingsVisible] = useState(false);
+  const [timerLabel, setTimerLabel] = useState('25:00');
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [noisePlaying, setNoisePlaying] = useState(false);
+  const [islandNotice, setIslandNotice] = useState<IslandNotice | null>(null);
+  const islandTimerRef = useRef<number | null>(null);
+  const toggleTimerHandlerRef = useRef<(() => void) | null>(null);
+
+  const scheduleIslandClear = useCallback((ms: number) => {
+    if (islandTimerRef.current !== null) window.clearTimeout(islandTimerRef.current);
+    islandTimerRef.current = window.setTimeout(() => {
+      setIslandNotice(null);
+    }, ms);
+  }, []);
 
   const showToast = useCallback(
     (message: string, type: ToastType = 'info', options?: ToastOptions) => {
@@ -1473,6 +1512,17 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ...prev.slice(-3),
         { id, message, type, actionLabel: options?.actionLabel, onAction: options?.onAction },
       ]);
+      const notice: IslandNotice = {
+        id,
+        kind: 'toast',
+        text: message,
+        type,
+        actionLabel: options?.actionLabel,
+        onAction: options?.onAction,
+      };
+      setIslandNotice(notice);
+      const dur = options?.onAction ? 6500 : 3000;
+      scheduleIslandClear(dur);
       window.setTimeout(
         () => {
           setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -1480,8 +1530,45 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         options?.onAction ? 6500 : 3200
       );
     },
-    []
+    [scheduleIslandClear]
   );
+
+  const triggerWaterIsland = useCallback(
+    (deltaMl: number, currentMl: number, goalMl: number) => {
+      setIslandNotice({
+        id: createId('wi'),
+        kind: 'water',
+        text: `+${deltaMl}ml`,
+        waterCurrentMl: currentMl,
+        waterGoalMl: goalMl,
+      });
+      scheduleIslandClear(2500);
+    },
+    [scheduleIslandClear]
+  );
+
+  const dismissIslandNotice = useCallback(() => {
+    if (islandTimerRef.current !== null) window.clearTimeout(islandTimerRef.current);
+    setIslandNotice(null);
+  }, []);
+
+  const setFocusTelemetry = useCallback((label: string, running: boolean, noise: boolean) => {
+    setTimerLabel(label);
+    setTimerRunning(running);
+    setNoisePlaying(noise);
+  }, []);
+
+  const registerTimerToggle = useCallback((fn: () => void) => {
+    toggleTimerHandlerRef.current = fn;
+  }, []);
+
+  const toggleTimerRun = useCallback(() => {
+    if (toggleTimerHandlerRef.current) {
+      toggleTimerHandlerRef.current();
+    } else {
+      setFocusOpen(true);
+    }
+  }, []);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -1574,6 +1661,19 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setCopilotTab,
         copilotDraft,
         setCopilotDraft,
+        copilotStatus,
+        setCopilotStatus,
+        todayHeaderRingsVisible,
+        setTodayHeaderRingsVisible,
+        timerLabel,
+        timerRunning,
+        noisePlaying,
+        setFocusTelemetry,
+        registerTimerToggle,
+        toggleTimerRun,
+        islandNotice,
+        triggerWaterIsland,
+        dismissIslandNotice,
         openCopilotWithPrompt,
         openArchitectTab,
       }}

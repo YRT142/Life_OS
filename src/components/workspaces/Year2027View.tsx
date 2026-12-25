@@ -1,7 +1,10 @@
 import React, { useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { AlertTriangle, Check, ChevronDown, ChevronRight, Plus, Trash2, X, Zap } from 'lucide-react';
 import { LIFE_WHEEL_PILLARS } from '../../types/lifeos';
 import { useLifeOS } from '../../store/LifeOSContext';
+import { RollingNumber } from '../RollingNumber';
+import { soundEffects } from '../../utils/soundEffects';
 import { cn } from '../../lib/utils';
 
 const PIXEL_CLASSES = [
@@ -14,9 +17,11 @@ const PIXEL_CLASSES = [
 
 export const Year2027View: React.FC = () => {
   const { state, dispatch, openArchitectTab } = useLifeOS();
+  const prefersReducedMotion = useReducedMotion();
   const [newQuarterText, setNewQuarterText] = useState<Record<string, string>>({});
   const [newActionText, setNewActionText] = useState<Record<string, string>>({});
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
+  const [hoveredPixelIdx, setHoveredPixelIdx] = useState<number | null>(null);
 
   const values = LIFE_WHEEL_PILLARS.map((p) => state.year2027.wheel[p]);
   const avg = (values.reduce((a, b) => a + b, 0) / values.length).toFixed(1);
@@ -69,8 +74,9 @@ export const Year2027View: React.FC = () => {
                 <span>Architect Your Year</span>
               </button>
               <span className="text-xs text-muted">Overall Avg:</span>
-              <span className="px-2.5 py-1 rounded-lg bg-blue-500/15 border border-blue-500/30 font-mono text-sm font-bold text-blue-400 tabular-nums">
-                {avg} / 10
+              <span className="px-2.5 py-1 rounded-lg bg-[#22C55E]/15 border border-[#22C55E]/30 font-mono text-sm font-bold text-[#22C55E] tabular-nums inline-flex items-center gap-1">
+                <RollingNumber value={avg} />
+                <span>/ 10</span>
               </span>
             </div>
           </div>
@@ -101,13 +107,14 @@ export const Year2027View: React.FC = () => {
                       max={10}
                       value={val}
                       aria-label={`${pillar} score`}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        soundEffects.playMechanicalTick();
                         dispatch({
                           type: 'UPDATE_WHEEL',
                           pillar,
                           value: Number(e.target.value),
-                        })
-                      }
+                        });
+                      }}
                       className="life-slider w-full"
                     />
                   </div>
@@ -167,18 +174,27 @@ export const Year2027View: React.FC = () => {
                     </g>
                   );
                 })}
-                <polygon
-                  points={polyPoints}
+                <motion.polygon
+                  animate={{ points: polyPoints }}
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0.01 }
+                      : { type: 'spring', stiffness: 220, damping: 24 }
+                  }
                   fill="url(#napRadarFill)"
                   stroke="#60A5FA"
                   strokeWidth="2.2"
                   style={{ filter: 'drop-shadow(0 0 12px rgba(59,130,246,0.35))' }}
                 />
                 {dataPts.map(([x, y], i) => (
-                  <circle
+                  <motion.circle
                     key={i}
-                    cx={x}
-                    cy={y}
+                    animate={{ cx: x, cy: y }}
+                    transition={
+                      prefersReducedMotion
+                        ? { duration: 0.01 }
+                        : { type: 'spring', stiffness: 240, damping: 24 }
+                    }
                     r="4.2"
                     fill={LIFE_WHEEL_PILLARS[i] === lowest.key ? '#FBBF24' : '#60A5FA'}
                     stroke="var(--color-paper)"
@@ -434,31 +450,62 @@ export const Year2027View: React.FC = () => {
           <div>
             <h2 className="text-sm font-bold text-white">Year in Pixels (365 Days)</h2>
             <p className="text-xs text-muted">
-              Click any cell to cycle intensity (0–4) · {activePixelDays} active days logged
+              Click any cell to cycle intensity (0–4) · <RollingNumber value={activePixelDays} /> active days logged
             </p>
           </div>
-          <div className="flex items-center gap-1.5 text-[11px] text-muted">
-            <span>Less</span>
-            {PIXEL_CLASSES.map((cls, i) => (
-              <span key={i} className={cn('w-3 h-3 rounded-[3px]', cls)} />
-            ))}
-            <span>More</span>
+          <div className="flex items-center gap-3 text-[11px] text-muted">
+            {hoveredPixelIdx !== null && (
+              <span className="px-2 py-0.5 rounded bg-[#0A0C0B] border border-[#22C55E]/35 font-mono text-[#22C55E]">
+                {new Date(start2026.getTime() + hoveredPixelIdx * 86400000).toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                })}{' '}
+                · Level {state.year2027.pixels[hoveredPixelIdx] ?? 0}/4
+              </span>
+            )}
+            <div className="flex items-center gap-1.5">
+              <span>Less</span>
+              {PIXEL_CLASSES.map((cls, i) => (
+                <span key={i} className={cn('w-3 h-3 rounded-[3px]', cls)} />
+              ))}
+              <span>More</span>
+            </div>
           </div>
         </div>
-        <div className="overflow-x-auto pb-2">
-          <div className="grid grid-flow-col grid-rows-7 gap-1 w-max">
+        <div className="overflow-x-auto pb-2" onMouseLeave={() => setHoveredPixelIdx(null)}>
+          <div className="grid grid-flow-col grid-rows-7 gap-1 w-max py-1">
             {state.year2027.pixels.map((lvl, idx) => {
               const d = new Date(start2026.getTime() + idx * 86400000);
               const dateStr = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+              let dockScale = 1;
+              if (hoveredPixelIdx !== null && !prefersReducedMotion) {
+                const hc = Math.floor(hoveredPixelIdx / 7);
+                const hr = hoveredPixelIdx % 7;
+                const cc = Math.floor(idx / 7);
+                const cr = idx % 7;
+                const dist = Math.abs(hc - cc) + Math.abs(hr - cr);
+                if (dist === 0) dockScale = 1.42;
+                else if (dist === 1) dockScale = 1.22;
+                else if (dist === 2) dockScale = 1.09;
+              }
               return (
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => dispatch({ type: 'CYCLE_PIXEL', index: idx })}
+                  onMouseEnter={() => setHoveredPixelIdx(idx)}
+                  onFocus={() => setHoveredPixelIdx(idx)}
+                  onClick={() => {
+                    soundEffects.playSoftClick();
+                    dispatch({ type: 'CYCLE_PIXEL', index: idx });
+                  }}
                   title={`${dateStr} · Level ${lvl}/4`}
                   aria-label={`${dateStr}, intensity level ${lvl} of 4`}
+                  style={{
+                    transform: dockScale > 1 ? `scale(${dockScale})` : undefined,
+                    zIndex: dockScale > 1.2 ? 10 : undefined,
+                  }}
                   className={cn(
-                    'w-3 h-3 rounded-[3px] transition-transform hover:scale-125',
+                    'w-3 h-3 rounded-[3px] transition-transform duration-150',
                     PIXEL_CLASSES[lvl] ?? PIXEL_CLASSES[0]
                   )}
                 />

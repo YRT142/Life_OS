@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertTriangle,
   BatteryCharging,
@@ -44,6 +45,8 @@ import {
 } from '../../types/lifeos';
 import { useLifeOS } from '../../store/LifeOSContext';
 import { Modal } from '../ui/Modal';
+import { TactileCheckbox } from '../ui/TactileCheckbox';
+import { soundEffects } from '../../utils/soundEffects';
 import { cn, createId, getDaysDiffFromToday } from '../../lib/utils';
 
 const STATUS_COLS: Array<{ id: TaskStatus; label: string; dot: string }> = [
@@ -152,7 +155,11 @@ const DroppableContainer: React.FC<{
   return (
     <div
       ref={setNodeRef}
-      className={cn(className, isOver && 'border-[#22C55E]/60 bg-[#22C55E]/[0.06]')}
+      className={cn(
+        className,
+        'transition-colors duration-150',
+        isOver && 'border-dashed !border-[#22C55E]/75 bg-[#22C55E]/[0.07]'
+      )}
     >
       {children}
     </div>
@@ -161,23 +168,30 @@ const DroppableContainer: React.FC<{
 
 const DraggableTaskWrapper: React.FC<{
   taskId: string;
-  children: (handleProps: Record<string, unknown>) => React.ReactNode;
+  children: (handleProps: Record<string, unknown>, isDragging: boolean) => React.ReactNode;
 }> = ({ taskId, children }) => {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: taskId });
   const style: React.CSSProperties = {
     transform: CSS.Translate.toString(transform),
     zIndex: isDragging ? 30 : undefined,
-    opacity: isDragging ? 0.85 : undefined,
   };
   return (
-    <div ref={setNodeRef} style={style}>
-      {children({ ...attributes, ...listeners })}
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={cn(
+        'transition-transform duration-150',
+        isDragging && 'scale-[1.03] rotate-[1.2deg] shadow-[0_14px_32px_rgba(34,197,94,0.2)]'
+      )}
+    >
+      {children({ ...attributes, ...listeners }, isDragging)}
     </div>
   );
 };
 
 export const TasksView: React.FC = () => {
   const { state, dispatch, showToast, launchFocusForTask } = useLifeOS();
+  const prefersReducedMotion = useReducedMotion();
 
   const [mode, setMode] = useState<TaskViewMode>('list');
   const [search, setSearch] = useState('');
@@ -423,15 +437,20 @@ export const TasksView: React.FC = () => {
       .sort((a, b) => order[a.priority] - order[b.priority]);
   }, [filtered]);
 
-  const renderTaskCard = (task: TaskItem, handleProps?: Record<string, unknown>) => {
+  const renderTaskCard = (
+    task: TaskItem,
+    handleProps?: Record<string, unknown>,
+    isDragging = false
+  ) => {
     const doneSubs = task.subtasks.filter((s) => s.done).length;
     const rollovers = task.rolloverCount ?? 0;
 
-    return (
+    const cardInner = (
       <div
         className={cn(
-          'p-3 rounded-xl bg-[#0A0C0B] border border-white/[0.08] hover:border-white/[0.15] transition-colors',
-          task.done && 'opacity-65'
+          'p-3 rounded-xl bg-[#0A0C0B] border border-white/[0.08] hover:border-white/[0.15] transition-colors relative z-10',
+          isDragging && 'border-[#22C55E]/60',
+          task.done && 'opacity-70'
         )}
       >
         <div className="flex items-start gap-2">
@@ -445,22 +464,21 @@ export const TasksView: React.FC = () => {
               <GripVertical className="w-3.5 h-3.5" />
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => dispatch({ type: 'TOGGLE_TASK', id: task.id })}
-            aria-label={`Toggle ${task.text}`}
-            className={cn(
-              'mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0',
-              task.done
-                ? 'bg-[#22C55E] border-[#22C55E] text-[#05120A]'
-                : 'border-white/25 hover:border-[#22C55E]'
-            )}
-          >
-            {task.done && <Check className="w-3 h-3 stroke-[3]" />}
-          </button>
+          <div className="mt-0.5 shrink-0">
+            <TactileCheckbox
+              checked={task.done}
+              ariaLabel={`Toggle ${task.text}`}
+              onToggle={() => dispatch({ type: 'TOGGLE_TASK', id: task.id })}
+            />
+          </div>
 
           <div className="flex-1 min-w-0">
-            <div className={cn('text-xs sm:text-sm font-medium', task.done ? 'task-done' : 'text-white')}>
+            <div
+              className={cn(
+                'text-xs sm:text-sm font-medium transition-colors',
+                task.done ? 'task-done' : 'text-white'
+              )}
+            >
               {task.text}
             </div>
             <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
@@ -562,6 +580,45 @@ export const TasksView: React.FC = () => {
         </div>
       </div>
     );
+
+    if (handleProps || prefersReducedMotion) {
+      return cardInner;
+    }
+
+    return (
+      <div className="relative overflow-hidden rounded-xl">
+        {/* Background swipe action clues */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 flex items-center justify-between px-4 bg-[#070908] rounded-xl"
+        >
+          <span className="text-[11px] font-mono text-[#22C55E] inline-flex items-center gap-1">
+            <Check className="w-3.5 h-3.5" />
+            Complete
+          </span>
+          <span className="text-[11px] font-mono text-amber-400">Push Tomorrow</span>
+        </div>
+        <motion.div
+          drag="x"
+          dragConstraints={{ left: -90, right: 90 }}
+          dragElastic={0.28}
+          dragSnapToOrigin
+          style={{ touchAction: 'pan-y' }}
+          onDragEnd={(_, info) => {
+            if (info.offset.x > 64) {
+              soundEffects.playTaskComplete();
+              dispatch({ type: 'TOGGLE_TASK', id: task.id });
+            } else if (info.offset.x < -64) {
+              soundEffects.playSoftClick();
+              dispatch({ type: 'PUSH_TASK_TOMORROW', id: task.id });
+              showToast(`Pushed "${task.text}" to tomorrow`, 'warn');
+            }
+          }}
+        >
+          {cardInner}
+        </motion.div>
+      </div>
+    );
   };
 
   return (
@@ -599,14 +656,24 @@ export const TasksView: React.FC = () => {
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => setMode(t.id)}
+                  onClick={() => {
+                    soundEffects.playSoftClick();
+                    setMode(t.id);
+                  }}
                   className={cn(
-                    'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 whitespace-nowrap transition-colors',
-                    active ? 'bg-[#22C55E] text-[#05120A] font-semibold' : 'text-zinc-400 hover:text-white'
+                    'relative px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer',
+                    active ? 'text-[#05120A] font-semibold' : 'text-zinc-400 hover:text-white'
                   )}
                 >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{t.label}</span>
+                  {active && (
+                    <motion.span
+                      layoutId={prefersReducedMotion ? undefined : 'tasks-view-pill'}
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-lg bg-[#22C55E]"
+                    />
+                  )}
+                  <Icon className="w-3.5 h-3.5 relative z-10" />
+                  <span className="relative z-10">{t.label}</span>
                 </button>
               );
             })}
@@ -727,7 +794,7 @@ export const TasksView: React.FC = () => {
                     {colTasks.map((task) => (
                       <div key={task.id} className="space-y-1">
                         <DraggableTaskWrapper taskId={task.id}>
-                          {(handleProps) => renderTaskCard(task, handleProps)}
+                          {(handleProps, isDragging) => renderTaskCard(task, handleProps, isDragging)}
                         </DraggableTaskWrapper>
                         <div className="md:hidden flex justify-end">
                           <select
@@ -787,7 +854,7 @@ export const TasksView: React.FC = () => {
                     {qTasks.map((t) => (
                       <div key={t.id} className="space-y-1">
                         <DraggableTaskWrapper taskId={t.id}>
-                          {(handleProps) => renderTaskCard(t, handleProps)}
+                          {(handleProps, isDragging) => renderTaskCard(t, handleProps, isDragging)}
                         </DraggableTaskWrapper>
                         <div className="md:hidden flex justify-end">
                           <select
@@ -847,7 +914,7 @@ export const TasksView: React.FC = () => {
                     {qTasks.map((t) => (
                       <div key={t.id} className="space-y-1">
                         <DraggableTaskWrapper taskId={t.id}>
-                          {(handleProps) => renderTaskCard(t, handleProps)}
+                          {(handleProps, isDragging) => renderTaskCard(t, handleProps, isDragging)}
                         </DraggableTaskWrapper>
                         <div className="md:hidden flex justify-end">
                           <select

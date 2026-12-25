@@ -1,4 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { LifeOSProvider, useLifeOS } from './store/LifeOSContext';
 import { SyncProvider, useSync } from './store/SyncContext';
 import { Header } from './components/layout/Header';
@@ -9,6 +10,8 @@ import { WorkspaceSkeleton } from './components/layout/Skeleton';
 import { ToastContainer } from './components/ui/ToastContainer';
 import { CommandPalette } from './components/ui/CommandPalette';
 import { FocusTimer } from './components/ui/FocusTimer';
+import { QuickCapturePill } from './components/ui/QuickCapturePill';
+import { ReactiveDotBackground } from './components/ReactiveDotBackground';
 import { AICopilot } from './components/AICopilot';
 import { OnboardingModal } from './components/auth/OnboardingModal';
 import { PasswordRecoveryModal } from './components/auth/PasswordRecoveryModal';
@@ -57,6 +60,8 @@ const AppShell: React.FC = () => {
     passwordRecoveryOpen,
   } = useSync();
   const { canInstall, bannerDismissed, promptInstall, dismissBanner } = usePWAInstall();
+
+  const prefersReducedMotion = useReducedMotion();
 
   const [timerLabel, setTimerLabel] = useState('25:00');
   const [timerRunning, setTimerRunning] = useState(false);
@@ -199,13 +204,15 @@ const AppShell: React.FC = () => {
   })();
 
   return (
-    <div className="min-h-[100dvh] flex bg-[#090B0A] text-[#FAFAFA] overflow-x-clip">
+    <div className="min-h-[100dvh] flex bg-[#090B0A] text-[#FAFAFA] overflow-x-clip relative">
+      <ReactiveDotBackground variant="app" />
+
       <SidebarRail
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
       />
 
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col relative z-10">
         <Header timerLabel={timerLabel} timerRunning={timerRunning} />
 
         {canInstall && !bannerDismissed && (
@@ -237,12 +244,23 @@ const AppShell: React.FC = () => {
         )}
 
         <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-8">
-          <Suspense fallback={<WorkspaceSkeleton />}>{workspaceContent}</Suspense>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeView}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+              transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+            >
+              <Suspense fallback={<WorkspaceSkeleton />}>{workspaceContent}</Suspense>
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
 
       <MobileNav />
       <FocusTimer onTimerUpdate={handleTimerUpdate} />
+      <QuickCapturePill />
       <CommandPalette />
       <AICopilot />
       <PasswordRecoveryModal />

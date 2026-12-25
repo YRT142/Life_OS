@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Check,
   ExternalLink,
   Music,
   Pause,
@@ -13,6 +12,9 @@ import {
 } from 'lucide-react';
 import { useLifeOS } from '../../store/LifeOSContext';
 import { brownNoise } from '../../lib/audio';
+import { RollingNumber } from '../RollingNumber';
+import { TactileCheckbox } from '../ui/TactileCheckbox';
+import { soundEffects } from '../../utils/soundEffects';
 import { cn, createId, getTodayKey } from '../../lib/utils';
 
 export const FocusView: React.FC = () => {
@@ -62,6 +64,7 @@ export const FocusView: React.FC = () => {
             taskTitle: sessionTitle,
             taskId: activeTask?.id,
           });
+          soundEffects.playSuccessChord();
           showToast(`Focus block complete. +${loggedMins}m logged.`, 'success');
           return totalSec;
         }
@@ -179,6 +182,12 @@ export const FocusView: React.FC = () => {
 
           {/* Oversized Timer Gauge */}
           <div className="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center">
+            {running && (
+              <div
+                aria-hidden="true"
+                className="zen-breathe pointer-events-none absolute inset-3 rounded-full bg-[#22C55E]/[0.08] blur-2xl"
+              />
+            )}
             <svg className="w-full h-full -rotate-90" viewBox="0 0 264 264">
               <circle
                 cx="132"
@@ -202,9 +211,10 @@ export const FocusView: React.FC = () => {
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
-              <span className="text-5xl sm:text-6xl font-bold font-mono tabular-nums text-white tracking-tight">
-                {formatted}
-              </span>
+              <RollingNumber
+                value={formatted}
+                className="text-5xl sm:text-6xl font-bold text-white tracking-tight"
+              />
               <span className="text-xs text-zinc-400 mt-2 max-w-[180px] truncate">
                 {sessionTitle}
               </span>
@@ -285,36 +295,29 @@ export const FocusView: React.FC = () => {
               activeTask.subtasks.length > 0 ? (
                 <div className="space-y-1.5 max-h-44 overflow-y-auto">
                   {activeTask.subtasks.map((st) => (
-                    <button
+                    <div
                       key={st.id}
-                      type="button"
-                      onClick={() =>
-                        dispatch({
-                          type: 'UPDATE_TASK',
-                          id: activeTask.id,
-                          patch: {
-                            subtasks: activeTask.subtasks.map((x) =>
-                              x.id === st.id ? { ...x, done: !x.done } : x
-                            ),
-                          },
-                        })
-                      }
                       className="w-full flex items-center gap-2.5 p-2 rounded-lg bg-[#0A0C0B] border border-white/[0.06] text-left hover:border-white/[0.15]"
                     >
-                      <span
-                        className={cn(
-                          'w-4 h-4 rounded border flex items-center justify-center shrink-0',
-                          st.done
-                            ? 'bg-[#22C55E] border-[#22C55E] text-[#05120A]'
-                            : 'border-white/25'
-                        )}
-                      >
-                        {st.done && <Check className="w-3 h-3 stroke-[3]" />}
-                      </span>
+                      <TactileCheckbox
+                        checked={st.done}
+                        ariaLabel={`Toggle subtask ${st.text}`}
+                        onToggle={() =>
+                          dispatch({
+                            type: 'UPDATE_TASK',
+                            id: activeTask.id,
+                            patch: {
+                              subtasks: activeTask.subtasks.map((x) =>
+                                x.id === st.id ? { ...x, done: !x.done } : x
+                              ),
+                            },
+                          })
+                        }
+                      />
                       <span className={cn('text-xs', st.done ? 'task-done' : 'text-zinc-200')}>
                         {st.text}
                       </span>
-                    </button>
+                    </div>
                   ))}
                 </div>
               ) : (
@@ -349,6 +352,17 @@ export const FocusView: React.FC = () => {
               >
                 {noiseEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
                 <span>{noiseEnabled ? 'Brown Noise On' : 'Brown Noise Off'}</span>
+                {noiseEnabled && (
+                  <span className="flex items-end gap-[2px] h-3 ml-0.5" aria-hidden="true">
+                    {[0.7, 0.5, 0.85, 0.6].map((d, i) => (
+                      <span
+                        key={i}
+                        className="eq-bar w-[2px] h-full rounded-full bg-[#22C55E]"
+                        style={{ '--eq-dur': `${d}s`, '--eq-delay': `${i * 0.12}s` } as React.CSSProperties}
+                      />
+                    ))}
+                  </span>
+                )}
               </button>
             </div>
 

@@ -1,11 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Activity,
   ArrowDown,
   ArrowRight,
   ArrowUp,
   BookOpen,
-  Check,
   CheckCircle2,
   Clock,
   Flame,
@@ -43,6 +43,10 @@ import { useLifeOS } from '../../store/LifeOSContext';
 import { calculateTripleRings } from '../../lib/analytics';
 import { parseBrainDump, parseSinglePlanInput } from '../../lib/nlp';
 import { WaterTracker3D } from '../ui/WaterTracker3D';
+import { RollingNumber } from '../RollingNumber';
+import { TactileCheckbox } from '../ui/TactileCheckbox';
+import { SpotlightCard } from '../SpotlightCard';
+import { soundEffects } from '../../utils/soundEffects';
 import { createId, cn, getTodayKey } from '../../lib/utils';
 import type { DailyRhythmStage, PriorityItem } from '../../types/lifeos';
 
@@ -86,8 +90,8 @@ const SortablePriorityRow: React.FC<SortableTop3Props> = ({
       ref={setNodeRef}
       style={style}
       className={cn(
-        'flex items-center gap-2.5 p-2.5 rounded-xl bg-[#0A0C0B] border border-white/[0.07] hover:border-white/[0.15] transition-colors',
-        isDragging && 'border-[#22C55E]/50 opacity-90'
+        'flex items-center gap-2.5 p-2.5 rounded-xl bg-[#0A0C0B] border border-white/[0.07] hover:border-white/[0.15] transition-[transform,border-color,box-shadow]',
+        isDragging && 'border-[#22C55E]/60 scale-[1.03] rotate-[0.8deg] shadow-[0_12px_28px_rgba(34,197,94,0.2)] opacity-95'
       )}
     >
       <button
@@ -100,23 +104,14 @@ const SortablePriorityRow: React.FC<SortableTop3Props> = ({
         <GripVertical className="w-3.5 h-3.5" />
       </button>
 
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-label={`Toggle priority ${index + 1}`}
-        className={cn(
-          'w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors',
-          item.done
-            ? 'bg-[#22C55E] border-[#22C55E] text-[#05120A]'
-            : 'border-white/25 hover:border-[#22C55E]'
-        )}
+      <TactileCheckbox
+        checked={item.done}
+        size="md"
+        ariaLabel={`Toggle priority ${index + 1}`}
+        onToggle={onToggle}
       >
-        {item.done ? (
-          <Check className="w-3.5 h-3.5 stroke-[3]" />
-        ) : (
-          <span className="text-[10px] font-mono text-zinc-500">{index + 1}</span>
-        )}
-      </button>
+        <span className="text-[10px] font-mono text-zinc-500">{index + 1}</span>
+      </TactileCheckbox>
 
       <input
         type="text"
@@ -161,9 +156,14 @@ export const TodayView: React.FC = () => {
     launchFocusForTask,
     openCopilotWithPrompt,
     openArchitectTab,
+    setTodayHeaderRingsVisible,
   } = useLifeOS();
 
+  const prefersReducedMotion = useReducedMotion();
   const rhythmStage: DailyRhythmStage = state.today.rhythmStage ?? 'command';
+  const heroCardRef = useRef<HTMLDivElement | null>(null);
+  const [shutdownSweepKey, setShutdownSweepKey] = useState(0);
+  const [showShutdownSweep, setShowShutdownSweep] = useState(false);
 
   const [brainDump, setBrainDump] = useState('');
   const [planInput, setPlanInput] = useState('');
@@ -183,6 +183,33 @@ export const TodayView: React.FC = () => {
     const saved = state.today.tomorrowTop3 ?? [];
     return [saved[0] ?? '', saved[1] ?? '', saved[2] ?? ''];
   });
+
+  useEffect(() => {
+    if (rhythmStage !== 'command') {
+      setTodayHeaderRingsVisible(false);
+      return;
+    }
+    const el = heroCardRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setTodayHeaderRingsVisible(!entry.isIntersecting);
+      },
+      { threshold: 0.08 }
+    );
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      setTodayHeaderRingsVisible(false);
+    };
+  }, [rhythmStage, setTodayHeaderRingsVisible]);
+
+  useEffect(() => {
+    if (shutdownSweepKey === 0) return;
+    setShowShutdownSweep(true);
+    const t = window.setTimeout(() => setShowShutdownSweep(false), 2600);
+    return () => window.clearTimeout(t);
+  }, [shutdownSweepKey]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -367,16 +394,24 @@ export const TodayView: React.FC = () => {
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => dispatch({ type: 'SET_RHYTHM_STAGE', stage: stage.id })}
+                onClick={() => {
+                  soundEffects.playSoftClick();
+                  dispatch({ type: 'SET_RHYTHM_STAGE', stage: stage.id });
+                }}
                 className={cn(
-                  'px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 whitespace-nowrap transition-colors',
-                  active
-                    ? 'bg-[#22C55E] text-[#05120A] font-semibold'
-                    : 'text-zinc-400 hover:text-white'
+                  'relative px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer',
+                  active ? 'text-[#05120A] font-semibold' : 'text-zinc-400 hover:text-white'
                 )}
               >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{stage.label}</span>
+                {active && (
+                  <motion.span
+                    layoutId={prefersReducedMotion ? undefined : 'today-rhythm-pill'}
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-lg bg-[#22C55E]"
+                  />
+                )}
+                <Icon className="w-3.5 h-3.5 relative z-10" />
+                <span className="relative z-10">{stage.label}</span>
               </button>
             );
           })}
@@ -392,9 +427,17 @@ export const TodayView: React.FC = () => {
         </div>
       </div>
 
+      <AnimatePresence mode="wait" initial={false}>
       {/* STAGE 1: MORNING STARTUP (30-SECOND PRIMING) */}
       {rhythmStage === 'startup' && (
-        <section className="max-w-4xl mx-auto space-y-4">
+        <motion.section
+          key="stage-startup"
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+          transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+          className="max-w-4xl mx-auto space-y-4"
+        >
           <div className="bento-card p-6 grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
             <div className="md:col-span-7 space-y-2">
               <div className="text-xs font-mono text-[#22C55E]">30-Second Daily Priming</div>
@@ -461,26 +504,20 @@ export const TodayView: React.FC = () => {
                 ) : (
                   <div className="space-y-1.5 max-h-40 overflow-y-auto">
                     {state.today.habits.map((h) => (
-                      <button
+                      <div
                         key={h.id}
-                        type="button"
-                        onClick={() => dispatch({ type: 'TOGGLE_HABIT_DAY', id: h.id, dayIndex: 6 })}
                         className="w-full flex items-center gap-2.5 p-2 rounded-lg bg-[#0A0C0B] border border-white/[0.06] text-left hover:border-white/[0.15]"
                       >
-                        <span
-                          className={cn(
-                            'w-4 h-4 rounded border flex items-center justify-center shrink-0',
-                            h.streak[6]
-                              ? 'bg-[#22C55E] border-[#22C55E] text-[#05120A]'
-                              : 'border-white/25'
-                          )}
-                        >
-                          {h.streak[6] && <Check className="w-3 h-3 stroke-[3]" />}
-                        </span>
+                        <TactileCheckbox
+                          variant="habit"
+                          checked={h.streak[6]}
+                          ariaLabel={`Toggle ${h.name} today`}
+                          onToggle={() => dispatch({ type: 'TOGGLE_HABIT_DAY', id: h.id, dayIndex: 6 })}
+                        />
                         <span className={cn('text-xs', h.streak[6] ? 'text-white' : 'text-zinc-300')}>
                           {h.name}
                         </span>
-                      </button>
+                      </div>
                     ))}
                   </div>
                 )}
@@ -535,21 +572,35 @@ export const TodayView: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => dispatch({ type: 'SET_RHYTHM_STAGE', stage: 'command' })}
+              onClick={() => {
+                soundEffects.playSoftClick();
+                dispatch({ type: 'SET_RHYTHM_STAGE', stage: 'command' });
+              }}
               className="obsidian-btn-primary min-h-[44px] px-6 text-sm inline-flex items-center gap-2 cursor-pointer"
             >
               <span>Enter Command Center</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
-        </section>
+        </motion.section>
       )}
 
       {/* STAGE 2: COMMAND CENTER (FULL OBSIDIAN BENTO GRID) */}
       {rhythmStage === 'command' && (
-        <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
+        <motion.section
+          key="stage-command"
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+          transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4"
+        >
           {/* 1. HERO & COUNTDOWN CARD */}
-          <div className="bento-card p-5 lg:col-span-5 flex flex-col justify-between">
+          <SpotlightCard
+            liftOnHover={false}
+            className="p-5 lg:col-span-5"
+          >
+            <div ref={heroCardRef} className="flex flex-col justify-between h-full">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
                 <div className="text-xs font-mono text-[#22C55E] mb-1 truncate">
@@ -576,8 +627,15 @@ export const TodayView: React.FC = () => {
             <div className="mt-5 pt-4 border-t border-white/[0.06]">
               <div className="flex items-center justify-between text-xs mb-1.5">
                 <span className="text-zinc-400">Countdown to 2027</span>
-                <span className="font-mono font-semibold text-[#22C55E] tabular-nums">
-                  {diffDays === 0 ? 'Welcome to 2027!' : `${diffDays} days to 2027`}
+                <span className="font-mono font-semibold text-[#22C55E] tabular-nums inline-flex items-center gap-1">
+                  {diffDays === 0 ? (
+                    'Welcome to 2027!'
+                  ) : (
+                    <>
+                      <RollingNumber value={diffDays} />
+                      <span>days to 2027</span>
+                    </>
+                  )}
                 </span>
               </div>
               <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
@@ -587,7 +645,8 @@ export const TodayView: React.FC = () => {
                 />
               </div>
             </div>
-          </div>
+            </div>
+          </SpotlightCard>
 
           {/* 2. TRIPLE ACTIVITY RINGS & DAILY PULSE */}
           <div className="bento-card p-5 lg:col-span-3 flex flex-col items-center justify-between">
@@ -646,8 +705,9 @@ export const TodayView: React.FC = () => {
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <span className="text-xl font-bold font-mono tabular-nums text-white">
-                  {rings.pulse}%
+                <span className="text-xl font-bold font-mono tabular-nums text-white inline-flex items-baseline">
+                  <RollingNumber value={rings.pulse} />
+                  <span>%</span>
                 </span>
                 <span className="text-[10px] text-zinc-400">Pulse</span>
               </div>
@@ -751,29 +811,22 @@ export const TodayView: React.FC = () => {
                 </div>
               ) : (
                 state.today.plan.map((p) => (
-                  <div
+                  <motion.div
+                    layout={!prefersReducedMotion}
                     key={p.id}
                     className="group flex items-center gap-2.5 p-2 rounded-xl hover:bg-white/[0.04] transition-colors"
                   >
-                    <button
-                      type="button"
-                      onClick={() => dispatch({ type: 'TOGGLE_PLAN_ITEM', id: p.id })}
-                      aria-label={`Toggle ${p.title}`}
-                      className={cn(
-                        'w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors',
-                        p.done
-                          ? 'bg-[#22C55E] border-[#22C55E] text-[#05120A]'
-                          : 'border-white/25 hover:border-[#22C55E]'
-                      )}
-                    >
-                      {p.done && <Check className="w-3 h-3 stroke-[3]" />}
-                    </button>
+                    <TactileCheckbox
+                      checked={p.done}
+                      ariaLabel={`Toggle ${p.title}`}
+                      onToggle={() => dispatch({ type: 'TOGGLE_PLAN_ITEM', id: p.id })}
+                    />
                     <span className="text-[11px] font-mono text-[#22C55E] w-14 shrink-0 tabular-nums">
                       {p.time}
                     </span>
                     <span
                       className={cn(
-                        'text-xs sm:text-sm flex-1 truncate',
+                        'text-xs sm:text-sm flex-1 truncate transition-colors',
                         p.done ? 'task-done' : 'text-white'
                       )}
                     >
@@ -800,7 +853,7 @@ export const TodayView: React.FC = () => {
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
-                  </div>
+                  </motion.div>
                 ))
               )}
             </div>
@@ -842,8 +895,9 @@ export const TodayView: React.FC = () => {
 
             <div className="flex items-end justify-between my-2">
               <div>
-                <div className="text-3xl font-bold font-mono tabular-nums text-white">
-                  {sleepDays[sleepSel].toFixed(1)}h
+                <div className="text-3xl font-bold font-mono tabular-nums text-white inline-flex items-baseline">
+                  <RollingNumber value={sleepDays[sleepSel].toFixed(1)} />
+                  <span className="text-xl ml-0.5 text-zinc-400">h</span>
                 </div>
                 <div className="text-[11px] text-zinc-400">Selected: {DAY_FULL[sleepSel]}</div>
               </div>
@@ -929,9 +983,7 @@ export const TodayView: React.FC = () => {
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-xl font-bold font-mono tabular-nums text-white">
-                  {state.today.move}
-                </span>
+                <RollingNumber value={state.today.move} className="text-xl font-bold text-white" />
                 <span className="text-[10px] text-zinc-400">min</span>
               </div>
             </div>
@@ -967,40 +1019,44 @@ export const TodayView: React.FC = () => {
               </span>
             </div>
 
-            <div className="space-y-2 max-h-[185px] overflow-y-auto pr-1 flex-1">
+                <div className="space-y-2 max-h-[185px] overflow-y-auto pr-1 flex-1">
               {state.today.habits.length === 0 ? (
                 <div className="text-xs text-zinc-500 py-5 text-center">
                   Add your first daily habit below.
                 </div>
               ) : (
-                state.today.habits.map((h) => (
-                  <div
-                    key={h.id}
-                    className="group flex items-center justify-between gap-2 p-2 rounded-xl bg-[#0A0C0B] border border-white/[0.06]"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => dispatch({ type: 'TOGGLE_HABIT_DAY', id: h.id, dayIndex: 6 })}
-                        aria-label={`Toggle ${h.name} today`}
-                        className={cn(
-                          'w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors',
-                          h.streak[6]
-                            ? 'bg-[#22C55E] border-[#22C55E] text-[#05120A]'
-                            : 'border-white/25 hover:border-[#22C55E]'
-                        )}
-                      >
-                        {h.streak[6] && <Check className="w-3 h-3 stroke-[3]" />}
-                      </button>
-                      <span
-                        className={cn(
-                          'text-xs sm:text-sm truncate',
-                          h.streak[6] ? 'text-white' : 'text-zinc-300'
-                        )}
-                      >
-                        {h.name}
-                      </span>
-                    </div>
+                state.today.habits.map((h) => {
+                  const streakDays = h.streak.filter(Boolean).length;
+                  return (
+                    <div
+                      key={h.id}
+                      className="group flex items-center justify-between gap-2 p-2 rounded-xl bg-[#0A0C0B] border border-white/[0.06]"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <TactileCheckbox
+                          variant="habit"
+                          checked={h.streak[6]}
+                          ariaLabel={`Toggle ${h.name} today`}
+                          onToggle={() => dispatch({ type: 'TOGGLE_HABIT_DAY', id: h.id, dayIndex: 6 })}
+                        />
+                        <span
+                          className={cn(
+                            'text-xs sm:text-sm truncate',
+                            h.streak[6] ? 'text-white' : 'text-zinc-300'
+                          )}
+                        >
+                          {h.name}
+                        </span>
+                        <motion.span
+                          key={streakDays}
+                          initial={prefersReducedMotion ? false : { scale: 1.32 }}
+                          animate={{ scale: 1 }}
+                          transition={{ type: 'spring', stiffness: 360, damping: 20 }}
+                          className="text-[10px] font-mono text-[#22C55E] shrink-0"
+                        >
+                          <RollingNumber value={streakDays} />d
+                        </motion.span>
+                      </div>
                     <div className="flex items-center gap-1 shrink-0">
                       {h.streak.map((done, dIdx) => (
                         <button
@@ -1026,7 +1082,8 @@ export const TodayView: React.FC = () => {
                       </button>
                     </div>
                   </div>
-                ))
+                  );
+                })
               )}
             </div>
 
@@ -1221,54 +1278,81 @@ export const TodayView: React.FC = () => {
                   Your inbox is clear. Add an unscheduled task below.
                 </div>
               ) : (
-                state.tasks.slice(0, 12).map((item) => (
-                  <div
-                    key={item.id}
-                    className="group flex items-center gap-2 p-2 rounded-xl hover:bg-white/[0.04] transition-colors"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => dispatch({ type: 'TOGGLE_TASK', id: item.id })}
-                      aria-label={`Toggle ${item.text}`}
-                      className={cn(
-                        'w-4 h-4 rounded border flex items-center justify-center shrink-0',
-                        item.done
-                          ? 'bg-[#22C55E] border-[#22C55E] text-[#05120A]'
-                          : 'border-white/25 hover:border-[#22C55E]'
+                state.tasks.slice(0, 12).map((item) => {
+                  const rowBody = (
+                    <div className="group flex items-center gap-2 p-2 rounded-xl bg-[#0E1110] hover:bg-[#141816] transition-colors relative z-10">
+                      <TactileCheckbox
+                        checked={item.done}
+                        ariaLabel={`Toggle ${item.text}`}
+                        onToggle={() => dispatch({ type: 'TOGGLE_TASK', id: item.id })}
+                      />
+                      <span
+                        className={cn(
+                          'text-xs sm:text-sm flex-1 truncate transition-colors',
+                          item.done ? 'task-done' : 'text-white'
+                        )}
+                      >
+                        {item.text}
+                      </span>
+                      {!item.done && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEffects.playSoftClick();
+                            dispatch({ type: 'SCHEDULE_TASK_TODAY', id: item.id });
+                            showToast(`Scheduled "${item.text}" at 4:00pm`, 'success');
+                          }}
+                          className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 px-2 py-0.5 rounded-md bg-[#22C55E]/15 hover:bg-[#22C55E]/25 text-[#22C55E] text-[10px] font-mono transition-opacity whitespace-nowrap"
+                        >
+                          Schedule
+                        </button>
                       )}
-                    >
-                      {item.done && <Check className="w-3 h-3 stroke-[3]" />}
-                    </button>
-                    <span
-                      className={cn(
-                        'text-xs sm:text-sm flex-1 truncate',
-                        item.done ? 'task-done' : 'text-white'
-                      )}
-                    >
-                      {item.text}
-                    </span>
-                    {!item.done && (
                       <button
                         type="button"
-                        onClick={() => {
-                          dispatch({ type: 'SCHEDULE_TASK_TODAY', id: item.id });
-                          showToast(`Scheduled "${item.text}" at 4:00pm`, 'success');
-                        }}
-                        className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 px-2 py-0.5 rounded-md bg-[#22C55E]/15 hover:bg-[#22C55E]/25 text-[#22C55E] text-[10px] font-mono transition-opacity whitespace-nowrap"
+                        onClick={() => dispatch({ type: 'DELETE_TASK', id: item.id })}
+                        aria-label={`Delete ${item.text}`}
+                        className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 text-rose-400 hover:text-rose-300 transition-opacity"
                       >
-                        Schedule
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => dispatch({ type: 'DELETE_TASK', id: item.id })}
-                      aria-label={`Delete ${item.text}`}
-                      className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 text-rose-400 hover:text-rose-300 transition-opacity"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))
+                    </div>
+                  );
+
+                  if (prefersReducedMotion) {
+                    return <div key={item.id}>{rowBody}</div>;
+                  }
+
+                  return (
+                    <div key={item.id} className="relative overflow-hidden rounded-xl">
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 flex items-center justify-between px-3 bg-[#070908] rounded-xl"
+                      >
+                        <span className="text-[10px] font-mono text-[#22C55E]">Complete</span>
+                        <span className="text-[10px] font-mono text-amber-400">Push Tomorrow</span>
+                      </div>
+                      <motion.div
+                        drag="x"
+                        dragConstraints={{ left: -82, right: 82 }}
+                        dragElastic={0.28}
+                        dragSnapToOrigin
+                        style={{ touchAction: 'pan-y' }}
+                        onDragEnd={(_, info) => {
+                          if (info.offset.x > 58) {
+                            soundEffects.playTaskComplete();
+                            dispatch({ type: 'TOGGLE_TASK', id: item.id });
+                          } else if (info.offset.x < -58) {
+                            soundEffects.playSoftClick();
+                            dispatch({ type: 'PUSH_TASK_TOMORROW', id: item.id });
+                            showToast(`Pushed "${item.text}" to tomorrow`, 'warn');
+                          }
+                        }}
+                      >
+                        {rowBody}
+                      </motion.div>
+                    </div>
+                  );
+                })
               )}
             </div>
 
@@ -1314,8 +1398,9 @@ export const TodayView: React.FC = () => {
                       <div className="flex items-center justify-between gap-2 mb-1.5">
                         <span className="text-xs font-medium text-white truncate">{s.name}</span>
                         <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-bold font-mono text-rose-400 tabular-nums">
-                            {s.days}d
+                          <span className="text-sm font-bold font-mono text-rose-400 tabular-nums inline-flex items-baseline">
+                            <RollingNumber value={s.days} />
+                            <span>d</span>
                           </span>
                           <button
                             type="button"
@@ -1341,6 +1426,7 @@ export const TodayView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => {
+                              soundEffects.playHabitStreak();
                               dispatch({ type: 'INC_STREAK', id: s.id });
                               showToast(`${s.name}: ${s.days + 1} days`, 'success');
                             }}
@@ -1439,12 +1525,36 @@ export const TodayView: React.FC = () => {
               )}
             </div>
           </div>
-        </section>
+        </motion.section>
       )}
 
       {/* STAGE 3: EVENING SHUTDOWN (GUIDED 3-STEP CLOSE-OUT) */}
       {rhythmStage === 'shutdown' && (
-        <section className="max-w-4xl mx-auto space-y-4">
+        <motion.section
+          key="stage-shutdown"
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+          transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+          className="max-w-4xl mx-auto space-y-4 relative overflow-hidden rounded-2xl"
+        >
+          {showShutdownSweep && (
+            <div
+              key={shutdownSweepKey}
+              className="pointer-events-none fixed inset-x-0 top-20 z-50 flex justify-center px-4"
+            >
+              <div className="relative overflow-hidden px-6 py-3 rounded-full bg-[#0E1110]/95 border border-[#22C55E]/60 shadow-[0_0_40px_rgba(34,197,94,0.35)]">
+                <div
+                  aria-hidden="true"
+                  className="horizon-sweep pointer-events-none absolute inset-y-0 w-32 bg-gradient-to-r from-transparent via-[#22C55E]/40 to-transparent"
+                />
+                <span className="relative z-10 text-xs sm:text-sm font-medium text-[#22C55E] inline-flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4" />
+                  All open loops closed — rest well
+                </span>
+              </div>
+            </div>
+          )}
           {/* Step 1: Open Loop Clear */}
           <div className="bento-card p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
@@ -1707,7 +1817,9 @@ export const TodayView: React.FC = () => {
                     win: dailyWin,
                     snag: dailySnag,
                   });
-                  showToast('Evening Shutdown saved. Rest well.', 'success');
+                  soundEffects.playSuccessChord();
+                  setShutdownSweepKey((k) => k + 1);
+                  showToast('All open loops closed — rest well.', 'success');
                 }}
                 className="obsidian-btn-primary min-h-[44px] px-6 text-sm cursor-pointer"
               >
@@ -1715,8 +1827,9 @@ export const TodayView: React.FC = () => {
               </button>
             </div>
           </div>
-        </section>
+        </motion.section>
       )}
+      </AnimatePresence>
     </div>
   );
 };

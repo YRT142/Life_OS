@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Check, Maximize2, Minus, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useLifeOS } from '../../store/LifeOSContext';
 import { Modal } from '../ui/Modal';
@@ -7,7 +8,9 @@ import { cn } from '../../lib/utils';
 
 export const MapsView: React.FC = () => {
   const { state, dispatch } = useLifeOS();
+  const prefersReducedMotion = useReducedMotion();
   const canvasRef = useRef<HTMLDivElement>(null);
+  const [hoveredChildId, setHoveredChildId] = useState<string | null>(null);
   const [size, setSize] = useState({ w: 960, h: 560 });
 
   const [panState, setPanState] = useState<{ startX: number; startY: number } | null>(null);
@@ -269,14 +272,29 @@ export const MapsView: React.FC = () => {
                 const ny = cy + Math.sin(angle) * radius + (child.offsetY ?? 0);
                 const mx = (cx + nx) / 2;
                 const my = (cy + ny) / 2 - 22;
+                const pathD = `M ${cx} ${cy} Q ${mx} ${my} ${nx} ${ny}`;
+                const activeBranch = hoveredChildId === child.id;
                 return (
-                  <path
-                    key={child.id}
-                    d={`M ${cx} ${cy} Q ${mx} ${my} ${nx} ${ny}`}
-                    fill="none"
-                    stroke={child.done ? 'rgba(16,185,129,0.55)' : 'rgba(96,165,250,0.38)'}
-                    strokeWidth="2"
-                  />
+                  <g key={child.id}>
+                    <path
+                      d={pathD}
+                      fill="none"
+                      stroke={child.done ? 'rgba(34,197,94,0.55)' : 'rgba(96,165,250,0.34)'}
+                      strokeWidth="2"
+                    />
+                    {(activeBranch || child.done) && !prefersReducedMotion && (
+                      <motion.path
+                        d={pathD}
+                        fill="none"
+                        stroke="#22C55E"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeDasharray="6 10"
+                        animate={{ strokeDashoffset: [0, -32] }}
+                        transition={{ duration: 1.4, repeat: Infinity, ease: 'linear' }}
+                      />
+                    )}
+                  </g>
                 );
               })}
             </svg>
@@ -308,8 +326,13 @@ export const MapsView: React.FC = () => {
               const nx = cx + Math.cos(angle) * radius + (child.offsetX ?? 0);
               const ny = cy + Math.sin(angle) * radius + (child.offsetY ?? 0);
               return (
-                <div
+                <motion.div
                   key={child.id}
+                  initial={prefersReducedMotion ? false : { scale: 0.85, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+                  onMouseEnter={() => setHoveredChildId(child.id)}
+                  onMouseLeave={() => setHoveredChildId((cur) => (cur === child.id ? null : cur))}
                   onPointerDown={(e) => {
                     if ((e.target as HTMLElement).closest('button')) return;
                     e.stopPropagation();
@@ -373,7 +396,7 @@ export const MapsView: React.FC = () => {
                       <Trash2 className="w-3 h-3" />
                     </button>
                   </div>
-                </div>
+                </motion.div>
               );
             })}
           </div>
