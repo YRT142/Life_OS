@@ -101,6 +101,20 @@ export const CommandPalette: React.FC = () => {
         run: () => dispatch({ type: 'SET_VIEW', view: 'maps' }),
       },
       {
+        id: 'nav-focus',
+        label: 'Go to Focus Room',
+        group: 'Navigation',
+        icon: Timer,
+        run: () => dispatch({ type: 'SET_VIEW', view: 'focus' }),
+      },
+      {
+        id: 'nav-analytics',
+        label: 'Go to Analytics Weekly Review',
+        group: 'Navigation',
+        icon: Sparkles,
+        run: () => dispatch({ type: 'SET_VIEW', view: 'analytics' }),
+      },
+      {
         id: 'nav-me',
         label: 'Go to Me & Analytics',
         group: 'Navigation',
@@ -284,11 +298,11 @@ export const CommandPalette: React.FC = () => {
                   type="button"
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => runItem(item)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[4px] text-left text-xs sm:text-sm transition-colors ${
-                    active ? 'bg-accent/20 text-white border border-accent/40' : 'text-slate-300 border border-transparent hover:bg-white/[0.04]'
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-xs sm:text-sm transition-colors ${
+                    active ? 'bg-[#22C55E]/15 text-white border border-[#22C55E]/40' : 'text-zinc-300 border border-transparent hover:bg-white/[0.04]'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-blue-400' : 'text-muted'}`} />
+                  <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#22C55E]' : 'text-zinc-400'}`} />
                   <span className="flex-1 truncate">{item.label}</span>
                   <span className="text-[10px] font-mono text-muted shrink-0">{item.group}</span>
                   {item.hint && (

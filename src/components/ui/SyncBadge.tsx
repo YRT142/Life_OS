@@ -52,7 +52,7 @@ export const SyncBadge: React.FC = () => {
       title={`${config.label} — Click to Save Progress Now`}
       aria-label={`${config.label}. Click to save progress now.`}
       className={cn(
-        'flex items-center gap-1.5 px-2.5 py-1.5 rounded-[4px] border text-[11px] font-medium transition-colors whitespace-nowrap',
+        'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-medium transition-colors whitespace-nowrap',
         config.cls
       )}
     >

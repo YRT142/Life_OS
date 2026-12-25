@@ -65,7 +65,7 @@ export const MeView: React.FC = () => {
     { label: 'Active Habits', val: `${activeHabits} (${habitConsistency}%)`, icon: Repeat, color: 'text-emerald-400' },
     { label: 'Best Streak', val: `${bestStreak}d`, icon: Flame, color: 'text-rose-400' },
     { label: 'Mood & Energy', val: moodEnergy, icon: Activity, color: 'text-amber-400' },
-    { label: 'Focus Logged', val: `${state.profile.focusMinutes}m`, icon: Timer, color: 'text-cyan-400' },
+    { label: 'Focus Logged', val: `${state.profile.focusMinutes}m`, icon: Timer, color: 'text-[#22C55E]' },
     {
       label: 'Hydration',
       val: `${state.today.water}/${state.profile.targets.water}`,
@@ -329,7 +329,7 @@ export const MeView: React.FC = () => {
             <div className="p-3.5 rounded-[4px] bg-canvas border border-[var(--color-rule)] space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <Cloud className="w-4 h-4 text-cyan-400 shrink-0" />
+                  <Cloud className="w-4 h-4 text-[#22C55E] shrink-0" />
                   <span className="text-xs font-medium text-white truncate">
                     {user ? user.email : 'Not Signed In'}
                   </span>
@@ -354,7 +354,7 @@ export const MeView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void syncNow()}
-                      className="flex-1 py-1.5 px-3 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 text-blue-300 text-xs font-medium flex items-center justify-center gap-1.5"
+                      className="app-btn-secondary flex-1 py-1.5 px-3 text-xs flex items-center justify-center gap-1.5"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       Save Now
@@ -372,7 +372,7 @@ export const MeView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setAuthModalOpen(true)}
-                    className="w-full py-1.5 px-3 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/30 text-cyan-200 text-xs font-semibold"
+                    className="app-btn-primary w-full py-1.5 px-3 text-xs"
                   >
                     Sign In to Save Your Progress
                   </button>
@@ -459,7 +459,7 @@ export const MeView: React.FC = () => {
               <button
                 type="button"
                 onClick={exportBackup}
-                className="py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                className="app-btn-primary py-2 px-3 text-xs flex items-center justify-center gap-1.5"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Export JSON</span>
@@ -522,7 +522,7 @@ export const MeView: React.FC = () => {
               setResetOpen(false);
               showToast('Reset to clean slate', 'info');
             }}
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white"
+            className="app-btn-primary px-4 py-2 text-xs"
           >
             Reset Clean
           </button>

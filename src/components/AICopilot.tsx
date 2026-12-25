@@ -604,7 +604,7 @@ export const AICopilot: React.FC = () => {
                     </button>
                   </div>
                   {activePlan.reason && (
-                    <div className="text-[11px] text-cyan-200/90 bg-cyan-500/10 border border-cyan-500/25 rounded-xl px-3 py-2">
+                    <div className="text-[11px] text-[#22C55E] bg-[#22C55E]/10 border border-[#22C55E]/30 rounded-xl px-3 py-2">
                       {activePlan.reason}
                     </div>
                   )}
@@ -776,7 +776,7 @@ export const AICopilot: React.FC = () => {
               <button
                 type="button"
                 onClick={handleApply}
-                className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 transition-colors"
+                className="obsidian-btn-primary w-full py-2.5 px-4 text-xs sm:text-sm flex items-center justify-center gap-2"
               >
                 <Check className="w-4 h-4" />
                 <span>Apply to Life OS</span>
@@ -836,7 +836,7 @@ export const AICopilot: React.FC = () => {
               <button
                 type="submit"
                 disabled={loading || !input.trim()}
-                className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-45 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                className="app-btn-primary px-4 py-1.5 disabled:opacity-45 text-xs flex items-center gap-1.5"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>{turns.length > 0 ? 'Refine' : 'Sort & Coach'}</span>

@@ -69,7 +69,7 @@ export const LegalPages: React.FC<LegalPagesProps> = ({ path, onBuyClick }) => {
                 Personal lifetime license.
               </h1>
               <p className="text-base leading-relaxed max-w-[60ch]" style={{ color: 'var(--color-ink-2)' }}>
-                Single one-time payment for {BUSINESS_CONFIG.brandName}. No recurring subscription fees and no hidden tiers.
+                Single one-time payment for {BUSINESS_CONFIG.brandName}. No recurring monthly fees and no hidden tiers.
               </p>
             </header>
 

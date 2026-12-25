@@ -66,6 +66,15 @@ export function getCleanState(displayName = 'Explorer'): LifeOSState {
       streaks: [],
       journal: [],
       focusHistory: [],
+      rhythmStage: 'command',
+      weeklyIntention: '',
+      morningCheckin: {
+        gratitude: '',
+        winMove: '',
+      },
+      shutdownLogs: [],
+      tomorrowTop3: ['', '', ''],
+      focusPlaylistUrl: '',
     },
     tasks: [],
     week: {

@@ -65,7 +65,7 @@ export const Year2027View: React.FC = () => {
                 onClick={openArchitectTab}
                 className="midnight-btn-secondary px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5"
               >
-                <Zap className="w-3.5 h-3.5 text-cyan-300" />
+                <Zap className="w-3.5 h-3.5 text-[#22C55E]" />
                 <span>Architect Your Year</span>
               </button>
               <span className="text-xs text-muted">Overall Avg:</span>
@@ -416,7 +416,7 @@ export const Year2027View: React.FC = () => {
                     <button
                       type="submit"
                       aria-label={`Add ${qObj.q} milestone`}
-                      className="px-2 rounded-lg bg-white/[0.06] hover:bg-blue-600 text-white"
+                      className="px-2 rounded-lg bg-white/[0.06] hover:bg-[#22C55E] hover:text-[#05120A] text-white transition-colors"
                     >
                       <Plus className="w-3 h-3" />
                     </button>

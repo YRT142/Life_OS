@@ -30,6 +30,17 @@ export const NAV_ITEMS: Array<{
   { id: 'me', label: 'Me', shortcut: '6', icon: User },
 ];
 
+const VIEW_LABELS: Record<WorkspaceView, string> = {
+  today: 'Today Command',
+  focus: 'Focus Room',
+  tasks: 'Task Builder',
+  week: 'Weekly Planner',
+  year2027: '2027 Architecture',
+  maps: 'Mind Maps',
+  analytics: 'Weekly Review',
+  me: 'System & Account',
+};
+
 interface HeaderProps {
   timerLabel: string;
   timerRunning: boolean;
@@ -47,31 +58,32 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
   } = useLifeOS();
 
   return (
-    <header className="sticky top-0 z-40 backdrop-blur-xl bg-canvas/88 border-b border-[var(--color-rule)]">
-      <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
-        {/* Brand */}
-        <button
-          type="button"
-          onClick={() => dispatch({ type: 'SET_VIEW', view: 'today' })}
-          className="flex items-center gap-2.5 group shrink-0"
-          aria-label="Go to Today dashboard"
-        >
-          <div className="w-8 h-8 rounded-[4px] bg-accent flex items-center justify-center group-hover:scale-105 transition-transform">
-            <Layers className="w-4 h-4 text-[var(--color-accent-ink)]" />
-          </div>
-          <div className="text-left hidden sm:block">
-            <div className="text-sm font-bold tracking-tight text-white leading-none">
-              Not Another Planner
+    <header className="sticky top-0 z-40 backdrop-blur-md bg-[#090B0A]/92 border-b border-white/[0.08]">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-3">
+        {/* Left: Compact Brand (< lg) or Active Section Crumb (lg+) */}
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={() => dispatch({ type: 'SET_VIEW', view: 'today' })}
+            className="lg:hidden flex items-center gap-2.5 shrink-0"
+            aria-label="Go to Today dashboard"
+          >
+            <div className="w-7 h-7 rounded-lg bg-[#22C55E] flex items-center justify-center">
+              <Layers className="w-3.5 h-3.5 text-[#05120A]" />
             </div>
-            <div className="text-[10px] font-mono text-muted tracking-wider uppercase mt-0.5">
-              Life OS · 2.0
-            </div>
-          </div>
-        </button>
+            <span className="text-sm font-bold text-white hidden sm:inline">Life OS</span>
+          </button>
 
-        {/* Desktop 6-Tab Navigation */}
+          <div className="hidden lg:flex items-center gap-2 text-xs">
+            <span className="font-mono text-zinc-500">Workspace</span>
+            <span className="text-zinc-600">/</span>
+            <span className="font-medium text-white">{VIEW_LABELS[state.activeView]}</span>
+          </div>
+        </div>
+
+        {/* Tablet Navigation (md..lg only, hidden on desktop where SidebarRail lives) */}
         <nav
-          className="hidden md:flex items-center bg-card p-1 rounded-[4px] border border-[var(--color-rule)]"
+          className="hidden md:flex lg:hidden items-center bg-[#0E1110] p-1 rounded-xl border border-white/[0.08]"
           aria-label="Main workspace navigation"
         >
           {NAV_ITEMS.map((item) => {
@@ -85,10 +97,10 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
                 title={`${item.label} (${item.shortcut})`}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'px-3 lg:px-3.5 py-1.5 rounded-[2px] text-xs lg:text-sm font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap',
+                  'px-2.5 py-1 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap',
                   active
-                    ? 'bg-accent text-[var(--color-accent-ink)] font-semibold'
-                    : 'text-muted hover:text-white hover:bg-white/[0.05]'
+                    ? 'bg-[#22C55E] text-[#05120A] font-semibold'
+                    : 'text-zinc-400 hover:text-white'
                 )}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -106,13 +118,13 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
             aria-label="Open AI Life Co-Pilot (Ctrl+J)"
             title="AI Life Co-Pilot (Ctrl+J)"
             className={cn(
-              'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-[4px] border text-xs font-semibold transition-colors',
+              'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors',
               copilotOpen
-                ? 'bg-accent border-[var(--color-focus)] text-[var(--color-accent-ink)]'
-                : 'bg-cardHover hover:bg-accent/20 border-[var(--color-rule-2)] text-[var(--color-accent)]'
+                ? 'bg-[#22C55E] border-[#22C55E] text-[#05120A]'
+                : 'bg-[#0E1110] hover:bg-[#141816] border-[#22C55E]/35 text-[#22C55E]'
             )}
           >
-            <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
+            <Sparkles className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">AI Co-Pilot</span>
           </button>
 
@@ -120,10 +132,10 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
             type="button"
             onClick={() => setCommandOpen(true)}
             aria-label="Open Command Palette (Ctrl+K)"
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-xs text-muted hover:text-white transition-colors"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0E1110] hover:bg-[#141816] border border-white/[0.08] text-xs text-zinc-400 hover:text-white transition-colors"
           >
             <Search className="w-3.5 h-3.5" />
-            <span className="hidden lg:inline font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/[0.06] text-slate-300">
+            <span className="hidden lg:inline font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/[0.06] text-zinc-300">
               Ctrl K
             </span>
           </button>
@@ -135,19 +147,19 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
             onClick={() => setFocusOpen(!focusOpen)}
             aria-label="Toggle Focus Timer"
             className={cn(
-              'flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-[4px] border text-xs sm:text-sm font-medium transition-colors',
+              'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors',
               timerRunning
-                ? 'bg-accent/25 border-[var(--color-focus)] text-[var(--color-ink)]'
-                : 'bg-card hover:bg-cardHover border-[var(--color-rule)] text-[var(--color-accent)]'
+                ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-[#22C55E]'
+                : 'bg-[#0E1110] hover:bg-[#141816] border-white/[0.08] text-zinc-300'
             )}
           >
             <span
               className={cn(
-                'w-2 h-2 rounded-full bg-blue-400',
-                timerRunning && 'animate-ping'
+                'w-1.5 h-1.5 rounded-full',
+                timerRunning ? 'bg-[#22C55E] animate-pulse' : 'bg-zinc-500'
               )}
             />
-            <Timer className="w-4 h-4" />
+            <Timer className="w-3.5 h-3.5" />
             <span className="font-mono tabular-nums hidden sm:inline">
               {timerRunning ? timerLabel : 'Focus'}
             </span>

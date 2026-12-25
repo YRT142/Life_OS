@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  BarChart3,
   CalendarRange,
   CheckSquare,
   Compass,
@@ -7,9 +8,10 @@ import {
   MoreHorizontal,
   Plus,
   Search,
+  Settings,
   Sparkles,
   Sun,
-  User,
+  Timer,
   X,
 } from 'lucide-react';
 import type { WorkspaceView } from '../../types/lifeos';
@@ -38,7 +40,11 @@ export const MobileNav: React.FC = () => {
 
   useAndroidBackButton(moreOpen, () => setMoreOpen(false));
 
-  const isMoreActive = state.activeView === 'maps' || state.activeView === 'me';
+  const isMoreActive =
+    state.activeView === 'maps' ||
+    state.activeView === 'me' ||
+    state.activeView === 'focus' ||
+    state.activeView === 'analytics';
 
   const handleQuickAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,6 +58,7 @@ export const MobileNav: React.FC = () => {
         status: 'todo',
         priority: 'medium',
         quadrant: 'q2_schedule',
+        drip: 'invest',
         category: 'personal',
         tags: [],
         subtasks: [],
@@ -75,9 +82,9 @@ export const MobileNav: React.FC = () => {
                 setFabOpen(false);
                 setCommandOpen(true);
               }}
-              className="min-h-[44px] px-3.5 py-2 rounded-[4px] bg-card/95 border border-[var(--color-rule-2)] text-xs font-medium text-white shadow-xl flex items-center gap-2 backdrop-blur-xl"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0E1110]/95 border border-white/[0.15] text-xs font-medium text-white shadow-xl flex items-center gap-2 backdrop-blur-md"
             >
-              <Search className="w-4 h-4 text-slate-300" />
+              <Search className="w-4 h-4 text-zinc-300" />
               <span>Command Palette</span>
             </button>
             <button
@@ -86,9 +93,9 @@ export const MobileNav: React.FC = () => {
                 setFabOpen(false);
                 setQuickTaskOpen(true);
               }}
-              className="min-h-[44px] px-3.5 py-2 rounded-[4px] bg-card/95 border border-accent/40 text-xs font-medium text-white shadow-xl flex items-center gap-2 backdrop-blur-xl"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0E1110]/95 border border-white/[0.15] text-xs font-medium text-white shadow-xl flex items-center gap-2 backdrop-blur-md"
             >
-              <CheckSquare className="w-4 h-4 text-blue-400" />
+              <CheckSquare className="w-4 h-4 text-[#22C55E]" />
               <span>Quick Task</span>
             </button>
             <button
@@ -97,9 +104,9 @@ export const MobileNav: React.FC = () => {
                 setFabOpen(false);
                 setCopilotOpen(true);
               }}
-              className="min-h-[44px] px-3.5 py-2 rounded-[4px] bg-accent border border-[var(--color-focus)] text-xs font-semibold text-[var(--color-accent-ink)] shadow-xl flex items-center gap-2"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#22C55E] text-xs font-semibold text-[#05120A] shadow-xl flex items-center gap-2"
             >
-              <Sparkles className="w-4 h-4 text-[var(--color-accent-ink)]" />
+              <Sparkles className="w-4 h-4 text-[#05120A]" />
               <span>AI Co-Pilot</span>
             </button>
           </div>
@@ -110,19 +117,19 @@ export const MobileNav: React.FC = () => {
           onClick={() => setFabOpen((v) => !v)}
           aria-label={fabOpen ? 'Close quick actions' : 'Open quick actions'}
           className={cn(
-            'w-12 h-12 rounded-[6px] flex items-center justify-center shadow-2xl border transition-transform',
+            'w-12 h-12 rounded-full flex items-center justify-center shadow-2xl border transition-transform',
             fabOpen
-              ? 'bg-card border-[var(--color-rule-2)] text-white rotate-45'
-              : 'bg-accent border-[var(--color-focus)] text-[var(--color-accent-ink)]'
+              ? 'bg-[#0E1110] border-white/20 text-white rotate-45'
+              : 'bg-[#22C55E] border-white/20 text-[#05120A]'
           )}
         >
           <Plus className="w-5 h-5" />
         </button>
       </div>
 
-      {/* Bottom Navigation Bar (5 crisp slots: Today, Tasks, Week, 2027, More) */}
+      {/* Bottom Navigation Bar */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-xl bg-canvas/94 border-t border-[var(--color-rule)] px-2 pt-1.5 pb-safe"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-md bg-[#090B0A]/95 border-t border-white/[0.08] px-2 pt-1.5 pb-safe"
         aria-label="Mobile workspace navigation"
       >
         <div className="grid grid-cols-5 gap-1">
@@ -140,7 +147,7 @@ export const MobileNav: React.FC = () => {
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-colors',
-                  active ? 'text-blue-400 bg-blue-500/12' : 'text-muted hover:text-white'
+                  active ? 'text-[#22C55E] bg-[#22C55E]/12' : 'text-zinc-400 hover:text-white'
                 )}
               >
                 <Icon className="w-4 h-4" />
@@ -155,7 +162,7 @@ export const MobileNav: React.FC = () => {
             aria-expanded={moreOpen}
             className={cn(
               'min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-colors',
-              isMoreActive ? 'text-blue-400 bg-blue-500/12' : 'text-muted hover:text-white'
+              isMoreActive ? 'text-[#22C55E] bg-[#22C55E]/12' : 'text-zinc-400 hover:text-white'
             )}
           >
             <MoreHorizontal className="w-4 h-4" />
@@ -164,10 +171,10 @@ export const MobileNav: React.FC = () => {
         </div>
       </nav>
 
-      {/* "More" Bottom Sheet (Maps, Me & Analytics, AI Co-Pilot, Command Palette) */}
+      {/* "More" Bottom Sheet */}
       {moreOpen && (
         <div
-          className="md:hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end"
+          className="md:hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end"
           role="dialog"
           aria-modal="true"
           aria-label="More workspaces"
@@ -183,7 +190,7 @@ export const MobileNav: React.FC = () => {
                 type="button"
                 onClick={() => setMoreOpen(false)}
                 aria-label="Close menu"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-muted hover:text-white"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-400 hover:text-white"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -193,20 +200,60 @@ export const MobileNav: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
+                  dispatch({ type: 'SET_VIEW', view: 'focus' });
+                  setMoreOpen(false);
+                }}
+                className={cn(
+                  'min-h-[56px] p-3.5 rounded-xl border text-left flex items-center gap-3',
+                  state.activeView === 'focus'
+                    ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-white'
+                    : 'bg-[#0A0C0B] border-white/[0.08] text-zinc-200'
+                )}
+              >
+                <Timer className="w-5 h-5 text-[#22C55E] shrink-0" />
+                <div>
+                  <div className="text-xs font-semibold">Focus Room</div>
+                  <div className="text-[10px] text-zinc-500">Deep work timer</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  dispatch({ type: 'SET_VIEW', view: 'analytics' });
+                  setMoreOpen(false);
+                }}
+                className={cn(
+                  'min-h-[56px] p-3.5 rounded-xl border text-left flex items-center gap-3',
+                  state.activeView === 'analytics'
+                    ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-white'
+                    : 'bg-[#0A0C0B] border-white/[0.08] text-zinc-200'
+                )}
+              >
+                <BarChart3 className="w-5 h-5 text-blue-400 shrink-0" />
+                <div>
+                  <div className="text-xs font-semibold">Analytics</div>
+                  <div className="text-[10px] text-zinc-500">Weekly review</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
                   dispatch({ type: 'SET_VIEW', view: 'maps' });
                   setMoreOpen(false);
                 }}
                 className={cn(
                   'min-h-[56px] p-3.5 rounded-xl border text-left flex items-center gap-3',
                   state.activeView === 'maps'
-                    ? 'bg-accent/20 border-accent/45 text-white'
-                    : 'bg-canvas border-[var(--color-rule)] text-slate-200'
+                    ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-white'
+                    : 'bg-[#0A0C0B] border-white/[0.08] text-zinc-200'
                 )}
               >
-                <GitFork className="w-5 h-5 text-blue-400 shrink-0" />
+                <GitFork className="w-5 h-5 text-purple-400 shrink-0" />
                 <div>
                   <div className="text-xs font-semibold">Mind Maps</div>
-                  <div className="text-[10px] text-muted">Infinite canvas</div>
+                  <div className="text-[10px] text-zinc-500">Infinite canvas</div>
                 </div>
               </button>
 
@@ -219,44 +266,14 @@ export const MobileNav: React.FC = () => {
                 className={cn(
                   'min-h-[56px] p-3.5 rounded-xl border text-left flex items-center gap-3',
                   state.activeView === 'me'
-                    ? 'bg-accent/20 border-accent/45 text-white'
-                    : 'bg-canvas border-[var(--color-rule)] text-slate-200'
+                    ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-white'
+                    : 'bg-[#0A0C0B] border-white/[0.08] text-zinc-200'
                 )}
               >
-                <User className="w-5 h-5 text-emerald-400 shrink-0" />
+                <Settings className="w-5 h-5 text-amber-400 shrink-0" />
                 <div>
-                  <div className="text-xs font-semibold">Me &amp; Analytics</div>
-                  <div className="text-[10px] text-muted">Sync &amp; metrics</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setMoreOpen(false);
-                  setCopilotOpen(true);
-                }}
-                className="min-h-[56px] p-3.5 rounded-xl border bg-cyan-500/10 border-cyan-500/30 text-left flex items-center gap-3 text-cyan-200"
-              >
-                <Sparkles className="w-5 h-5 text-cyan-300 shrink-0" />
-                <div>
-                  <div className="text-xs font-semibold">AI Co-Pilot</div>
-                  <div className="text-[10px] text-cyan-300/75">Sort &amp; coach</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setMoreOpen(false);
-                  setCommandOpen(true);
-                }}
-                className="min-h-[56px] p-3.5 rounded-[4px] border bg-canvas border-[var(--color-rule)] text-left flex items-center gap-3 text-slate-200"
-              >
-                <Search className="w-5 h-5 text-amber-400 shrink-0" />
-                <div>
-                  <div className="text-xs font-semibold">Quick Search</div>
-                  <div className="text-[10px] text-muted">Jump &amp; create</div>
+                  <div className="text-xs font-semibold">System / Me</div>
+                  <div className="text-[10px] text-zinc-500">Account &amp; targets</div>
                 </div>
               </button>
             </div>
@@ -278,12 +295,9 @@ export const MobileNav: React.FC = () => {
             value={quickTitle}
             onChange={(e) => setQuickTitle(e.target.value)}
             placeholder="What needs to get done?"
-            className="w-full bg-canvas border border-[var(--color-rule-2)] rounded-[4px] px-3.5 py-2.5 text-white focus:outline-none focus:border-[var(--color-focus)]"
+            className="w-full bg-[#0A0C0B] border border-white/[0.1] rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-[#22C55E]/50"
           />
-          <button
-            type="submit"
-            className="w-full min-h-[44px] py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold"
-          >
+          <button type="submit" className="obsidian-btn-primary w-full min-h-[44px] py-2.5 text-sm">
             Add Task
           </button>
         </form>

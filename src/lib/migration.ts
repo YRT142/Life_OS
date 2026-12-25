@@ -1,9 +1,13 @@
 import type {
+  DailyRhythmStage,
+  DripQuadrant,
   LifeOSState,
   MindMapNode,
   QuarterMilestone,
+  TaskEnergy,
   TaskItem,
   TaskCategory,
+  TaskLeverage,
   WorkspaceView,
 } from '../types/lifeos';
 import {
@@ -15,7 +19,34 @@ import {
 } from './defaults';
 import { createId, getTodayKey } from './utils';
 
-const VALID_VIEWS: WorkspaceView[] = ['today', 'tasks', 'week', 'year2027', 'maps', 'me'];
+const VALID_VIEWS: WorkspaceView[] = [
+  'today',
+  'focus',
+  'tasks',
+  'week',
+  'year2027',
+  'maps',
+  'analytics',
+  'me',
+];
+
+function asDrip(v: unknown, priority: TaskItem['priority']): DripQuadrant {
+  if (v === 'delegate' || v === 'replace' || v === 'invest' || v === 'produce') return v;
+  if (priority === 'urgent' || priority === 'high') return 'produce';
+  return 'invest';
+}
+
+function asEnergy(v: unknown): TaskEnergy | undefined {
+  return v === 'charging' || v === 'draining' ? v : undefined;
+}
+
+function asLeverage(v: unknown): TaskLeverage | undefined {
+  return v === 'high_impact' || v === 'admin' ? v : undefined;
+}
+
+function asRhythmStage(v: unknown): DailyRhythmStage {
+  return v === 'startup' || v === 'command' || v === 'shutdown' ? v : 'command';
+}
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -91,6 +122,13 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
           status,
           priority,
           quadrant,
+          drip: asDrip(t.drip, priority),
+          energy: asEnergy(t.energy),
+          leverage: asLeverage(t.leverage),
+          project: typeof t.project === 'string' && t.project.trim() ? t.project.trim() : undefined,
+          rolloverCount: typeof t.rolloverCount === 'number' && t.rolloverCount >= 0 ? t.rolloverCount : 0,
+          actualMinutes: typeof t.actualMinutes === 'number' && t.actualMinutes >= 0 ? t.actualMinutes : 0,
+          scheduledDate: typeof t.scheduledDate === 'string' ? t.scheduledDate : undefined,
           category: asCategory(t.category),
           dueDate: typeof t.dueDate === 'string' ? t.dueDate : undefined,
           estimateMin: typeof t.estimateMin === 'number' ? t.estimateMin : undefined,
@@ -309,6 +347,27 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
             completedAt: asString(f.completedAt, nowIso),
           }))
         : [],
+      rhythmStage: asRhythmStage(rawToday.rhythmStage),
+      weeklyIntention: asString(rawToday.weeklyIntention, ''),
+      morningCheckin: isRecord(rawToday.morningCheckin)
+        ? {
+            gratitude: asString(rawToday.morningCheckin.gratitude, ''),
+            winMove: asString(rawToday.morningCheckin.winMove, ''),
+          }
+        : { gratitude: '', winMove: '' },
+      shutdownLogs: Array.isArray(rawToday.shutdownLogs)
+        ? rawToday.shutdownLogs.filter(isRecord).map((s) => ({
+            date: asString(s.date, getTodayKey()),
+            executionScore: Math.max(1, Math.min(10, Math.round(asNumber(s.executionScore, 7)))),
+            energyWave: Math.max(1, Math.min(10, Math.round(asNumber(s.energyWave, 7)))),
+            win: asString(s.win, ''),
+            snag: asString(s.snag, ''),
+          }))
+        : [],
+      tomorrowTop3: Array.isArray(rawToday.tomorrowTop3)
+        ? rawToday.tomorrowTop3.filter((x): x is string => typeof x === 'string').slice(0, 3)
+        : ['', '', ''],
+      focusPlaylistUrl: asString(rawToday.focusPlaylistUrl, ''),
     },
     tasks,
     week: {

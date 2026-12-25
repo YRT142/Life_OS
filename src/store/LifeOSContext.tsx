@@ -9,6 +9,8 @@ import React, {
 } from 'react';
 import type {
   CalendarBlock,
+  DailyRhythmStage,
+  DripQuadrant,
   EisenhowerQuadrant,
   LifeOSState,
   LifeWheelPillar,
@@ -71,13 +73,27 @@ export type LifeOSAction =
   | { type: 'DELETE_STREAK'; id: string }
   | { type: 'ADD_JOURNAL'; text: string }
   | { type: 'DELETE_JOURNAL'; id: string }
-  | { type: 'LOG_FOCUS_SESSION'; minutes: number; taskTitle: string }
+  | { type: 'SET_RHYTHM_STAGE'; stage: DailyRhythmStage }
+  | { type: 'UPDATE_WEEKLY_INTENTION'; text: string }
+  | { type: 'UPDATE_MORNING_CHECKIN'; key: 'gratitude' | 'winMove'; text: string }
+  | { type: 'PUSH_TASK_TOMORROW'; id: string }
+  | {
+      type: 'SAVE_SHUTDOWN_LOG';
+      executionScore: number;
+      energyWave: number;
+      win: string;
+      snag: string;
+    }
+  | { type: 'SET_TOMORROW_TOP3'; titles: string[] }
+  | { type: 'UPDATE_FOCUS_PLAYLIST'; url: string }
+  | { type: 'LOG_FOCUS_SESSION'; minutes: number; taskTitle: string; taskId?: string }
   | { type: 'ADD_TASK'; task: TaskItem }
   | { type: 'UPDATE_TASK'; id: string; patch: Partial<TaskItem> }
   | { type: 'TOGGLE_TASK'; id: string }
   | { type: 'DELETE_TASK'; id: string }
   | { type: 'MOVE_TASK_STATUS'; id: string; status: TaskStatus }
   | { type: 'MOVE_TASK_QUADRANT'; id: string; quadrant: EisenhowerQuadrant }
+  | { type: 'MOVE_TASK_DRIP'; id: string; drip: DripQuadrant }
   | { type: 'SCHEDULE_TASK_TODAY'; id: string; time?: string; hour?: number; duration?: string }
   | { type: 'SCHEDULE_TASK_WEEK'; taskId: string; day: number; startHour: number }
   | { type: 'TOGGLE_WEEKEND' }
@@ -476,13 +492,99 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
         },
       });
 
-    case 'LOG_FOCUS_SESSION':
+    case 'SET_RHYTHM_STAGE':
+      return touch({
+        ...state,
+        today: { ...state.today, rhythmStage: action.stage },
+      });
+
+    case 'UPDATE_WEEKLY_INTENTION':
+      return touch({
+        ...state,
+        today: { ...state.today, weeklyIntention: action.text },
+      });
+
+    case 'UPDATE_MORNING_CHECKIN':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          morningCheckin: {
+            gratitude: state.today.morningCheckin?.gratitude ?? '',
+            winMove: state.today.morningCheckin?.winMove ?? '',
+            [action.key]: action.text,
+          },
+        },
+      });
+
+    case 'PUSH_TASK_TOMORROW': {
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      const tomorrowKey = getTodayKey(tomorrow);
+      return touch({
+        ...state,
+        tasks: state.tasks.map((t) =>
+          t.id === action.id
+            ? {
+                ...t,
+                done: false,
+                status: 'todo',
+                rolloverCount: (t.rolloverCount ?? 0) + 1,
+                scheduledDate: tomorrowKey,
+              }
+            : t
+        ),
+      });
+    }
+
+    case 'SAVE_SHUTDOWN_LOG': {
+      const logs = [...(state.today.shutdownLogs ?? [])];
+      const existingIdx = logs.findIndex((l) => l.date === todayKey);
+      const entry = {
+        date: todayKey,
+        executionScore: Math.max(1, Math.min(10, action.executionScore)),
+        energyWave: Math.max(1, Math.min(10, action.energyWave)),
+        win: action.win.trim(),
+        snag: action.snag.trim(),
+      };
+      if (existingIdx >= 0) logs[existingIdx] = entry;
+      else logs.push(entry);
+      return touch({
+        ...state,
+        today: { ...state.today, shutdownLogs: logs.slice(-30) },
+      });
+    }
+
+    case 'SET_TOMORROW_TOP3':
+      return touch({
+        ...state,
+        today: { ...state.today, tomorrowTop3: action.titles.slice(0, 3) },
+      });
+
+    case 'UPDATE_FOCUS_PLAYLIST':
+      return touch({
+        ...state,
+        today: { ...state.today, focusPlaylistUrl: action.url },
+      });
+
+    case 'LOG_FOCUS_SESSION': {
+      const matchedTasks = state.tasks.map((t) => {
+        const match =
+          (action.taskId && t.id === action.taskId) ||
+          (!action.taskId && t.text.trim().toLowerCase() === action.taskTitle.trim().toLowerCase());
+        if (!match) return t;
+        return {
+          ...t,
+          actualMinutes: (t.actualMinutes ?? 0) + action.minutes,
+        };
+      });
       return touch({
         ...state,
         profile: {
           ...state.profile,
           focusMinutes: state.profile.focusMinutes + action.minutes,
         },
+        tasks: matchedTasks,
         today: {
           ...state.today,
           focusHistory: [
@@ -497,6 +599,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
           ].slice(0, 100),
         },
       });
+    }
 
     case 'ADD_TASK':
       return touch({ ...state, tasks: [action.task, ...state.tasks] });
@@ -555,6 +658,12 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       return touch({
         ...state,
         tasks: state.tasks.map((t) => (t.id === action.id ? { ...t, quadrant: action.quadrant } : t)),
+      });
+
+    case 'MOVE_TASK_DRIP':
+      return touch({
+        ...state,
+        tasks: state.tasks.map((t) => (t.id === action.id ? { ...t, drip: action.drip } : t)),
       });
 
     case 'SCHEDULE_TASK_TODAY': {
@@ -1325,7 +1434,8 @@ interface LifeOSContextValue {
   focusOpen: boolean;
   setFocusOpen: (open: boolean) => void;
   focusTaskTitle: string;
-  launchFocusForTask: (title: string) => void;
+  focusTaskId?: string;
+  launchFocusForTask: (title: string, taskId?: string) => void;
   commandOpen: boolean;
   setCommandOpen: React.Dispatch<React.SetStateAction<boolean>>;
   copilotOpen: boolean;
@@ -1350,6 +1460,7 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [focusOpen, setFocusOpen] = useState(false);
   const [focusTaskTitle, setFocusTaskTitle] = useState('Deep Work Session');
+  const [focusTaskId, setFocusTaskId] = useState<string | undefined>(undefined);
   const [commandOpen, setCommandOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [copilotTab, setCopilotTab] = useState<'daily' | 'architect'>('daily');
@@ -1421,8 +1532,9 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [showToast]
   );
 
-  const launchFocusForTask = useCallback((title: string) => {
+  const launchFocusForTask = useCallback((title: string, taskId?: string) => {
     setFocusTaskTitle(title);
+    setFocusTaskId(taskId);
     setFocusOpen(true);
   }, []);
 
@@ -1452,6 +1564,7 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         focusOpen,
         setFocusOpen,
         focusTaskTitle,
+        focusTaskId,
         launchFocusForTask,
         commandOpen,
         setCommandOpen,

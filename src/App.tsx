@@ -2,6 +2,7 @@ import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { LifeOSProvider, useLifeOS } from './store/LifeOSContext';
 import { SyncProvider, useSync } from './store/SyncContext';
 import { Header } from './components/layout/Header';
+import { SidebarRail } from './components/layout/SidebarRail';
 import { MobileNav } from './components/layout/MobileNav';
 import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { WorkspaceSkeleton } from './components/layout/Skeleton';
@@ -23,6 +24,9 @@ import { Download, Loader2, X } from 'lucide-react';
 const TodayView = React.lazy(() =>
   import('./components/workspaces/TodayView').then((m) => ({ default: m.TodayView }))
 );
+const FocusView = React.lazy(() =>
+  import('./components/workspaces/FocusView').then((m) => ({ default: m.FocusView }))
+);
 const TasksView = React.lazy(() =>
   import('./components/workspaces/TasksView').then((m) => ({ default: m.TasksView }))
 );
@@ -34,6 +38,9 @@ const Year2027View = React.lazy(() =>
 );
 const MapsView = React.lazy(() =>
   import('./components/workspaces/MapsView').then((m) => ({ default: m.MapsView }))
+);
+const AnalyticsView = React.lazy(() =>
+  import('./components/workspaces/AnalyticsView').then((m) => ({ default: m.AnalyticsView }))
 );
 const MeView = React.lazy(() =>
   import('./components/workspaces/MeView').then((m) => ({ default: m.MeView }))
@@ -53,6 +60,7 @@ const AppShell: React.FC = () => {
 
   const [timerLabel, setTimerLabel] = useState('25:00');
   const [timerRunning, setTimerRunning] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [pathname, setPathname] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') || '/' : '/'
   );
@@ -104,9 +112,9 @@ const AppShell: React.FC = () => {
   // 1. Wait for Supabase auth & license verification
   if (!authReady || (user && licenseStatus === 'loading')) {
     return (
-      <div className="min-h-[100dvh] bg-canvas text-[var(--color-ink)] flex flex-col items-center justify-center gap-3">
-        <Loader2 className="w-7 h-7 text-[var(--color-accent)] animate-spin" />
-        <div className="text-xs font-mono text-muted">Verifying Life OS access...</div>
+      <div className="min-h-[100dvh] bg-[#090B0A] text-[#FAFAFA] flex flex-col items-center justify-center gap-3">
+        <Loader2 className="w-7 h-7 text-[#22C55E] animate-spin" />
+        <div className="text-xs font-mono text-zinc-400">Verifying Life OS access...</div>
       </div>
     );
   }
@@ -145,6 +153,12 @@ const AppShell: React.FC = () => {
             <TodayView />
           </ErrorBoundary>
         );
+      case 'focus':
+        return (
+          <ErrorBoundary workspaceName="Focus Room">
+            <FocusView />
+          </ErrorBoundary>
+        );
       case 'tasks':
         return (
           <ErrorBoundary workspaceName="Task Builder">
@@ -169,56 +183,63 @@ const AppShell: React.FC = () => {
             <MapsView />
           </ErrorBoundary>
         );
+      case 'analytics':
+        return (
+          <ErrorBoundary workspaceName="Analytics & Weekly Review">
+            <AnalyticsView />
+          </ErrorBoundary>
+        );
       case 'me':
         return (
           <ErrorBoundary workspaceName="Me & Analytics">
             <MeView />
           </ErrorBoundary>
         );
-      default:
-        return (
-          <ErrorBoundary workspaceName="Today Dashboard">
-            <TodayView />
-          </ErrorBoundary>
-        );
     }
   })();
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-canvas text-[var(--color-ink)] overflow-x-clip">
-      <Header timerLabel={timerLabel} timerRunning={timerRunning} />
+    <div className="min-h-[100dvh] flex bg-[#090B0A] text-[#FAFAFA] overflow-x-clip">
+      <SidebarRail
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+      />
 
-      {canInstall && !bannerDismissed && (
-        <div className="bg-card border-b border-[var(--color-rule)] px-3 sm:px-6 py-2">
-          <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-2 text-xs">
-            <span className="text-slate-200 truncate">
-              Install <strong>Life OS</strong> for full-screen offline access
-            </span>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => void promptInstall()}
-                className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold inline-flex items-center gap-1"
-              >
-                <Download className="w-3 h-3" />
-                <span>Install</span>
-              </button>
-              <button
-                type="button"
-                onClick={dismissBanner}
-                aria-label="Dismiss install banner"
-                className="p-1 text-muted hover:text-white"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+      <div className="flex-1 min-w-0 flex flex-col">
+        <Header timerLabel={timerLabel} timerRunning={timerRunning} />
+
+        {canInstall && !bannerDismissed && (
+          <div className="bg-[#0E1110] border-b border-white/[0.08] px-3 sm:px-6 py-2">
+            <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-2 text-xs">
+              <span className="text-zinc-200 truncate">
+                Install <strong>Life OS</strong> for full-screen offline access
+              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void promptInstall()}
+                  className="app-btn-primary px-3 py-1 text-[11px] flex items-center gap-1"
+                >
+                  <Download className="w-3 h-3" />
+                  <span>Install</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={dismissBanner}
+                  aria-label="Dismiss install banner"
+                  className="p-1 text-zinc-400 hover:text-white"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-8">
-        <Suspense fallback={<WorkspaceSkeleton />}>{workspaceContent}</Suspense>
-      </main>
+        <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-8">
+          <Suspense fallback={<WorkspaceSkeleton />}>{workspaceContent}</Suspense>
+        </main>
+      </div>
 
       <MobileNav />
       <FocusTimer onTimerUpdate={handleTimerUpdate} />

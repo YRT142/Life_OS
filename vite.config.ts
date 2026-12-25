@@ -20,8 +20,8 @@ export default defineConfig({
         short_name: 'Life OS',
         description:
           'Your private, offline-first personal operating system for daily execution, time blocking, habits, goals, and focus.',
-        theme_color: '#090C12',
-        background_color: '#090C12',
+        theme_color: '#070908',
+        background_color: '#090B0A',
         display: 'standalone',
         orientation: 'portrait-primary',
         scope: '/',

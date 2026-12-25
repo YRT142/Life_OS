@@ -589,7 +589,7 @@ export const WeekView: React.FC = () => {
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white"
+                className="app-btn-primary px-4 py-2 text-xs"
               >
                 Save
               </button>

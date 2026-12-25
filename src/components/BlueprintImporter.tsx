@@ -200,7 +200,7 @@ export const BlueprintImporter: React.FC<BlueprintImporterProps> = ({ buildConte
       <div className="bento-card p-4 space-y-3 border-blue-500/25">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="w-5 h-5 rounded-full bg-blue-600 text-white text-[11px] font-mono font-bold flex items-center justify-center">
+            <span className="w-5 h-5 rounded-full bg-[#22C55E] text-[#05120A] text-[11px] font-mono font-bold flex items-center justify-center">
               1
             </span>
             <h3 className="text-xs sm:text-sm font-bold text-white">
@@ -322,7 +322,7 @@ export const BlueprintImporter: React.FC<BlueprintImporterProps> = ({ buildConte
             type="button"
             disabled={busyAi || !pasteInput.trim()}
             onClick={() => void handleProcessPaste()}
-            className="min-h-[40px] px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-45 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
+            className="app-btn-primary min-h-[40px] px-4 py-2 disabled:opacity-45 text-xs flex items-center gap-1.5"
           >
             {busyAi ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
             <span>{busyAi ? 'Architecting...' : 'Preview Blueprint'}</span>
@@ -419,7 +419,7 @@ export const BlueprintImporter: React.FC<BlueprintImporterProps> = ({ buildConte
                   onClick={() => setPreviewTab(t.id)}
                   className={cn(
                     'px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap flex items-center gap-1 transition-colors',
-                    previewTab === t.id ? 'bg-blue-600 text-white' : 'text-muted hover:text-white'
+                    previewTab === t.id ? 'bg-[#22C55E] text-[#05120A] font-semibold' : 'text-zinc-400 hover:text-white'
                   )}
                 >
                   <Icon className="w-3 h-3" />
@@ -448,7 +448,7 @@ export const BlueprintImporter: React.FC<BlueprintImporterProps> = ({ buildConte
                   <div key={i} className="p-2.5 rounded-lg bg-white/[0.03] border border-white/[0.05]">
                     <div className="font-semibold text-white">
                       {g.title}{' '}
-                      <span className="text-[10px] font-mono text-cyan-300">({g.pillar})</span>
+                      <span className="text-[10px] font-mono text-[#22C55E]">({g.pillar})</span>
                     </div>
                     <div className="text-[11px] text-muted mt-1 space-y-0.5">
                       {g.quarters.map((q, qi) => (

@@ -4,6 +4,7 @@ import {
   Minimize2,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   Volume2,
   VolumeX,
@@ -12,14 +13,14 @@ import {
 import { useLifeOS } from '../../store/LifeOSContext';
 import { useAndroidBackButton } from '../../hooks/useAndroidBackButton';
 import { brownNoise } from '../../lib/audio';
-import { cn } from '../../lib/utils';
+import { cn, createId, getTodayKey } from '../../lib/utils';
 
 interface FocusTimerProps {
   onTimerUpdate: (label: string, running: boolean) => void;
 }
 
 export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
-  const { focusOpen, setFocusOpen, focusTaskTitle, dispatch, showToast } = useLifeOS();
+  const { focusOpen, setFocusOpen, focusTaskTitle, focusTaskId, dispatch, showToast } = useLifeOS();
 
   const [totalSec, setTotalSec] = useState(25 * 60);
   const [remainingSec, setRemainingSec] = useState(25 * 60);
@@ -28,18 +29,17 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
   const [customMin, setCustomMin] = useState('');
   const [noiseEnabled, setNoiseEnabled] = useState(false);
   const [noiseVolume, setNoiseVolume] = useState(0.35);
+  const [captureInput, setCaptureInput] = useState('');
 
   const mins = Math.floor(remainingSec / 60);
   const secs = remainingSec % 60;
   const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   const progress = totalSec > 0 ? (totalSec - remainingSec) / totalSec : 0;
 
-  // Report label & running state to header
   useEffect(() => {
     onTimerUpdate(formatted, running);
   }, [formatted, running, onTimerUpdate]);
 
-  // Timer tick
   useEffect(() => {
     if (!running) return;
     const id = window.setInterval(() => {
@@ -51,17 +51,17 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
             type: 'LOG_FOCUS_SESSION',
             minutes: loggedMins,
             taskTitle: focusTaskTitle,
+            taskId: focusTaskId,
           });
-          showToast(`Focus session complete! +${loggedMins}m logged.`, 'success');
+          showToast(`Focus session complete. +${loggedMins}m logged.`, 'success');
           return totalSec;
         }
         return prev - 1;
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [running, totalSec, dispatch, focusTaskTitle, showToast]);
+  }, [running, totalSec, dispatch, focusTaskTitle, focusTaskId, showToast]);
 
-  // Sync brown noise playback
   useEffect(() => {
     if (noiseEnabled && (focusOpen || zenMode)) {
       brownNoise.start(noiseVolume);
@@ -82,7 +82,6 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
 
   useAndroidBackButton(zenMode, () => setZenMode(false));
 
-  // Spacebar toggles play/pause & Esc exits Zen mode
   useEffect(() => {
     if (!zenMode) return;
     const onKey = (e: KeyboardEvent) => {
@@ -107,60 +106,86 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
     return () => window.removeEventListener('keydown', onKey);
   }, [zenMode]);
 
-  const setPreset = (m: number) => {
+  const setPreset = (minutes: number) => {
     setRunning(false);
-    setTotalSec(m * 60);
-    setRemainingSec(m * 60);
+    setTotalSec(minutes * 60);
+    setRemainingSec(minutes * 60);
   };
 
   const applyCustom = () => {
     const val = parseInt(customMin, 10);
-    if (val && val > 0 && val <= 180) {
-      setPreset(val);
-      setCustomMin('');
+    if (!Number.isFinite(val) || val < 1 || val > 180) {
+      showToast('Enter 1–180 minutes', 'warn');
+      return;
     }
+    setPreset(val);
+    setCustomMin('');
   };
 
   const handleClose = () => {
-    setZenMode(false);
     setFocusOpen(false);
+    setZenMode(false);
+  };
+
+  const handleCapture = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!captureInput.trim()) return;
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    dispatch({
+      type: 'ADD_TASK',
+      task: {
+        id: createId('t'),
+        text: captureInput.trim(),
+        done: false,
+        status: 'todo',
+        priority: 'medium',
+        quadrant: 'q2_schedule',
+        drip: 'invest',
+        category: 'personal',
+        scheduledDate: getTodayKey(tomorrow),
+        tags: ['tomorrow'],
+        subtasks: [],
+        createdAt: new Date().toISOString(),
+      },
+    });
+    setCaptureInput('');
+    showToast('Captured for tomorrow', 'success');
   };
 
   if (!focusOpen && !zenMode) return null;
 
   const ringCirc = 2 * Math.PI * 124;
 
-  // Fullscreen Zen Mode
   if (zenMode) {
     return (
       <div
-        className="fixed inset-0 h-[100dvh] z-[70] bg-canvas/98 backdrop-blur-xl flex flex-col items-center justify-between p-6 sm:p-10 pb-safe toast-enter"
+        className="fixed inset-0 h-[100dvh] z-[70] bg-[#070908] flex flex-col items-center justify-between p-6 sm:p-10 pb-safe toast-enter"
         role="dialog"
         aria-modal="true"
-        aria-label="Zen Focus Mode"
+        aria-label="Zen Focus Room"
       >
         {/* Top bar */}
         <div className="w-full max-w-4xl flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="text-xs font-mono text-[var(--color-accent)]">
-              Zen Focus Engine
-            </span>
+            <span className="w-2 h-2 rounded-full bg-[#22C55E]" />
+            <span className="text-xs font-mono text-[#22C55E]">Focus Room</span>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setZenMode(false)}
-              className="midnight-btn-secondary px-3 py-1.5 text-xs flex items-center gap-1.5"
+              className="app-btn-secondary px-3 py-1.5 text-xs flex items-center gap-1.5"
             >
               <Minimize2 className="w-3.5 h-3.5" />
-              <span>Exit Zen</span>
+              <span>Exit Fullscreen</span>
             </button>
           </div>
         </div>
 
-        {/* Center Breathing Ring & Timer */}
+        {/* Center Timer */}
         <div className="flex flex-col items-center justify-center my-auto">
-          <div className="text-sm sm:text-base font-medium text-blue-200/90 mb-8 max-w-md text-center truncate px-4">
+          <div className="text-sm sm:text-base font-medium text-zinc-200 mb-6 max-w-md text-center truncate px-4">
             {focusTaskTitle}
           </div>
 
@@ -171,38 +196,37 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
                 cy="140"
                 r="124"
                 fill="none"
-                stroke="var(--color-rule)"
-                strokeWidth="8"
+                stroke="rgba(255,255,255,0.06)"
+                strokeWidth="7"
               />
               <circle
                 cx="140"
                 cy="140"
                 r="124"
                 fill="none"
-                stroke="var(--color-accent)"
-                strokeWidth="8"
+                stroke="#22C55E"
+                strokeWidth="7"
                 strokeLinecap="round"
                 strokeDasharray={ringCirc}
                 strokeDashoffset={ringCirc * (1 - progress)}
-                style={{ transition: 'stroke-dashoffset 700ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+                style={{ transition: 'stroke-dashoffset 600ms cubic-bezier(0.2, 0.8, 0.2, 1)' }}
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
               <span className="text-6xl sm:text-7xl font-bold font-mono tabular-nums text-white tracking-tight">
                 {formatted}
               </span>
-              <span className="text-xs font-mono text-muted mt-2">
-                {running ? 'In flow' : 'Paused'}
+              <span className="text-xs font-mono text-zinc-500 mt-2">
+                {running ? 'In Flow' : 'Paused'}
               </span>
             </div>
           </div>
 
-          {/* Controls */}
-          <div className="flex items-center gap-3 mt-10">
+          <div className="flex items-center gap-3 mt-8">
             <button
               type="button"
               onClick={() => setRunning((r) => !r)}
-              className="midnight-btn-primary px-7 py-3 text-sm flex items-center gap-2"
+              className="obsidian-btn-primary px-7 py-3 text-sm flex items-center gap-2 cursor-pointer"
             >
               {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
               <span>{running ? 'Pause' : 'Start Focus'}</span>
@@ -214,24 +238,23 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
                 setRemainingSec(totalSec);
               }}
               aria-label="Reset timer"
-              className="p-3 rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-white transition-colors"
+              className="obsidian-btn-secondary p-3 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
             </button>
           </div>
 
-          {/* Presets */}
-          <div className="flex items-center gap-2 mt-6">
+          <div className="flex items-center gap-2 mt-5">
             {[25, 50, 90].map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => setPreset(m)}
                 className={cn(
-                  'px-3.5 py-1.5 rounded-xl text-xs font-mono border transition-colors',
+                  'px-3.5 py-1.5 rounded-lg text-xs font-mono border transition-colors',
                   totalSec === m * 60
-                    ? 'bg-blue-500/20 border-blue-500/50 text-blue-200'
-                    : 'bg-white/[0.04] border-white/[0.08] text-muted hover:text-white'
+                    ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-[#22C55E]'
+                    : 'bg-white/[0.04] border-white/[0.08] text-zinc-400 hover:text-white'
                 )}
               >
                 {m}m
@@ -240,60 +263,71 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
           </div>
         </div>
 
-        {/* Bottom Audio Bar */}
-        <div className="w-full max-w-md bento-card px-4 py-3 flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setNoiseEnabled((v) => !v)}
-            className={cn(
-              'px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 border transition-colors',
-              noiseEnabled
-                ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-200'
-                : 'bg-white/[0.05] border-white/[0.08] text-muted hover:text-white'
-            )}
-          >
-            {noiseEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-            <span>Brown Noise</span>
-          </button>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.05"
-            value={noiseVolume}
-            onChange={(e) => setNoiseVolume(parseFloat(e.target.value))}
-            aria-label="Brown noise volume"
-            className="life-slider flex-1"
-          />
-          <span className="text-[10px] font-mono text-muted w-8 text-right tabular-nums">
-            {Math.round(noiseVolume * 100)}%
-          </span>
+        {/* Bottom Audio + Quick Capture */}
+        <div className="w-full max-w-2xl grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="bento-card px-4 py-2.5 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setNoiseEnabled((v) => !v)}
+              className={cn(
+                'px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 border transition-colors shrink-0',
+                noiseEnabled
+                  ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-[#22C55E]'
+                  : 'bg-white/[0.05] border-white/[0.08] text-zinc-400 hover:text-white'
+              )}
+            >
+              {noiseEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+              <span>Brown Noise</span>
+            </button>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value={noiseVolume}
+              onChange={(e) => setNoiseVolume(parseFloat(e.target.value))}
+              aria-label="Brown noise volume"
+              className="life-slider flex-1"
+            />
+          </div>
+
+          <form onSubmit={handleCapture} className="bento-card px-3 py-2 flex items-center gap-2">
+            <input
+              type="text"
+              value={captureInput}
+              onChange={(e) => setCaptureInput(e.target.value)}
+              placeholder="Capture thought for tomorrow..."
+              className="flex-1 bg-transparent text-xs text-white placeholder-zinc-500 focus:outline-none"
+            />
+            <button type="submit" aria-label="Save tomorrow task" className="app-btn-primary p-1.5">
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </form>
         </div>
       </div>
     );
   }
 
-  // Floating Mini Focus Timer
   return (
     <div
-      className="fixed bottom-20 md:bottom-5 right-4 sm:right-5 z-50 w-[calc(100vw-2rem)] max-w-xs bento-card p-5 shadow-2xl glow-blue border-blue-500/30 toast-enter"
+      className="fixed bottom-20 md:bottom-5 right-4 sm:right-5 z-50 w-[calc(100vw-2rem)] max-w-xs bento-card p-5 shadow-2xl border-white/[0.12] toast-enter"
       role="region"
       aria-label="Focus Timer"
     >
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
-          <span className={cn('w-2 h-2 rounded-full bg-blue-400', running && 'animate-ping')} />
+          <span className={cn('w-2 h-2 rounded-full bg-[#22C55E]', running && 'animate-pulse')} />
           <span className="text-xs font-semibold uppercase tracking-wider text-white">
-            Focus Engine
+            Focus Room
           </span>
         </div>
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => setZenMode(true)}
-            title="Enter Zen Mode"
-            aria-label="Enter fullscreen Zen Mode"
-            className="p-1.5 rounded-lg text-muted hover:text-blue-300 hover:bg-blue-500/10 transition-colors"
+            title="Enter Fullscreen Focus Room"
+            aria-label="Enter fullscreen Focus Room"
+            className="p-1.5 rounded-lg text-zinc-400 hover:text-[#22C55E] hover:bg-white/[0.06] transition-colors"
           >
             <Maximize2 className="w-3.5 h-3.5" />
           </button>
@@ -301,14 +335,14 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
             type="button"
             onClick={handleClose}
             aria-label="Minimize Focus Timer"
-            className="p-1.5 rounded-lg text-muted hover:text-white hover:bg-white/[0.06] transition-colors"
+            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
-      <div className="text-xs text-blue-300 truncate mb-2">{focusTaskTitle}</div>
+      <div className="text-xs text-[#22C55E] truncate mb-2">{focusTaskTitle}</div>
 
       <div className="text-center my-2">
         <div className="text-5xl font-bold font-mono tabular-nums text-white tracking-tight">
@@ -324,10 +358,10 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
             type="button"
             onClick={() => setPreset(m)}
             className={cn(
-              'px-2.5 py-1 rounded-lg text-[11px] font-mono transition-colors',
+              'px-2.5 py-1 rounded-lg text-[11px] font-mono border transition-colors',
               totalSec === m * 60
-                ? 'bg-blue-500/25 text-blue-200 border border-blue-500/40'
-                : 'bg-white/[0.06] hover:bg-blue-500/20 text-white'
+                ? 'bg-[#22C55E]/15 text-[#22C55E] border-[#22C55E]/40'
+                : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.08] text-white'
             )}
           >
             {m}m
@@ -341,25 +375,24 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
           value={customMin}
           onChange={(e) => setCustomMin(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && applyCustom()}
-          className="w-12 bg-canvas border border-[var(--color-rule-2)] rounded-[2px] px-1.5 py-1 text-[11px] font-mono text-white text-center focus:outline-none focus:border-[var(--color-focus)]"
+          className="w-12 bg-[#0A0C0B] border border-white/[0.1] rounded-lg px-1.5 py-1 text-[11px] font-mono text-white text-center focus:outline-none focus:border-[#22C55E]/50"
         />
         <button
           type="button"
           onClick={applyCustom}
-          className="px-2 py-1 rounded-[2px] bg-white/[0.06] hover:bg-accent/20 text-[11px] font-mono text-blue-300"
+          className="px-2 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-[11px] font-mono text-[#22C55E]"
         >
           Set
         </button>
       </div>
 
-      {/* Brown Noise Control */}
-      <div className="flex items-center gap-2 mb-3.5 px-2.5 py-1.5 rounded-[4px] bg-canvas/70 border border-[var(--color-rule)]">
+      <div className="flex items-center gap-2 mb-3.5 px-2.5 py-1.5 rounded-lg bg-[#0A0C0B] border border-white/[0.06]">
         <button
           type="button"
           onClick={() => setNoiseEnabled((v) => !v)}
           className={cn(
             'flex items-center gap-1 text-[11px] font-medium whitespace-nowrap transition-colors',
-            noiseEnabled ? 'text-[var(--color-accent)]' : 'text-muted hover:text-white'
+            noiseEnabled ? 'text-[#22C55E]' : 'text-zinc-400 hover:text-white'
           )}
         >
           {noiseEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
@@ -381,7 +414,7 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
         <button
           type="button"
           onClick={() => setRunning((r) => !r)}
-          className="midnight-btn-primary flex-1 py-2 text-xs flex items-center justify-center gap-1.5"
+          className="app-btn-primary flex-1 py-2 text-xs flex items-center justify-center gap-1.5 cursor-pointer"
         >
           {running ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
           <span>{running ? 'Pause' : 'Start'}</span>
@@ -392,7 +425,7 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ onTimerUpdate }) => {
             setRunning(false);
             setRemainingSec(totalSec);
           }}
-          className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-white text-xs font-semibold transition-colors"
+          className="app-btn-secondary px-3.5 py-2 text-xs cursor-pointer"
         >
           Reset
         </button>

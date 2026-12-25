@@ -1,4 +1,12 @@
-export type WorkspaceView = 'today' | 'tasks' | 'week' | 'year2027' | 'maps' | 'me';
+export type WorkspaceView =
+  | 'today'
+  | 'focus'
+  | 'tasks'
+  | 'week'
+  | 'year2027'
+  | 'maps'
+  | 'analytics'
+  | 'me';
 
 export type TaskCategory = 'deep' | 'health' | 'personal' | 'admin';
 
@@ -8,7 +16,15 @@ export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
 
 export type EisenhowerQuadrant = 'q1_do' | 'q2_schedule' | 'q3_delegate' | 'q4_eliminate';
 
-export type TaskViewMode = 'list' | 'kanban' | 'matrix' | 'timeline' | 'focus';
+export type DripQuadrant = 'delegate' | 'replace' | 'invest' | 'produce';
+
+export type TaskEnergy = 'charging' | 'draining';
+
+export type TaskLeverage = 'high_impact' | 'admin';
+
+export type DailyRhythmStage = 'startup' | 'command' | 'shutdown';
+
+export type TaskViewMode = 'list' | 'kanban' | 'matrix' | 'drip' | 'timeline' | 'focus';
 
 export interface Subtask {
   id: string;
@@ -24,6 +40,13 @@ export interface TaskItem {
   status: TaskStatus;
   priority: TaskPriority;
   quadrant: EisenhowerQuadrant;
+  drip?: DripQuadrant;
+  energy?: TaskEnergy;
+  leverage?: TaskLeverage;
+  project?: string;
+  rolloverCount?: number;
+  actualMinutes?: number;
+  scheduledDate?: string;
   category: TaskCategory;
   dueDate?: string; // YYYY-MM-DD
   estimateMin?: number;
@@ -31,6 +54,14 @@ export interface TaskItem {
   subtasks: Subtask[];
   createdAt: string;
   completedAt?: string;
+}
+
+export interface ShutdownLogEntry {
+  date: string; // YYYY-MM-DD
+  executionScore: number; // 1-10
+  energyWave: number; // 1-10
+  win: string;
+  snag: string;
 }
 
 export interface PriorityItem {
@@ -187,6 +218,15 @@ export interface LifeOSState {
     streaks: StreakItem[];
     journal: JournalEntry[];
     focusHistory: FocusSessionEntry[];
+    rhythmStage?: DailyRhythmStage;
+    weeklyIntention?: string;
+    morningCheckin?: {
+      gratitude: string;
+      winMove: string;
+    };
+    shutdownLogs?: ShutdownLogEntry[];
+    tomorrowTop3?: string[];
+    focusPlaylistUrl?: string;
   };
   tasks: TaskItem[];
   week: {
