@@ -11,6 +11,7 @@ import type { LifeOSState, SyncStatus } from '../types/lifeos';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { hasMeaningfulLocalData, normalizeToV2 } from '../lib/migration';
 import { getCleanState, SCHEMA_VERSION } from '../lib/defaults';
+import { getLocalDateKey, runDailyRollover } from '../utils/dailyRollover';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useLifeOS } from './LifeOSContext';
 
@@ -248,11 +249,16 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
               setPendingMerge({ cloudState: cloudNormalized, localState: local });
               setSyncStatus('synced');
             } else if (cloudTime >= localTime || !localHasData) {
-              cloudNormalized.meta.onboarded = true;
-              cloudNormalized.meta.lastSyncedAt = new Date().toISOString();
-              lastPushedUpdatedAtRef.current = cloudNormalized.meta.updatedAt;
-              dispatch({ type: 'SET_STATE', payload: cloudNormalized, preserveTimestamp: true });
-              setLastSyncedAt(cloudNormalized.meta.lastSyncedAt);
+              const rolled = runDailyRollover(cloudNormalized, getLocalDateKey());
+              rolled.state.meta.onboarded = true;
+              rolled.state.meta.lastSyncedAt = new Date().toISOString();
+              lastPushedUpdatedAtRef.current = rolled.state.meta.updatedAt;
+              dispatch({ type: 'SET_STATE', payload: rolled.state, preserveTimestamp: true });
+              if (rolled.rolledOver) {
+                showToast('New day started — daily system refreshed', 'success');
+                void pushToCloud(targetUser, rolled.state);
+              }
+              setLastSyncedAt(rolled.state.meta.lastSyncedAt);
               setSyncStatus('synced');
             } else {
               await pushToCloud(targetUser, local);
@@ -277,7 +283,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }, 120);
       }
     },
-    [dispatch, pushToCloud]
+    [dispatch, pushToCloud, showToast]
   );
 
   const hydrateAuthorizedUser = useCallback(

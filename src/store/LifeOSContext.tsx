@@ -12,18 +12,21 @@ import type {
   DailyRhythmStage,
   DripQuadrant,
   EisenhowerQuadrant,
+  HabitFrequency,
   LifeOSState,
   LifeWheelPillar,
   MindMapNode,
   PlanItem,
   ProfileTargets,
   QuarterMilestone,
+  SkillItem,
   TaskCategory,
   TaskItem,
   TaskStatus,
   ToastItem,
   ToastType,
   WorkspaceView,
+  YearlyGoalItem,
 } from '../types/lifeos';
 import type {
   CopilotPriority,
@@ -38,6 +41,15 @@ import {
 } from '../types/blueprint';
 import { getCleanState, getSampleState } from '../lib/defaults';
 import { loadInitialState, normalizeToV2, saveStateToLocal } from '../lib/migration';
+import {
+  calculateTaskXpEstimate,
+  getLocalDateKey,
+  getWeekdayIndex,
+  isScheduleDueOnDate,
+  runDailyRollover,
+  shiftDateKey,
+} from '../utils/dailyRollover';
+import { reconcileProgression } from '../utils/progressionEngine';
 import { createId, formatHourCompact, formatShortDate, getTodayKey } from '../lib/utils';
 
 export type LifeOSAction =
@@ -61,9 +73,33 @@ export type LifeOSAction =
   | { type: 'SELECT_SLEEP_DAY'; index: number }
   | { type: 'ADJUST_SLEEP'; delta: number }
   | { type: 'UPDATE_MOVE'; delta: number }
-  | { type: 'ADD_HABIT'; name: string; category?: TaskCategory }
+  | {
+      type: 'ADD_HABIT';
+      name: string;
+      category?: TaskCategory;
+      frequency?: HabitFrequency;
+      linkedGoalId?: string;
+      linkedSkillId?: string;
+      identityStatement?: string;
+    }
   | { type: 'TOGGLE_HABIT_DAY'; id: string; dayIndex: number }
   | { type: 'DELETE_HABIT'; id: string }
+  | { type: 'RUN_ROLLOVER'; todayKey?: string; force?: boolean }
+  | { type: 'COMPLETE_MORNING_STARTUP' }
+  | { type: 'MARK_EVENING_SHUTDOWN_DONE' }
+  | {
+      type: 'ADD_SKILL';
+      name: string;
+      category: TaskCategory;
+      linkedGoalId?: string;
+      linkedIdentity?: string;
+    }
+  | { type: 'UPDATE_SKILL'; id: string; patch: Partial<SkillItem> }
+  | { type: 'DELETE_SKILL'; id: string }
+  | { type: 'ADD_GOAL'; title: string; pillar: LifeWheelPillar; targetMetric?: string }
+  | { type: 'UPDATE_GOAL'; id: string; patch: Partial<YearlyGoalItem> }
+  | { type: 'DELETE_GOAL'; id: string }
+  | { type: 'ADD_PROJECT'; name: string; goalId?: string; category: TaskCategory }
   | { type: 'UPDATE_BOOK_TITLE'; book: string }
   | { type: 'LOG_READING'; pages: number }
   | { type: 'SET_CHECKIN'; key: 'mood' | 'energy'; value: number }
@@ -152,13 +188,29 @@ function touch(state: LifeOSState): LifeOSState {
   };
 }
 
+function touchAndReconcile(state: LifeOSState): LifeOSState {
+  const todayKey = getLocalDateKey();
+  return reconcileProgression(touch(state), todayKey);
+}
+
 function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
   const nowIso = new Date().toISOString();
-  const todayKey = getTodayKey();
+  const todayKey = getLocalDateKey();
 
   switch (action.type) {
     case 'SET_STATE':
-      return action.preserveTimestamp ? action.payload : touch(action.payload);
+      return action.preserveTimestamp
+        ? reconcileProgression(action.payload, action.payload.lastActiveDate || todayKey)
+        : touchAndReconcile(action.payload);
+
+    case 'RUN_ROLLOVER': {
+      const target = action.todayKey ?? todayKey;
+      const result = runDailyRollover(state, target, Boolean(action.force));
+      if (!result.rolledOver && state.lastActiveDate === target) {
+        return result.state;
+      }
+      return reconcileProgression(result.state, target);
+    }
 
     case 'SET_VIEW':
       return touch({ ...state, activeView: action.view });
@@ -171,13 +223,13 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
 
     case 'LOAD_SAMPLE_TEMPLATE': {
       const sample = getSampleState(state.profile.name !== 'Explorer' ? state.profile.name : 'Alex');
-      return touch({ ...sample, activeView: state.activeView });
+      return touchAndReconcile({ ...sample, activeView: state.activeView });
     }
 
     case 'RESET_CLEAN': {
       const clean = getCleanState(state.profile.name);
       clean.meta.onboarded = true;
-      return touch(clean);
+      return touchAndReconcile(clean);
     }
 
     case 'UPDATE_PROFILE_NAME':
@@ -199,7 +251,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       });
 
     case 'TOGGLE_TOP3':
-      return touch({
+      return touchAndReconcile({
         ...state,
         today: {
           ...state.today,
@@ -208,7 +260,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       });
 
     case 'EDIT_TOP3':
-      return touch({
+      return touchAndReconcile({
         ...state,
         today: {
           ...state.today,
@@ -238,11 +290,11 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
 
     case 'ADD_PLAN_ITEM': {
       const plan = [...state.today.plan, action.item].sort((a, b) => a.hour - b.hour);
-      return touch({ ...state, today: { ...state.today, plan } });
+      return touchAndReconcile({ ...state, today: { ...state.today, plan } });
     }
 
     case 'TOGGLE_PLAN_ITEM':
-      return touch({
+      return touchAndReconcile({
         ...state,
         today: {
           ...state.today,
@@ -251,7 +303,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       });
 
     case 'DELETE_PLAN_ITEM':
-      return touch({
+      return touchAndReconcile({
         ...state,
         today: {
           ...state.today,
@@ -260,7 +312,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       });
 
     case 'ADD_BRAIN_DUMP':
-      return touch({
+      return touchAndReconcile({
         ...state,
         today: {
           ...state.today,
@@ -270,7 +322,14 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
           ...state.week,
           blocks: [...state.week.blocks, ...action.blocks],
         },
-        tasks: [...action.tasks, ...state.tasks],
+        tasks: [
+          ...action.tasks.map((t) => ({
+            ...t,
+            scheduledDate: t.scheduledDate ?? todayKey,
+            xpValue: t.xpValue ?? calculateTaskXpEstimate(t),
+          })),
+          ...state.tasks,
+        ],
       });
 
     case 'UPDATE_WATER': {
@@ -284,14 +343,16 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
         amount: actualDelta,
         ml: actualDelta * (state.profile.targets.waterMlPerGlass || 250),
       };
-      const crossedGoal = state.today.water < goal && next >= goal;
-      return touch({
+      const crossedGoal =
+        next >= goal && state.today.lastWaterGoalDate !== todayKey;
+      return touchAndReconcile({
         ...state,
         today: {
           ...state.today,
           water: next,
           waterHistory: [entry, ...state.today.waterHistory].slice(0, 40),
           waterStreak: crossedGoal ? state.today.waterStreak + 1 : state.today.waterStreak,
+          lastWaterGoalDate: crossedGoal ? todayKey : state.today.lastWaterGoalDate,
         },
       });
     }
@@ -300,7 +361,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       if (state.today.waterHistory.length === 0) return state;
       const [latest, ...rest] = state.today.waterHistory;
       const next = Math.max(0, state.today.water - latest.amount);
-      return touch({
+      return touchAndReconcile({
         ...state,
         today: {
           ...state.today,
@@ -311,7 +372,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
     }
 
     case 'RESET_WATER':
-      return touch({
+      return touchAndReconcile({
         ...state,
         today: {
           ...state.today,
@@ -333,17 +394,20 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       const idx = state.today.sleep.selectedIndex;
       const nextDays = [...state.today.sleep.days];
       nextDays[idx] = Math.max(0, Math.min(14, Number((nextDays[idx] + action.delta).toFixed(1))));
-      return touch({
+      const todaySlotIdx = getWeekdayIndex(todayKey);
+      return touchAndReconcile({
         ...state,
         today: {
           ...state.today,
           sleep: { ...state.today.sleep, days: nextDays },
+          dailySleepHrs:
+            idx === todaySlotIdx ? nextDays[idx] : state.today.dailySleepHrs ?? nextDays[idx],
         },
       });
     }
 
     case 'UPDATE_MOVE':
-      return touch({
+      return touchAndReconcile({
         ...state,
         today: {
           ...state.today,
@@ -352,7 +416,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       });
 
     case 'ADD_HABIT':
-      return touch({
+      return touchAndReconcile({
         ...state,
         today: {
           ...state.today,
@@ -362,28 +426,44 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
               id: createId('h'),
               name: action.name.trim(),
               streak: [false, false, false, false, false, false, false],
+              completedDates: [],
+              frequency: action.frequency ?? 'daily',
+              linkedGoalId: action.linkedGoalId,
+              linkedSkillId: action.linkedSkillId,
+              identityStatement: action.identityStatement,
               category: action.category ?? 'health',
             },
           ],
         },
       });
 
-    case 'TOGGLE_HABIT_DAY':
-      return touch({
+    case 'TOGGLE_HABIT_DAY': {
+      const targetDateKey = shiftDateKey(todayKey, action.dayIndex - 6);
+      return touchAndReconcile({
         ...state,
         today: {
           ...state.today,
           habits: state.today.habits.map((h) => {
             if (h.id !== action.id) return h;
+            const prevDates = Array.isArray(h.completedDates) ? h.completedDates : [];
+            const exists = prevDates.includes(targetDateKey);
+            const nextDates = exists
+              ? prevDates.filter((d) => d !== targetDateKey)
+              : [...prevDates, targetDateKey];
             const nextStreak = [...h.streak];
-            nextStreak[action.dayIndex] = !nextStreak[action.dayIndex];
-            return { ...h, streak: nextStreak };
+            nextStreak[action.dayIndex] = !exists;
+            return {
+              ...h,
+              completedDates: Array.from(new Set(nextDates)).sort(),
+              streak: nextStreak,
+            };
           }),
         },
       });
+    }
 
     case 'DELETE_HABIT':
-      return touch({
+      return touchAndReconcile({
         ...state,
         today: {
           ...state.today,
@@ -401,7 +481,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       });
 
     case 'LOG_READING':
-      return touch({
+      return touchAndReconcile({
         ...state,
         today: {
           ...state.today,
@@ -422,7 +502,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       } else {
         nextHistory.push({ date: todayKey, ...nextCheckin });
       }
-      return touch({
+      return touchAndReconcile({
         ...state,
         today: {
           ...state.today,
@@ -472,7 +552,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       });
 
     case 'ADD_JOURNAL':
-      return touch({
+      return touchAndReconcile({
         ...state,
         today: {
           ...state.today,
@@ -484,7 +564,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       });
 
     case 'DELETE_JOURNAL':
-      return touch({
+      return touchAndReconcile({
         ...state,
         today: {
           ...state.today,
@@ -549,11 +629,106 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       };
       if (existingIdx >= 0) logs[existingIdx] = entry;
       else logs.push(entry);
-      return touch({
+      return touchAndReconcile({
         ...state,
-        today: { ...state.today, shutdownLogs: logs.slice(-30) },
+        today: {
+          ...state.today,
+          shutdownLogs: logs.slice(-30),
+          dailyExecutionScore: entry.executionScore,
+          dailyEmotionalWave: entry.energyWave,
+          eveningShutdownCompleted: true,
+        },
       });
     }
+
+    case 'COMPLETE_MORNING_STARTUP':
+      return touch({
+        ...state,
+        today: { ...state.today, morningStartupCompleted: true },
+      });
+
+    case 'MARK_EVENING_SHUTDOWN_DONE':
+      return touch({
+        ...state,
+        today: { ...state.today, eveningShutdownCompleted: true },
+      });
+
+    case 'ADD_SKILL':
+      return touchAndReconcile({
+        ...state,
+        skills: [
+          ...state.skills,
+          {
+            id: createId('skill'),
+            name: action.name.trim(),
+            category: action.category,
+            level: 1,
+            xp: 0,
+            xpInLevel: 0,
+            targetXpForNextLevel: 100,
+            linkedGoalId: action.linkedGoalId,
+            linkedIdentity: action.linkedIdentity,
+          },
+        ],
+      });
+
+    case 'UPDATE_SKILL':
+      return touchAndReconcile({
+        ...state,
+        skills: state.skills.map((s) => (s.id === action.id ? { ...s, ...action.patch } : s)),
+      });
+
+    case 'DELETE_SKILL':
+      return touchAndReconcile({
+        ...state,
+        skills: state.skills.filter((s) => s.id !== action.id),
+      });
+
+    case 'ADD_GOAL':
+      return touchAndReconcile({
+        ...state,
+        year2027: {
+          ...state.year2027,
+          goals: [
+            ...(state.year2027.goals ?? []),
+            {
+              id: createId('goal'),
+              title: action.title.trim(),
+              pillar: action.pillar,
+              targetMetric: action.targetMetric?.trim() || undefined,
+            },
+          ],
+        },
+      });
+
+    case 'UPDATE_GOAL':
+      return touchAndReconcile({
+        ...state,
+        year2027: {
+          ...state.year2027,
+          goals: (state.year2027.goals ?? []).map((g) =>
+            g.id === action.id ? { ...g, ...action.patch } : g
+          ),
+        },
+      });
+
+    case 'DELETE_GOAL':
+      return touchAndReconcile({
+        ...state,
+        year2027: {
+          ...state.year2027,
+          goals: (state.year2027.goals ?? []).filter((g) => g.id !== action.id),
+        },
+      });
+
+    case 'ADD_PROJECT':
+      return touchAndReconcile({
+        ...state,
+        projects: [
+          ...state.projects,
+          { id: createId('proj'), name: action.name.trim(), goalId: action.goalId, category: action.category },
+        ],
+      });
 
     case 'SET_TOMORROW_TOP3':
       return touch({
@@ -578,7 +753,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
           actualMinutes: (t.actualMinutes ?? 0) + action.minutes,
         };
       });
-      return touch({
+      return touchAndReconcile({
         ...state,
         profile: {
           ...state.profile,
@@ -602,10 +777,20 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
     }
 
     case 'ADD_TASK':
-      return touch({ ...state, tasks: [action.task, ...state.tasks] });
+      return touchAndReconcile({
+        ...state,
+        tasks: [
+          {
+            ...action.task,
+            xpValue: action.task.xpValue ?? calculateTaskXpEstimate(action.task),
+            completedDate: action.task.done ? action.task.completedDate ?? todayKey : undefined,
+          },
+          ...state.tasks,
+        ],
+      });
 
     case 'UPDATE_TASK':
-      return touch({
+      return touchAndReconcile({
         ...state,
         tasks: state.tasks.map((t) => {
           if (t.id !== action.id) return t;
@@ -613,16 +798,23 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
           if (action.patch.status === 'done') {
             next.done = true;
             next.completedAt = next.completedAt ?? nowIso;
+            next.completedDate = next.completedDate ?? todayKey;
           } else if (action.patch.status) {
             next.done = false;
             next.completedAt = undefined;
+            next.completedDate = undefined;
+          } else if (typeof action.patch.done === 'boolean') {
+            next.status = action.patch.done ? 'done' : 'todo';
+            next.completedAt = action.patch.done ? next.completedAt ?? nowIso : undefined;
+            next.completedDate = action.patch.done ? next.completedDate ?? todayKey : undefined;
           }
+          next.xpValue = next.xpValue ?? calculateTaskXpEstimate(next);
           return next;
         }),
       });
 
     case 'TOGGLE_TASK':
-      return touch({
+      return touchAndReconcile({
         ...state,
         tasks: state.tasks.map((t) => {
           if (t.id !== action.id) return t;
@@ -632,15 +824,17 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
             done,
             status: done ? 'done' : 'todo',
             completedAt: done ? nowIso : undefined,
+            completedDate: done ? todayKey : undefined,
+            xpValue: t.xpValue ?? calculateTaskXpEstimate(t),
           };
         }),
       });
 
     case 'DELETE_TASK':
-      return touch({ ...state, tasks: state.tasks.filter((t) => t.id !== action.id) });
+      return touchAndReconcile({ ...state, tasks: state.tasks.filter((t) => t.id !== action.id) });
 
     case 'MOVE_TASK_STATUS':
-      return touch({
+      return touchAndReconcile({
         ...state,
         tasks: state.tasks.map((t) => {
           if (t.id !== action.id) return t;
@@ -650,6 +844,8 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
             status: action.status,
             done,
             completedAt: done ? t.completedAt ?? nowIso : undefined,
+            completedDate: done ? t.completedDate ?? todayKey : undefined,
+            xpValue: t.xpValue ?? calculateTaskXpEstimate(t),
           };
         }),
       });
@@ -1064,8 +1260,16 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
         };
       });
 
+      const defaultSkillForCategory = (cat: TaskCategory): string | undefined => {
+        const match = state.skills.find((s) => s.category === cat);
+        return match?.id ?? state.skills[0]?.id;
+      };
+
       const newTasks: TaskItem[] = action.tasks.map((t) => {
         const mapped = mapPriority(t.priority);
+        const matchingGoal = (state.year2027.goals ?? []).find(
+          (g) => t.project && g.title.toLowerCase().includes(t.project.toLowerCase())
+        );
         return {
           id: createId('t'),
           text: t.title,
@@ -1074,6 +1278,11 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
           priority: mapped.priority,
           quadrant: mapped.quadrant,
           category: t.category,
+          project: t.project,
+          goalId: matchingGoal?.id,
+          skillId: defaultSkillForCategory(t.category),
+          scheduledDate: todayKey,
+          recurrence: 'none',
           estimateMin: t.estimateMin,
           tags: t.project ? [t.project.toLowerCase().replace(/\s+/g, '-')] : [],
           subtasks: t.subtasks.map((st) => ({
@@ -1106,7 +1315,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
         nextTargets.water = Math.max(1, Math.round(action.targets.waterTargetMl / glassMl));
       }
 
-      return touch({
+      return touchAndReconcile({
         ...state,
         profile: {
           ...state.profile,
@@ -1181,6 +1390,27 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
           };
         });
 
+        const toPillar = (p: string): LifeWheelPillar => {
+          const found = ['Mind', 'Money', 'Family', 'Growth', 'Body', 'Work', 'Love'].find(
+            (x) => x.toLowerCase() === p.trim().toLowerCase()
+          );
+          return (found as LifeWheelPillar) ?? 'Work';
+        };
+
+        const incomingGoals: YearlyGoalItem[] = bp.year2027.yearlyGoals.map((g) => ({
+          id: createId('goal'),
+          title: g.title,
+          pillar: toPillar(g.pillar),
+          targetMetric: g.targetMetric || undefined,
+        }));
+
+        const existingGoals = isRebuild ? [] : state.year2027.goals ?? [];
+        const existingGoalTitles = new Set(existingGoals.map((g) => g.title.toLowerCase()));
+        const mergedGoals = [
+          ...existingGoals,
+          ...incomingGoals.filter((g) => !existingGoalTitles.has(g.title.toLowerCase())),
+        ];
+
         nextYear2027 = {
           ...state.year2027,
           theme: bp.year2027.anchorWord || state.year2027.theme,
@@ -1195,15 +1425,33 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
             Love: bp.year2027.lifeWheel.love,
           },
           quarters: nextQuarters,
+          goals: mergedGoals,
         };
       }
 
-      // 2. Weekly Schedule + Today's Plan sync
+      // 2. Weekly Schedule + WeeklyTemplate + Today's Plan sync
       let nextWeekBlocks = state.week.blocks;
+      let nextWeeklyTemplate = { ...(state.weeklyTemplate ?? {}) };
       if (sections.weekly) {
         const bpBlocks: CalendarBlock[] = [];
         BLUEPRINT_DAY_KEYS.forEach((dayKey, dayIdx) => {
           const dayItems = bp.weeklyTemplate.days[dayKey] ?? [];
+          nextWeeklyTemplate[dayKey] = dayItems.map((b) => {
+            const h24 = parseHour24(b.startTime);
+            const durLabel =
+              b.durationMin >= 60 && b.durationMin % 60 === 0
+                ? `${b.durationMin / 60}h`
+                : `${b.durationMin}m`;
+            return {
+              id: createId('tpl'),
+              time: formatHourCompact(h24),
+              hour: h24,
+              duration: durLabel,
+              title: b.title,
+              category: b.category,
+              done: false,
+            };
+          });
           for (const b of dayItems) {
             const h24 = parseHour24(b.startTime);
             bpBlocks.push({
@@ -1223,7 +1471,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       // Match today's weekday blocks (0=Mon .. 6=Sun)
       let nextTodayPlan = state.today.plan;
       if (sections.todayPlan) {
-        const todayWeekdayIdx = (new Date().getDay() + 6) % 7;
+        const todayWeekdayIdx = getWeekdayIndex(todayKey);
         const todayDayKey = BLUEPRINT_DAY_KEYS[todayWeekdayIdx] ?? 'mon';
         const todayBlocks = bp.weeklyTemplate.days[todayDayKey] ?? [];
         const mappedTodayPlan: PlanItem[] = todayBlocks.map((b) => {
@@ -1248,6 +1496,14 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
         ).sort((a, b) => a.hour - b.hour);
       }
 
+      const resolveGoalId = (title?: string): string | undefined => {
+        if (!title) return undefined;
+        const norm = title.trim().toLowerCase();
+        return (nextYear2027.goals ?? []).find((g) => g.title.toLowerCase() === norm)?.id;
+      };
+      const resolveSkillId = (cat: TaskCategory): string | undefined =>
+        state.skills.find((s) => s.category === cat)?.id ?? state.skills[0]?.id;
+
       // 3. Tasks & Projects + Top 3
       let nextTasks = state.tasks;
       let nextTop3 = state.today.top3;
@@ -1259,6 +1515,13 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
           if (t.linkedGoalTitle) tags.push(t.linkedGoalTitle.slice(0, 24).toLowerCase().replace(/\s+/g, '-'));
           if (t.recurring && t.recurring !== 'none') tags.push(t.recurring);
 
+          const mappedRec =
+            t.recurring === 'daily'
+              ? 'daily'
+              : t.recurring === 'weekly'
+                ? 'weekdays'
+                : 'none';
+
           return {
             id: createId('t'),
             text: t.title,
@@ -1267,6 +1530,11 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
             priority: mapped.priority,
             quadrant: mapped.quadrant,
             category: t.category,
+            project: t.project,
+            goalId: resolveGoalId(t.linkedGoalTitle),
+            skillId: resolveSkillId(t.category),
+            recurrence: mappedRec,
+            scheduledDate: isScheduleDueOnDate(mappedRec, todayKey) ? todayKey : t.deadline,
             dueDate: t.deadline,
             estimateMin: t.estimateMin,
             tags: Array.from(new Set(tags)),
@@ -1289,7 +1557,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
         }
       }
 
-      // 4. Habits, Avoidance Streaks & Biometric Targets (preserves waterHistory, sleep days, focusHistory!)
+      // 4. Habits, Avoidance Streaks & Biometric Targets
       let nextHabits = state.today.habits;
       let nextStreaks = state.today.streaks;
       let nextTargets = state.profile.targets;
@@ -1303,6 +1571,9 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
             id: createId('h'),
             name: h.name,
             streak: [false, false, false, false, false, false, false],
+            completedDates: [],
+            frequency: h.frequency,
+            linkedSkillId: resolveSkillId(h.category),
             category: h.category,
           }));
         nextHabits = isRebuild ? mappedHabits : [...state.today.habits, ...mappedHabits];
@@ -1383,8 +1654,9 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
         };
       }
 
-      return touch({
+      return touchAndReconcile({
         ...state,
+        weeklyTemplate: nextWeeklyTemplate,
         profile: {
           ...state.profile,
           targets: nextTargets,
@@ -1591,7 +1863,7 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `not-another-planner-backup-${getTodayKey()}.json`;
+    a.download = `not-another-planner-backup-${getLocalDateKey()}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('JSON backup exported', 'success');

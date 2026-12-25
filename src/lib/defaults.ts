@@ -1,4 +1,6 @@
 import type { LifeOSState, MindMapNode } from '../types/lifeos';
+import { getLocalDateKey, shiftDateKey } from '../utils/dailyRollover';
+import { createStarterSkills, reconcileProgression } from '../utils/progressionEngine';
 import { getTodayKey } from './utils';
 
 export const STORAGE_KEY = 'nap_life_os_v2';
@@ -15,7 +17,7 @@ export function createEmptyPixels(): number[] {
  */
 export function getCleanState(displayName = 'Explorer'): LifeOSState {
   const nowIso = new Date().toISOString();
-  const todayKey = getTodayKey();
+  const todayKey = getLocalDateKey();
 
   return {
     meta: {
@@ -24,6 +26,7 @@ export function getCleanState(displayName = 'Explorer'): LifeOSState {
       onboarded: false,
       isSampleData: false,
     },
+    lastActiveDate: todayKey,
     activeView: 'today',
     profile: {
       name: displayName,
@@ -36,6 +39,12 @@ export function getCleanState(displayName = 'Explorer'): LifeOSState {
       },
       focusMinutes: 0,
     },
+    skills: createStarterSkills(),
+    projects: [],
+    xpLedger: {},
+    dailyLogs: {},
+    taskCompletionHistory: [],
+    weeklyTemplate: {},
     today: {
       dateKey: todayKey,
       top3: [
@@ -51,6 +60,7 @@ export function getCleanState(displayName = 'Explorer'): LifeOSState {
         days: [0, 0, 0, 0, 0, 0, 0],
         selectedIndex: 6,
       },
+      dailySleepHrs: null,
       move: 0,
       habits: [],
       reading: {
@@ -67,6 +77,10 @@ export function getCleanState(displayName = 'Explorer'): LifeOSState {
       journal: [],
       focusHistory: [],
       rhythmStage: 'command',
+      morningStartupCompleted: false,
+      eveningShutdownCompleted: false,
+      dailyExecutionScore: null,
+      dailyEmotionalWave: null,
       weeklyIntention: '',
       morningCheckin: {
         gratitude: '',
@@ -102,6 +116,7 @@ export function getCleanState(displayName = 'Explorer'): LifeOSState {
         { id: 'q3', q: 'Q3', title: 'Expansion', items: [] },
         { id: 'q4', q: 'Q4', title: 'Consolidation', items: [] },
       ],
+      goals: [],
     },
     maps: {
       currentNodeId: 'root',
@@ -212,13 +227,19 @@ export function getSampleState(displayName = 'Alex'): LifeOSState {
     return getTodayKey(d);
   };
 
-  return {
+  const datesFromWeekMask = (mask: boolean[]) =>
+    mask
+      .map((done, i) => (done ? shiftDateKey(todayKey, i - 6) : null))
+      .filter((x): x is string => x !== null);
+
+  const sampleState: LifeOSState = {
     meta: {
       schemaVersion: SCHEMA_VERSION,
       updatedAt: nowIso,
       onboarded: true,
       isSampleData: true,
     },
+    lastActiveDate: todayKey,
     activeView: 'today',
     profile: {
       name: displayName,
@@ -231,6 +252,15 @@ export function getSampleState(displayName = 'Alex'): LifeOSState {
       },
       focusMinutes: 145,
     },
+    skills: createStarterSkills(),
+    projects: [
+      { id: 'proj_launch', name: 'Product v2 Launch', goalId: 'goal_launch', category: 'deep' },
+      { id: 'proj_fitness', name: 'Half Marathon Prep', goalId: 'goal_marathon', category: 'health' },
+    ],
+    xpLedger: {},
+    dailyLogs: {},
+    taskCompletionHistory: [],
+    weeklyTemplate: {},
     today: {
       dateKey: todayKey,
       top3: [
@@ -258,12 +288,47 @@ export function getSampleState(displayName = 'Alex'): LifeOSState {
         days: [7.0, 6.5, 7.5, 8.0, 7.0, 8.5, 7.5],
         selectedIndex: 6,
       },
+      dailySleepHrs: 7.5,
       move: 30,
       habits: [
-        { id: 'h1', name: 'Morning sunlight (15m)', streak: [true, true, true, false, true, true, true], category: 'health' },
-        { id: 'h2', name: 'No phone first 30m', streak: [true, false, true, true, true, true, false], category: 'personal' },
-        { id: 'h3', name: 'Creatine & vitamins', streak: [true, true, true, true, true, true, true], category: 'health' },
-        { id: 'h4', name: 'Read before bed', streak: [false, true, true, true, false, true, false], category: 'personal' },
+        {
+          id: 'h1',
+          name: 'Morning sunlight (15m)',
+          streak: [true, true, true, false, true, true, true],
+          completedDates: datesFromWeekMask([true, true, true, false, true, true, true]),
+          frequency: 'daily',
+          linkedGoalId: 'goal_marathon',
+          linkedSkillId: 'skill_fitness',
+          category: 'health',
+        },
+        {
+          id: 'h2',
+          name: 'No phone first 30m',
+          streak: [true, false, true, true, true, true, false],
+          completedDates: datesFromWeekMask([true, false, true, true, true, true, false]),
+          frequency: 'daily',
+          linkedSkillId: 'skill_deep_work',
+          category: 'personal',
+        },
+        {
+          id: 'h3',
+          name: 'Creatine & vitamins',
+          streak: [true, true, true, true, true, true, true],
+          completedDates: datesFromWeekMask([true, true, true, true, true, true, true]),
+          frequency: 'daily',
+          linkedGoalId: 'goal_marathon',
+          linkedSkillId: 'skill_fitness',
+          category: 'health',
+        },
+        {
+          id: 'h4',
+          name: 'Read before bed',
+          streak: [false, true, true, true, false, true, false],
+          completedDates: datesFromWeekMask([false, true, true, true, false, true, false]),
+          frequency: 'daily',
+          linkedSkillId: 'skill_learning',
+          category: 'personal',
+        },
       ],
       reading: {
         book: 'Atomic Habits',
@@ -465,6 +530,11 @@ export function getSampleState(displayName = 'Alex'): LifeOSState {
           ],
         },
       ],
+      goals: [
+        { id: 'goal_launch', title: 'Launch v2.0', pillar: 'Work', targetMetric: 'Public release live' },
+        { id: 'goal_marathon', title: 'Half Marathon', pillar: 'Body', targetMetric: 'Sub-2h 21km' },
+        { id: 'goal_runway', title: 'Financial Runway', pillar: 'Money', targetMetric: '6 months liquid' },
+      ],
     },
     maps: {
       currentNodeId: 'root',
@@ -474,4 +544,6 @@ export function getSampleState(displayName = 'Alex'): LifeOSState {
       nodes,
     },
   };
+
+  return reconcileProgression(sampleState, todayKey);
 }

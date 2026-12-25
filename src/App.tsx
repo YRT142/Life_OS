@@ -21,6 +21,7 @@ import { PaywallGate } from './components/PaywallGate';
 import { isLegalPath, LegalPages, navigateTo } from './pages/LegalPages';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { usePWAInstall } from './hooks/usePWAInstall';
+import { useDailyRollover } from './hooks/useDailyRollover';
 import { Download, Loader2, X } from 'lucide-react';
 
 // Code-split heavy workspaces for ultra-fast initial load
@@ -85,6 +86,8 @@ const AppShell: React.FC = () => {
 
   const isPublicLegal = isLegalPath(pathname);
   const isAuthorized = Boolean(user && licenseStatus === 'active' && !isPublicLegal);
+
+  useDailyRollover(isAuthorized);
 
   useKeyboardShortcuts({
     onSwitchView: useCallback((view) => dispatch({ type: 'SET_VIEW', view }), [dispatch]),

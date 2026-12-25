@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import {
   Activity,
   CheckSquare,
+  ChevronDown,
+  ChevronRight,
   Cloud,
   Download,
   Droplets,
@@ -15,11 +17,13 @@ import {
   Timer,
   Trash2,
   Upload,
+  Wrench,
 } from 'lucide-react';
 import { useLifeOS } from '../../store/LifeOSContext';
 import { useSync } from '../../store/SyncContext';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { getCategoryBreakdown, getHabitConsistencyPct } from '../../lib/analytics';
+import { getLocalDateKey, shiftDateKey } from '../../utils/dailyRollover';
 import { Modal } from '../ui/Modal';
 
 export const MeView: React.FC = () => {
@@ -39,6 +43,7 @@ export const MeView: React.FC = () => {
 
   const [resetOpen, setResetOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [updatingPass, setUpdatingPass] = useState(false);
   const { canInstall, isInstalled, promptInstall } = usePWAInstall();
@@ -492,9 +497,69 @@ export const MeView: React.FC = () => {
             </div>
           </div>
 
-          <div className="text-[11px] font-mono text-slate-500 pt-2 border-t border-white/[0.06]">
-            Shortcuts: <span className="text-white">1–6</span> switch views ·{' '}
-            <span className="text-white">Ctrl+K</span> command palette
+          <div className="pt-2 border-t border-white/[0.06] space-y-2">
+            <button
+              type="button"
+              onClick={() => setDiagnosticsOpen((v) => !v)}
+              className="w-full flex items-center justify-between text-[11px] font-mono text-zinc-400 hover:text-white transition-colors"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Wrench className="w-3 h-3 text-[#22C55E]" />
+                <span>System Diagnostics &amp; Rollover Test</span>
+              </span>
+              {diagnosticsOpen ? (
+                <ChevronDown className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronRight className="w-3.5 h-3.5" />
+              )}
+            </button>
+
+            {diagnosticsOpen && (
+              <div className="p-3 rounded-xl bg-[#0A0C0B] border border-white/[0.07] space-y-2.5 text-xs">
+                <div className="grid grid-cols-3 gap-2 font-mono text-[10px] text-zinc-400">
+                  <div>
+                    <div className="text-zinc-500">Active Date</div>
+                    <div className="text-white mt-0.5">{state.lastActiveDate || getLocalDateKey()}</div>
+                  </div>
+                  <div>
+                    <div className="text-zinc-500">Daily Archive</div>
+                    <div className="text-white mt-0.5">
+                      {Object.keys(state.dailyLogs ?? {}).length} days
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-zinc-500">XP Ledger</div>
+                    <div className="text-[#22C55E] mt-0.5">
+                      {Object.keys(state.xpLedger ?? {}).length} entries
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const snapshot = structuredClone(state);
+                    const nextDayKey = shiftDateKey(state.lastActiveDate || getLocalDateKey(), 1);
+                    dispatch({ type: 'RUN_ROLLOVER', todayKey: nextDayKey, force: true });
+                    showToast(`Simulated new-day rollover to ${nextDayKey}`, 'success', {
+                      actionLabel: 'Undo Rollover',
+                      onAction: () => {
+                        dispatch({ type: 'SET_STATE', payload: snapshot, preserveTimestamp: false });
+                        showToast('Restored pre-rollover state', 'info');
+                      },
+                    });
+                  }}
+                  className="app-btn-secondary w-full py-2 px-3 text-xs font-medium"
+                >
+                  Test New-Day Rollover
+                </button>
+              </div>
+            )}
+
+            <div className="text-[11px] font-mono text-slate-500">
+              Shortcuts: <span className="text-white">1–6</span> switch views ·{' '}
+              <span className="text-white">Ctrl+K</span> command palette
+            </div>
           </div>
         </div>
       </div>

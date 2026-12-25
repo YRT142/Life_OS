@@ -1,14 +1,25 @@
 import type {
+  DailyLogSnapshot,
   DailyRhythmStage,
   DripQuadrant,
+  HabitFrequency,
+  HabitItem,
   LifeOSState,
+  LifeWheelPillar,
   MindMapNode,
+  PlanItem,
+  ProjectItem,
   QuarterMilestone,
+  SkillItem,
+  TaskCompletionEntry,
   TaskEnergy,
   TaskItem,
   TaskCategory,
   TaskLeverage,
+  TaskRecurrence,
   WorkspaceView,
+  XpLedgerEntry,
+  YearlyGoalItem,
 } from '../types/lifeos';
 import {
   getCleanState,
@@ -17,7 +28,9 @@ import {
   STORAGE_KEY,
   createEmptyPixels,
 } from './defaults';
-import { createId, getTodayKey } from './utils';
+import { getLocalDateKey, shiftDateKey } from '../utils/dailyRollover';
+import { createStarterSkills, reconcileProgression } from '../utils/progressionEngine';
+import { createId } from './utils';
 
 const VALID_VIEWS: WorkspaceView[] = [
   'today',
@@ -46,6 +59,26 @@ function asLeverage(v: unknown): TaskLeverage | undefined {
 
 function asRhythmStage(v: unknown): DailyRhythmStage {
   return v === 'startup' || v === 'command' || v === 'shutdown' ? v : 'command';
+}
+
+function asRecurrence(v: unknown): TaskRecurrence {
+  return v === 'daily' || v === 'weekdays' || v === 'weekends' ? v : 'none';
+}
+
+function asHabitFrequency(v: unknown): HabitFrequency {
+  return v === 'weekdays' || v === 'weekends' ? v : 'daily';
+}
+
+function asPillar(v: unknown): LifeWheelPillar {
+  return v === 'Mind' ||
+    v === 'Money' ||
+    v === 'Family' ||
+    v === 'Growth' ||
+    v === 'Body' ||
+    v === 'Work' ||
+    v === 'Love'
+    ? v
+    : 'Work';
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -78,6 +111,7 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
 
   const base = getCleanState();
   const nowIso = new Date().toISOString();
+  const fallbackLocalKey = getLocalDateKey();
 
   const rawMeta = isRecord(raw.meta) ? raw.meta : {};
   const rawProfile = isRecord(raw.profile) ? raw.profile : {};
@@ -87,6 +121,12 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
   const rawYear = isRecord(raw.year2027) ? raw.year2027 : {};
   const rawWheel = isRecord(rawYear.wheel) ? rawYear.wheel : {};
   const rawMaps = isRecord(raw.maps) ? raw.maps : {};
+
+  // Preserve stored lastActiveDate/dateKey cleanly so overnight rollover still triggers on hydration
+  const prevDateKey = asString(
+    raw.lastActiveDate,
+    asString(rawToday.dateKey, fallbackLocalKey)
+  );
 
   // Migrate tasks: prefer v2 `tasks[]`, fallback to legacy `today.list[]`
   let tasks: TaskItem[] = [];
@@ -126,7 +166,14 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
           energy: asEnergy(t.energy),
           leverage: asLeverage(t.leverage),
           project: typeof t.project === 'string' && t.project.trim() ? t.project.trim() : undefined,
+          projectId: typeof t.projectId === 'string' ? t.projectId : undefined,
+          goalId: typeof t.goalId === 'string' ? t.goalId : undefined,
+          skillId: typeof t.skillId === 'string' ? t.skillId : undefined,
+          recurrence: asRecurrence(t.recurrence),
+          xpValue: typeof t.xpValue === 'number' && t.xpValue > 0 ? t.xpValue : undefined,
           rolloverCount: typeof t.rolloverCount === 'number' && t.rolloverCount >= 0 ? t.rolloverCount : 0,
+          lastRolloverDate: typeof t.lastRolloverDate === 'string' ? t.lastRolloverDate : undefined,
+          rolledOverFromDate: typeof t.rolledOverFromDate === 'string' ? t.rolledOverFromDate : undefined,
           actualMinutes: typeof t.actualMinutes === 'number' && t.actualMinutes >= 0 ? t.actualMinutes : 0,
           scheduledDate: typeof t.scheduledDate === 'string' ? t.scheduledDate : undefined,
           category: asCategory(t.category),
@@ -142,6 +189,7 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
             : [],
           createdAt: asString(t.createdAt, nowIso),
           completedAt: typeof t.completedAt === 'string' ? t.completedAt : undefined,
+          completedDate: typeof t.completedDate === 'string' ? t.completedDate : undefined,
         };
       });
   } else if (Array.isArray(rawToday.list)) {
@@ -240,7 +288,119 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
       ? rawYear.pixels.map((p) => Math.max(0, Math.min(4, Math.round(asNumber(p, 0)))))
       : createEmptyPixels();
 
-  return {
+  // Skills, Projects, XP Ledger, Daily Logs & Task Completion History
+  const skills: SkillItem[] =
+    Array.isArray(raw.skills) && raw.skills.length > 0
+      ? raw.skills.filter(isRecord).map((s) => ({
+          id: asString(s.id, createId('skill')),
+          name: asString(s.name, 'Skill'),
+          category: asCategory(s.category),
+          level: Math.max(1, asNumber(s.level, 1)),
+          xp: Math.max(0, asNumber(s.xp, 0)),
+          xpInLevel: Math.max(0, asNumber(s.xpInLevel, 0)),
+          targetXpForNextLevel: Math.max(100, asNumber(s.targetXpForNextLevel, 100)),
+          linkedGoalId: typeof s.linkedGoalId === 'string' ? s.linkedGoalId : undefined,
+          linkedIdentity: typeof s.linkedIdentity === 'string' ? s.linkedIdentity : undefined,
+        }))
+      : createStarterSkills();
+
+  const projects: ProjectItem[] = Array.isArray(raw.projects)
+    ? raw.projects.filter(isRecord).map((p) => ({
+        id: asString(p.id, createId('proj')),
+        name: asString(p.name, 'Project'),
+        goalId: typeof p.goalId === 'string' ? p.goalId : undefined,
+        category: asCategory(p.category),
+      }))
+    : [];
+
+  const xpLedger: Record<string, XpLedgerEntry> = {};
+  if (isRecord(raw.xpLedger)) {
+    for (const [k, val] of Object.entries(raw.xpLedger)) {
+      if (isRecord(val) && typeof val.skillId === 'string') {
+        xpLedger[k] = {
+          skillId: val.skillId,
+          xp: Math.max(0, asNumber(val.xp, 0)),
+          date: asString(val.date, prevDateKey),
+          reason: asString(val.reason, ''),
+        };
+      }
+    }
+  }
+
+  const dailyLogs: Record<string, DailyLogSnapshot> = {};
+  if (isRecord(raw.dailyLogs)) {
+    for (const [dateKey, val] of Object.entries(raw.dailyLogs)) {
+      if (isRecord(val)) {
+        dailyLogs[dateKey] = {
+          date: asString(val.date, dateKey),
+          tasksCompleted: Math.max(0, asNumber(val.tasksCompleted, 0)),
+          tasksPlanned: Math.max(0, asNumber(val.tasksPlanned, 0)),
+          taskCompletionPct: Math.max(0, Math.min(100, asNumber(val.taskCompletionPct, 0))),
+          habitsCompleted: Math.max(0, asNumber(val.habitsCompleted, 0)),
+          habitsDue: Math.max(0, asNumber(val.habitsDue, 0)),
+          habitCompletionPct: Math.max(0, Math.min(100, asNumber(val.habitCompletionPct, 0))),
+          waterMl: Math.max(0, asNumber(val.waterMl, 0)),
+          waterTargetMl: Math.max(250, asNumber(val.waterTargetMl, 2000)),
+          waterGoalMet: asBoolean(val.waterGoalMet, false),
+          focusMinutes: Math.max(0, asNumber(val.focusMinutes, 0)),
+          timeAccuracyPct: typeof val.timeAccuracyPct === 'number' ? val.timeAccuracyPct : null,
+          executionScore: typeof val.executionScore === 'number' ? val.executionScore : null,
+          emotionalWave: typeof val.emotionalWave === 'number' ? val.emotionalWave : null,
+          mood: Math.max(1, Math.min(5, asNumber(val.mood, 3))),
+          sleepHrs: typeof val.sleepHrs === 'number' ? val.sleepHrs : null,
+          moveMin: Math.max(0, asNumber(val.moveMin, 0)),
+          readingPages: Math.max(0, asNumber(val.readingPages, 0)),
+          morningGratitude: typeof val.morningGratitude === 'string' ? val.morningGratitude : undefined,
+          oneLineADay: typeof val.oneLineADay === 'string' ? val.oneLineADay : undefined,
+          dailyWin: typeof val.dailyWin === 'string' ? val.dailyWin : undefined,
+          dailySnag: typeof val.dailySnag === 'string' ? val.dailySnag : undefined,
+        };
+      }
+    }
+  }
+
+  const taskCompletionHistory: TaskCompletionEntry[] = Array.isArray(raw.taskCompletionHistory)
+    ? raw.taskCompletionHistory.filter(isRecord).map((e) => ({
+        id: asString(e.id, createId('tch')),
+        taskId: asString(e.taskId, ''),
+        text: asString(e.text, ''),
+        date: asString(e.date, prevDateKey),
+        completedAt: asString(e.completedAt, nowIso),
+        skillId: typeof e.skillId === 'string' ? e.skillId : undefined,
+        goalId: typeof e.goalId === 'string' ? e.goalId : undefined,
+        project: typeof e.project === 'string' ? e.project : undefined,
+        xpAwarded: Math.max(0, asNumber(e.xpAwarded, 10)),
+      }))
+    : [];
+
+  const weeklyTemplate: Record<string, PlanItem[]> = {};
+  if (isRecord(raw.weeklyTemplate)) {
+    for (const [dayKey, arr] of Object.entries(raw.weeklyTemplate)) {
+      if (Array.isArray(arr)) {
+        weeklyTemplate[dayKey] = arr.filter(isRecord).map((p) => ({
+          id: asString(p.id, createId('tpl')),
+          time: asString(p.time, '9:00am'),
+          hour: asNumber(p.hour, 9),
+          duration: asString(p.duration, '45m'),
+          title: asString(p.title, 'Block'),
+          category: asCategory(p.category),
+          done: false,
+        }));
+      }
+    }
+  }
+
+  const goals: YearlyGoalItem[] = Array.isArray(rawYear.goals)
+    ? rawYear.goals.filter(isRecord).map((g) => ({
+        id: asString(g.id, createId('goal')),
+        title: asString(g.title, 'Goal'),
+        pillar: asPillar(g.pillar),
+        targetMetric: typeof g.targetMetric === 'string' ? g.targetMetric : undefined,
+        manualOverridePct: typeof g.manualOverridePct === 'number' ? g.manualOverridePct : undefined,
+      }))
+    : [];
+
+  const migratedState: LifeOSState = {
     meta: {
       schemaVersion: SCHEMA_VERSION,
       updatedAt: asString(rawMeta.updatedAt, nowIso),
@@ -248,6 +408,7 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
       isSampleData: asBoolean(rawMeta.isSampleData, false),
       lastSyncedAt: typeof rawMeta.lastSyncedAt === 'string' ? rawMeta.lastSyncedAt : undefined,
     },
+    lastActiveDate: prevDateKey,
     activeView,
     profile: {
       name: asString(rawProfile.name, base.profile.name),
@@ -260,8 +421,14 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
       },
       focusMinutes: Math.max(0, asNumber(rawProfile.focusMinutes, 0)),
     },
+    skills,
+    projects,
+    xpLedger,
+    dailyLogs,
+    taskCompletionHistory,
+    weeklyTemplate,
     today: {
-      dateKey: asString(rawToday.dateKey, getTodayKey()),
+      dateKey: prevDateKey,
       top3: Array.isArray(rawToday.top3)
         ? rawToday.top3.filter(isRecord).slice(0, 3).map((item, i) => ({
             id: asString(item.id, `t${i + 1}`),
@@ -290,21 +457,36 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
           }))
         : [],
       waterStreak: Math.max(0, asNumber(rawToday.waterStreak, 0)),
+      lastWaterGoalDate: typeof rawToday.lastWaterGoalDate === 'string' ? rawToday.lastWaterGoalDate : undefined,
       sleep: {
         days: sleepDays,
         selectedIndex: Math.max(0, Math.min(6, Math.round(asNumber(sleepRaw.selectedIndex, 6)))),
       },
+      dailySleepHrs: typeof rawToday.dailySleepHrs === 'number' ? rawToday.dailySleepHrs : null,
       move: Math.max(0, asNumber(rawToday.move, 0)),
       habits: Array.isArray(rawToday.habits)
-        ? rawToday.habits.filter(isRecord).map((h) => ({
-            id: asString(h.id, createId('h')),
-            name: asString(h.name, 'Habit'),
-            streak:
+        ? rawToday.habits.filter(isRecord).map((h): HabitItem => {
+            const legacyMask =
               Array.isArray(h.streak) && h.streak.length === 7
                 ? h.streak.map((s) => Boolean(s))
-                : [false, false, false, false, false, false, false],
-            category: h.category ? asCategory(h.category) : undefined,
-          }))
+                : [false, false, false, false, false, false, false];
+            const completedDatesRaw = Array.isArray(h.completedDates)
+              ? h.completedDates.filter((d): d is string => typeof d === 'string')
+              : legacyMask
+                  .map((done, i) => (done ? shiftDateKey(prevDateKey, i - 6) : null))
+                  .filter((d): d is string => d !== null);
+            return {
+              id: asString(h.id, createId('h')),
+              name: asString(h.name, 'Habit'),
+              streak: legacyMask,
+              completedDates: Array.from(new Set(completedDatesRaw)).sort(),
+              frequency: asHabitFrequency(h.frequency),
+              linkedGoalId: typeof h.linkedGoalId === 'string' ? h.linkedGoalId : undefined,
+              linkedSkillId: typeof h.linkedSkillId === 'string' ? h.linkedSkillId : undefined,
+              identityStatement: typeof h.identityStatement === 'string' ? h.identityStatement : undefined,
+              category: h.category ? asCategory(h.category) : undefined,
+            };
+          })
         : [],
       reading: {
         book: asString(readingRaw.book, ''),
@@ -317,7 +499,7 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
       },
       checkinHistory: Array.isArray(rawToday.checkinHistory)
         ? rawToday.checkinHistory.filter(isRecord).map((c) => ({
-            date: asString(c.date, getTodayKey()),
+            date: asString(c.date, prevDateKey),
             mood: Math.max(1, Math.min(5, Math.round(asNumber(c.mood, 3)))),
             energy: Math.max(1, Math.min(5, Math.round(asNumber(c.energy, 3)))),
           }))
@@ -341,13 +523,17 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
       focusHistory: Array.isArray(rawToday.focusHistory)
         ? rawToday.focusHistory.filter(isRecord).map((f) => ({
             id: asString(f.id, createId('f')),
-            date: asString(f.date, getTodayKey()),
+            date: asString(f.date, prevDateKey),
             minutes: Math.max(1, asNumber(f.minutes, 25)),
             taskTitle: asString(f.taskTitle, 'Deep Work'),
             completedAt: asString(f.completedAt, nowIso),
           }))
         : [],
       rhythmStage: asRhythmStage(rawToday.rhythmStage),
+      morningStartupCompleted: asBoolean(rawToday.morningStartupCompleted, false),
+      eveningShutdownCompleted: asBoolean(rawToday.eveningShutdownCompleted, false),
+      dailyExecutionScore: typeof rawToday.dailyExecutionScore === 'number' ? rawToday.dailyExecutionScore : null,
+      dailyEmotionalWave: typeof rawToday.dailyEmotionalWave === 'number' ? rawToday.dailyEmotionalWave : null,
       weeklyIntention: asString(rawToday.weeklyIntention, ''),
       morningCheckin: isRecord(rawToday.morningCheckin)
         ? {
@@ -357,7 +543,7 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
         : { gratitude: '', winMove: '' },
       shutdownLogs: Array.isArray(rawToday.shutdownLogs)
         ? rawToday.shutdownLogs.filter(isRecord).map((s) => ({
-            date: asString(s.date, getTodayKey()),
+            date: asString(s.date, prevDateKey),
             executionScore: Math.max(1, Math.min(10, Math.round(asNumber(s.executionScore, 7)))),
             energyWave: Math.max(1, Math.min(10, Math.round(asNumber(s.energyWave, 7)))),
             win: asString(s.win, ''),
@@ -400,6 +586,7 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
       lowestAction: asString(rawYear.lowestAction, ''),
       pixels,
       quarters,
+      goals,
     },
     maps: {
       currentNodeId:
@@ -412,6 +599,8 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
       nodes,
     },
   };
+
+  return reconcileProgression(migratedState, prevDateKey);
 }
 
 export function loadInitialState(): { state: LifeOSState; migratedFromV1: boolean } {

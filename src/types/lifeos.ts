@@ -26,6 +26,10 @@ export type DailyRhythmStage = 'startup' | 'command' | 'shutdown';
 
 export type TaskViewMode = 'list' | 'kanban' | 'matrix' | 'drip' | 'timeline' | 'focus';
 
+export type TaskRecurrence = 'none' | 'daily' | 'weekdays' | 'weekends';
+
+export type HabitFrequency = 'daily' | 'weekdays' | 'weekends';
+
 export interface Subtask {
   id: string;
   text: string;
@@ -44,7 +48,14 @@ export interface TaskItem {
   energy?: TaskEnergy;
   leverage?: TaskLeverage;
   project?: string;
+  projectId?: string;
+  goalId?: string;
+  skillId?: string;
+  recurrence?: TaskRecurrence;
+  xpValue?: number;
   rolloverCount?: number;
+  lastRolloverDate?: string; // YYYY-MM-DD guard against double-incrementing on same day
+  rolledOverFromDate?: string; // YYYY-MM-DD if carried over from yesterday
   actualMinutes?: number;
   scheduledDate?: string;
   category: TaskCategory;
@@ -54,6 +65,78 @@ export interface TaskItem {
   subtasks: Subtask[];
   createdAt: string;
   completedAt?: string;
+  completedDate?: string; // YYYY-MM-DD local calendar day
+}
+
+export interface TaskCompletionEntry {
+  id: string;
+  taskId: string;
+  text: string;
+  date: string; // YYYY-MM-DD
+  completedAt: string;
+  skillId?: string;
+  goalId?: string;
+  project?: string;
+  xpAwarded: number;
+}
+
+export interface SkillItem {
+  id: string;
+  name: string;
+  category: TaskCategory;
+  level: number;
+  xp: number; // total cumulative XP
+  xpInLevel: number;
+  targetXpForNextLevel: number;
+  linkedGoalId?: string;
+  linkedIdentity?: string;
+}
+
+export interface YearlyGoalItem {
+  id: string;
+  title: string;
+  pillar: LifeWheelPillar;
+  targetMetric?: string;
+  manualOverridePct?: number;
+}
+
+export interface ProjectItem {
+  id: string;
+  name: string;
+  goalId?: string;
+  category: TaskCategory;
+}
+
+export interface XpLedgerEntry {
+  skillId: string;
+  xp: number;
+  date: string; // YYYY-MM-DD
+  reason: string;
+}
+
+export interface DailyLogSnapshot {
+  date: string; // YYYY-MM-DD
+  tasksCompleted: number;
+  tasksPlanned: number;
+  taskCompletionPct: number;
+  habitsCompleted: number;
+  habitsDue: number;
+  habitCompletionPct: number;
+  waterMl: number;
+  waterTargetMl: number;
+  waterGoalMet: boolean;
+  focusMinutes: number;
+  timeAccuracyPct: number | null;
+  executionScore: number | null;
+  emotionalWave: number | null;
+  mood: number;
+  sleepHrs: number | null;
+  moveMin: number;
+  readingPages: number;
+  morningGratitude?: string;
+  oneLineADay?: string;
+  dailyWin?: string;
+  dailySnag?: string;
 }
 
 export interface ShutdownLogEntry {
@@ -90,7 +173,16 @@ export interface WaterLogEntry {
 export interface HabitItem {
   id: string;
   name: string;
-  streak: boolean[]; // 7 booleans [Mon..Sun], index 6 = today
+  streak: boolean[]; // derived 7-day rolling window [today-6..today]
+  completedDates: string[]; // canonical YYYY-MM-DD local dates
+  frequency?: HabitFrequency;
+  currentStreak?: number;
+  bestStreak?: number;
+  behaviorStrength?: number; // 0..100
+  neverMissTwice?: boolean;
+  linkedGoalId?: string;
+  linkedSkillId?: string;
+  identityStatement?: string;
   category?: TaskCategory;
 }
 
@@ -186,23 +278,32 @@ export interface LifeOSMeta {
 
 export interface LifeOSState {
   meta: LifeOSMeta;
+  lastActiveDate: string; // YYYY-MM-DD local calendar day
   activeView: WorkspaceView;
   profile: {
     name: string;
     targets: ProfileTargets;
     focusMinutes: number;
   };
+  skills: SkillItem[];
+  projects: ProjectItem[];
+  xpLedger: Record<string, XpLedgerEntry>;
+  dailyLogs: Record<string, DailyLogSnapshot>;
+  taskCompletionHistory: TaskCompletionEntry[];
+  weeklyTemplate?: Record<string, PlanItem[]>;
   today: {
-    dateKey: string; // YYYY-MM-DD for auto-reset awareness
+    dateKey: string; // YYYY-MM-DD mirror of lastActiveDate
     top3: PriorityItem[];
     plan: PlanItem[];
     water: number;
     waterHistory: WaterLogEntry[];
     waterStreak: number;
+    lastWaterGoalDate?: string;
     sleep: {
       days: number[];
       selectedIndex: number;
     };
+    dailySleepHrs?: number | null;
     move: number;
     habits: HabitItem[];
     reading: {
@@ -219,6 +320,10 @@ export interface LifeOSState {
     journal: JournalEntry[];
     focusHistory: FocusSessionEntry[];
     rhythmStage?: DailyRhythmStage;
+    morningStartupCompleted?: boolean;
+    eveningShutdownCompleted?: boolean;
+    dailyExecutionScore?: number | null;
+    dailyEmotionalWave?: number | null;
     weeklyIntention?: string;
     morningCheckin?: {
       gratitude: string;
@@ -241,6 +346,7 @@ export interface LifeOSState {
     lowestAction: string;
     pixels: number[]; // 365 values (0-4)
     quarters: QuarterMilestone[];
+    goals?: YearlyGoalItem[];
   };
   maps: {
     currentNodeId: string;

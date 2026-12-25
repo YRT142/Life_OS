@@ -1,4 +1,5 @@
-import type { LifeOSState, ShutdownLogEntry, TaskCategory, TaskItem } from '../types/lifeos';
+import type { DailyLogSnapshot, LifeOSState, ShutdownLogEntry, TaskCategory, TaskItem } from '../types/lifeos';
+import { getLocalDateKey, shiftDateKey } from '../utils/dailyRollover';
 
 export interface TripleRingScores {
   tasks: number; // 0..100
@@ -11,6 +12,7 @@ export interface TripleRingScores {
 export function calculateTripleRings(state: LifeOSState): TripleRingScores {
   const { top3, plan, habits, water, move, reading } = state.today;
   const { targets } = state.profile;
+  const todayKey = getLocalDateKey();
 
   const filledTop3 = top3.filter((t) => t.text.trim().length > 0);
   const top3Score =
@@ -25,7 +27,11 @@ export function calculateTripleRings(state: LifeOSState): TripleRingScores {
       : 0;
 
   const habitsRatio =
-    habits.length > 0 ? habits.filter((h) => h.streak[6]).length / habits.length : 0;
+    habits.length > 0
+      ? habits.filter((h) =>
+          h.completedDates.length > 0 ? h.completedDates.includes(todayKey) : h.streak[6]
+        ).length / habits.length
+      : 0;
 
   const waterRatio = Math.min(1, water / Math.max(1, targets.water));
   const moveRatio = Math.min(1, move / Math.max(1, targets.move));
@@ -88,9 +94,62 @@ export function getCategoryBreakdown(state: LifeOSState): CategoryBreakdownItem[
 export function getHabitConsistencyPct(state: LifeOSState): number {
   const { habits } = state.today;
   if (habits.length === 0) return 0;
+  const withStrength = habits.filter((h) => typeof h.behaviorStrength === 'number');
+  if (withStrength.length === habits.length) {
+    return Math.round(
+      withStrength.reduce((acc, h) => acc + (h.behaviorStrength ?? 0), 0) / habits.length
+    );
+  }
   const totalSlots = habits.length * 7;
   const checked = habits.reduce((acc, h) => acc + h.streak.filter(Boolean).length, 0);
   return Math.round((checked / totalSlots) * 100);
+}
+
+export interface HydrationDayPoint {
+  date: string;
+  label: string;
+  waterMl: number;
+  targetMl: number;
+  met: boolean;
+}
+
+export function get7DayHydrationSeries(state: LifeOSState): HydrationDayPoint[] {
+  const todayKey = getLocalDateKey();
+  const mlPerGlass = state.profile.targets.waterMlPerGlass || 250;
+  const fallbackTarget = (state.profile.targets.water || 8) * mlPerGlass;
+
+  return Array.from({ length: 7 }, (_, idx) => {
+    const dKey = shiftDateKey(todayKey, idx - 6);
+    const snap = state.dailyLogs?.[dKey];
+    const [y, m, d] = dKey.split('-').map(Number);
+    const dt = new Date(y, (m || 1) - 1, d || 1);
+    const label = dt.toLocaleDateString('en-US', { weekday: 'short' });
+
+    if (idx === 6) {
+      const liveWaterMl = state.today.water * mlPerGlass;
+      return {
+        date: dKey,
+        label: 'Today',
+        waterMl: liveWaterMl,
+        targetMl: fallbackTarget,
+        met: liveWaterMl >= fallbackTarget,
+      };
+    }
+
+    return {
+      date: dKey,
+      label,
+      waterMl: snap?.waterMl ?? 0,
+      targetMl: snap?.waterTargetMl ?? fallbackTarget,
+      met: snap?.waterGoalMet ?? false,
+    };
+  });
+}
+
+export function getRecentDailyLogs(state: LifeOSState, count = 7): DailyLogSnapshot[] {
+  return Object.values(state.dailyLogs ?? {})
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-count);
 }
 
 export interface WeeklyPerformanceReview {
@@ -112,7 +171,27 @@ export interface WeeklyPerformanceReview {
 
 export function getWeeklyPerformanceReview(state: LifeOSState): WeeklyPerformanceReview {
   const habitConsistencyPct = getHabitConsistencyPct(state);
-  const shutdownHistory = (state.today.shutdownLogs ?? []).slice(-7);
+  const dailySnapshots = getRecentDailyLogs(state, 7);
+
+  // Combine archived shutdown logs + dailyLog snapshots cleanly
+  const byDateShutdown = new Map<string, ShutdownLogEntry>();
+  for (const l of state.today.shutdownLogs ?? []) {
+    byDateShutdown.set(l.date, l);
+  }
+  for (const snap of dailySnapshots) {
+    if (snap.executionScore !== null && !byDateShutdown.has(snap.date)) {
+      byDateShutdown.set(snap.date, {
+        date: snap.date,
+        executionScore: snap.executionScore,
+        energyWave: snap.emotionalWave ?? 7,
+        win: snap.dailyWin ?? '',
+        snag: snap.dailySnag ?? '',
+      });
+    }
+  }
+  const shutdownHistory = Array.from(byDateShutdown.values())
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-7);
 
   const avgExecutionScore =
     shutdownHistory.length > 0

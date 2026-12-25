@@ -40,6 +40,7 @@ import {
   type TaskItem,
   type TaskLeverage,
   type TaskPriority,
+  type TaskRecurrence,
   type TaskStatus,
   type TaskViewMode,
 } from '../../types/lifeos';
@@ -48,6 +49,8 @@ import { Modal } from '../ui/Modal';
 import { TactileCheckbox } from '../ui/TactileCheckbox';
 import { soundEffects } from '../../utils/soundEffects';
 import { cn, createId, getDaysDiffFromToday } from '../../lib/utils';
+import { getLocalDateKey, shiftDateKey } from '../../utils/dailyRollover';
+import { computeGoalProgress, computeProjectProgress } from '../../utils/progressionEngine';
 
 const STATUS_COLS: Array<{ id: TaskStatus; label: string; dot: string }> = [
   { id: 'backlog', label: 'Backlog', dot: 'bg-zinc-400' },
@@ -213,6 +216,9 @@ export const TasksView: React.FC = () => {
   const [fCategory, setFCategory] = useState<TaskCategory>('deep');
   const [fDueDate, setFDueDate] = useState('');
   const [fEstimate, setFEstimate] = useState('30');
+  const [fRecurrence, setFRecurrence] = useState<TaskRecurrence>('none');
+  const [fGoalId, setFGoalId] = useState('');
+  const [fSkillId, setFSkillId] = useState('');
   const [fTags, setFTags] = useState('');
   const [fSubtasks, setFSubtasks] = useState<Subtask[]>([]);
   const [newSubtask, setNewSubtask] = useState('');
@@ -242,8 +248,36 @@ export const TasksView: React.FC = () => {
         set.add(t.project.trim());
       }
     }
-    return Array.from(set);
-  }, [state.tasks]);
+    return Array.from(set).map((name) => computeProjectProgress(name, state));
+  }, [state]);
+
+  const notifyTaskToggleFeedback = (task: TaskItem) => {
+    if (task.done) return;
+    const parts: string[] = [];
+    const xp = task.xpValue ?? 20;
+    if (task.skillId) {
+      const sk = (state.skills ?? []).find((s) => s.id === task.skillId);
+      if (sk) parts.push(`+${xp} XP · ${sk.name}`);
+    }
+    if (task.goalId) {
+      const g = (state.year2027.goals ?? []).find((goal) => goal.id === task.goalId);
+      if (g) {
+        const prevProg = computeGoalProgress(g, state);
+        const simulatedTasks = state.tasks.map((x) =>
+          x.id === task.id ? { ...x, done: true, status: 'done' as const } : x
+        );
+        const nextProg = computeGoalProgress(g, { ...state, tasks: simulatedTasks });
+        if (nextProg.pct !== prevProg.pct) {
+          parts.push(`Goal ${prevProg.pct}% → ${nextProg.pct}%`);
+        } else {
+          parts.push(`Goal ${nextProg.pct}%`);
+        }
+      }
+    }
+    if (parts.length > 0) {
+      showToast(parts.join(' · '), 'success');
+    }
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -259,6 +293,9 @@ export const TasksView: React.FC = () => {
     setFCategory('deep');
     setFDueDate('');
     setFEstimate('30');
+    setFRecurrence('none');
+    setFGoalId('');
+    setFSkillId('');
     setFTags('');
     setFSubtasks([]);
     setNewSubtask('');
@@ -279,6 +316,9 @@ export const TasksView: React.FC = () => {
     setFCategory(t.category);
     setFDueDate(t.dueDate ?? '');
     setFEstimate(t.estimateMin ? String(t.estimateMin) : '');
+    setFRecurrence(t.recurrence ?? 'none');
+    setFGoalId(t.goalId ?? '');
+    setFSkillId(t.skillId ?? '');
     setFTags(t.tags.join(', '));
     setFSubtasks(t.subtasks);
     setNewSubtask('');
@@ -311,6 +351,9 @@ export const TasksView: React.FC = () => {
           category: fCategory,
           dueDate: fDueDate || undefined,
           estimateMin: Number.isFinite(est) && est > 0 ? est : undefined,
+          recurrence: fRecurrence,
+          goalId: fGoalId || undefined,
+          skillId: fSkillId || undefined,
           tags,
           subtasks: fSubtasks,
         },
@@ -334,6 +377,9 @@ export const TasksView: React.FC = () => {
           category: fCategory,
           dueDate: fDueDate || undefined,
           estimateMin: Number.isFinite(est) && est > 0 ? est : undefined,
+          recurrence: fRecurrence,
+          goalId: fGoalId || undefined,
+          skillId: fSkillId || undefined,
           tags,
           subtasks: fSubtasks,
           createdAt: new Date().toISOString(),
@@ -444,6 +490,14 @@ export const TasksView: React.FC = () => {
   ) => {
     const doneSubs = task.subtasks.filter((s) => s.done).length;
     const rollovers = task.rolloverCount ?? 0;
+    const yesterdayKey = shiftDateKey(getLocalDateKey(), -1);
+    const linkedGoal = task.goalId
+      ? (state.year2027.goals ?? []).find((g) => g.id === task.goalId)
+      : undefined;
+    const linkedSkill = task.skillId
+      ? (state.skills ?? []).find((s) => s.id === task.skillId)
+      : undefined;
+    const projectProg = task.project ? computeProjectProgress(task.project, state) : null;
 
     const cardInner = (
       <div
@@ -468,7 +522,10 @@ export const TasksView: React.FC = () => {
             <TactileCheckbox
               checked={task.done}
               ariaLabel={`Toggle ${task.text}`}
-              onToggle={() => dispatch({ type: 'TOGGLE_TASK', id: task.id })}
+              onToggle={() => {
+                notifyTaskToggleFeedback(task);
+                dispatch({ type: 'TOGGLE_TASK', id: task.id });
+              }}
             />
           </div>
 
@@ -491,6 +548,27 @@ export const TasksView: React.FC = () => {
               {task.project && (
                 <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[10px] font-mono text-zinc-300">
                   {task.project}
+                  {projectProg ? ` · ${projectProg.pct}%` : ''}
+                </span>
+              )}
+              {task.recurrence && task.recurrence !== 'none' && (
+                <span className="px-1.5 py-0.5 rounded bg-purple-500/15 border border-purple-500/30 text-[10px] font-mono text-purple-300">
+                  {task.recurrence}
+                </span>
+              )}
+              {linkedGoal && (
+                <span className="px-1.5 py-0.5 rounded bg-[#22C55E]/10 border border-[#22C55E]/30 text-[10px] font-mono text-[#22C55E] truncate max-w-[140px]">
+                  {linkedGoal.title}
+                </span>
+              )}
+              {linkedSkill && (
+                <span className="px-1.5 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/30 text-[10px] font-mono text-cyan-300">
+                  {linkedSkill.name} +{task.xpValue ?? 20}XP
+                </span>
+              )}
+              {!task.done && task.rolledOverFromDate === yesterdayKey && (
+                <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-[10px] font-mono text-amber-300">
+                  From Yesterday
                 </span>
               )}
               {rollovers >= 2 && (
@@ -607,6 +685,7 @@ export const TasksView: React.FC = () => {
           onDragEnd={(_, info) => {
             if (info.offset.x > 64) {
               soundEffects.playTaskComplete();
+              notifyTaskToggleFeedback(task);
               dispatch({ type: 'TOGGLE_TASK', id: task.id });
             } else if (info.offset.x < -64) {
               soundEffects.playSoftClick();
@@ -645,6 +724,15 @@ export const TasksView: React.FC = () => {
             {activeProjects.length > 3 && <AlertTriangle className="w-3 h-3" />}
             <span>{activeProjects.length}/3 Active Projects Max</span>
           </div>
+          {activeProjects.map((proj) => (
+            <span
+              key={proj.name}
+              className="px-2 py-0.5 rounded-full bg-[#0A0C0B] border border-white/[0.08] text-[10px] font-mono text-zinc-300"
+              title={`${proj.completed} of ${proj.total} tasks completed`}
+            >
+              {proj.name}: <span className="text-[#22C55E]">{proj.pct}%</span>
+            </span>
+          ))}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -1171,6 +1259,52 @@ export const TasksView: React.FC = () => {
                 {QUADRANTS.map((q) => (
                   <option key={q.id} value={q.id}>
                     {q.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label className="block text-[11px] text-zinc-400 mb-1">Repeat Cadence</label>
+              <select
+                value={fRecurrence}
+                onChange={(e) => setFRecurrence(e.target.value as TaskRecurrence)}
+                className="w-full bg-[#0A0C0B] border border-white/[0.1] rounded-xl px-2 py-2 text-base sm:text-xs text-white"
+              >
+                <option value="none">One-off</option>
+                <option value="daily">Daily</option>
+                <option value="weekdays">Weekdays</option>
+                <option value="weekends">Weekends</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] text-zinc-400 mb-1">Link to 2027 Goal</label>
+              <select
+                value={fGoalId}
+                onChange={(e) => setFGoalId(e.target.value)}
+                className="w-full bg-[#0A0C0B] border border-white/[0.1] rounded-xl px-2 py-2 text-base sm:text-xs text-white"
+              >
+                <option value="">None</option>
+                {(state.year2027.goals ?? []).map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] text-zinc-400 mb-1">Builds Skill</label>
+              <select
+                value={fSkillId}
+                onChange={(e) => setFSkillId(e.target.value)}
+                className="w-full bg-[#0A0C0B] border border-white/[0.1] rounded-xl px-2 py-2 text-base sm:text-xs text-white"
+              >
+                <option value="">None</option>
+                {(state.skills ?? []).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} (Lv {s.level})
                   </option>
                 ))}
               </select>

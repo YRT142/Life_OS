@@ -48,7 +48,16 @@ import { TactileCheckbox } from '../ui/TactileCheckbox';
 import { SpotlightCard } from '../SpotlightCard';
 import { soundEffects } from '../../utils/soundEffects';
 import { createId, cn, getTodayKey } from '../../lib/utils';
-import type { DailyRhythmStage, PriorityItem } from '../../types/lifeos';
+import { shiftDateKey } from '../../utils/dailyRollover';
+import { computeGoalProgress } from '../../utils/progressionEngine';
+import type {
+  DailyRhythmStage,
+  HabitFrequency,
+  HabitItem,
+  PriorityItem,
+  TaskItem,
+  TaskRecurrence,
+} from '../../types/lifeos';
 
 const MOOD_LABELS = ['Rough', 'Low', 'Okay', 'Good', 'Great'];
 const ENERGY_LABELS = ['Empty', 'Drained', 'Steady', 'High', 'Full'];
@@ -168,6 +177,11 @@ export const TodayView: React.FC = () => {
   const [brainDump, setBrainDump] = useState('');
   const [planInput, setPlanInput] = useState('');
   const [habitInput, setHabitInput] = useState('');
+  const [showHabitOptions, setShowHabitOptions] = useState(false);
+  const [habitFreq, setHabitFreq] = useState<HabitFrequency>('daily');
+  const [habitGoalId, setHabitGoalId] = useState('');
+  const [habitSkillId, setHabitSkillId] = useState('');
+  const [habitIdentity, setHabitIdentity] = useState('');
   const [listInput, setListInput] = useState('');
   const [streakInput, setStreakInput] = useState('');
   const [journalInput, setJournalInput] = useState('');
@@ -245,8 +259,22 @@ export const TodayView: React.FC = () => {
     Math.max(0, ((now.getTime() - start2026.getTime()) / (target2027.getTime() - start2026.getTime())) * 100)
   );
 
+  const yesterdayKey = shiftDateKey(todayKey, -1);
   const rings = useMemo(() => calculateTripleRings(state), [state]);
   const nextTask = state.today.plan.find((p) => !p.done);
+  const todayListTasks = useMemo(
+    () =>
+      state.tasks.filter(
+        (t) =>
+          !(
+            t.done &&
+            (!t.recurrence || t.recurrence === ('none' as TaskRecurrence)) &&
+            t.completedDate &&
+            t.completedDate < todayKey
+          )
+      ),
+    [state.tasks, todayKey]
+  );
   const openTasks = state.tasks.filter((t) => !t.done);
   const unfinishedPlan = state.today.plan.filter((p) => !p.done);
 
@@ -297,8 +325,73 @@ export const TodayView: React.FC = () => {
   const handleAddHabit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!habitInput.trim()) return;
-    dispatch({ type: 'ADD_HABIT', name: habitInput });
+    dispatch({
+      type: 'ADD_HABIT',
+      name: habitInput,
+      frequency: habitFreq,
+      linkedGoalId: habitGoalId || undefined,
+      linkedSkillId: habitSkillId || undefined,
+      identityStatement: habitIdentity.trim() || undefined,
+    });
     setHabitInput('');
+    setHabitIdentity('');
+  };
+
+  const notifyHabitToggleFeedback = (habit: HabitItem) => {
+    if (habit.streak[6]) return;
+    const parts: string[] = [];
+    if (habit.linkedSkillId) {
+      const sk = (state.skills ?? []).find((s) => s.id === habit.linkedSkillId);
+      if (sk) parts.push(`+20 XP · ${sk.name}`);
+    }
+    if (habit.linkedGoalId) {
+      const g = (state.year2027.goals ?? []).find((goal) => goal.id === habit.linkedGoalId);
+      if (g) {
+        const simulatedHabits = state.today.habits.map((h) => {
+          if (h.id !== habit.id) return h;
+          const nextDates = Array.from(new Set([...(h.completedDates ?? []), todayKey]));
+          const nextStreak = [...h.streak];
+          nextStreak[6] = true;
+          return { ...h, completedDates: nextDates, streak: nextStreak };
+        });
+        const nextProg = computeGoalProgress(g, {
+          ...state,
+          today: { ...state.today, habits: simulatedHabits },
+        });
+        parts.push(`Goal ${nextProg.pct}%`);
+      }
+    }
+    if (parts.length > 0) {
+      showToast(parts.join(' · '), 'success');
+    }
+  };
+
+  const notifyTaskToggleFeedback = (task: TaskItem) => {
+    if (task.done) return;
+    const parts: string[] = [];
+    const xp = task.xpValue ?? 20;
+    if (task.skillId) {
+      const sk = (state.skills ?? []).find((s) => s.id === task.skillId);
+      if (sk) parts.push(`+${xp} XP · ${sk.name}`);
+    }
+    if (task.goalId) {
+      const g = (state.year2027.goals ?? []).find((goal) => goal.id === task.goalId);
+      if (g) {
+        const prevProg = computeGoalProgress(g, state);
+        const simulatedTasks = state.tasks.map((x) =>
+          x.id === task.id ? { ...x, done: true, status: 'done' as const } : x
+        );
+        const nextProg = computeGoalProgress(g, { ...state, tasks: simulatedTasks });
+        if (nextProg.pct !== prevProg.pct) {
+          parts.push(`Goal ${prevProg.pct}% → ${nextProg.pct}%`);
+        } else {
+          parts.push(`Goal ${nextProg.pct}%`);
+        }
+      }
+    }
+    if (parts.length > 0) {
+      showToast(parts.join(' · '), 'success');
+    }
   };
 
   const handleAddTask = (e: React.FormEvent) => {
@@ -315,6 +408,7 @@ export const TodayView: React.FC = () => {
         quadrant: 'q2_schedule',
         drip: 'invest',
         category: 'personal',
+        scheduledDate: todayKey,
         tags: [],
         subtasks: [],
         createdAt: new Date().toISOString(),
@@ -512,7 +606,10 @@ export const TodayView: React.FC = () => {
                           variant="habit"
                           checked={h.streak[6]}
                           ariaLabel={`Toggle ${h.name} today`}
-                          onToggle={() => dispatch({ type: 'TOGGLE_HABIT_DAY', id: h.id, dayIndex: 6 })}
+                          onToggle={() => {
+                            notifyHabitToggleFeedback(h);
+                            dispatch({ type: 'TOGGLE_HABIT_DAY', id: h.id, dayIndex: 6 });
+                          }}
                         />
                         <span className={cn('text-xs', h.streak[6] ? 'text-white' : 'text-zinc-300')}>
                           {h.name}
@@ -574,6 +671,7 @@ export const TodayView: React.FC = () => {
               type="button"
               onClick={() => {
                 soundEffects.playSoftClick();
+                dispatch({ type: 'COMPLETE_MORNING_STARTUP' });
                 dispatch({ type: 'SET_RHYTHM_STAGE', stage: 'command' });
               }}
               className="obsidian-btn-primary min-h-[44px] px-6 text-sm inline-flex items-center gap-2 cursor-pointer"
@@ -1026,36 +1124,57 @@ export const TodayView: React.FC = () => {
                 </div>
               ) : (
                 state.today.habits.map((h) => {
-                  const streakDays = h.streak.filter(Boolean).length;
+                  const streakDays = h.currentStreak ?? h.streak.filter(Boolean).length;
+                  const strength = Math.round(
+                    h.behaviorStrength ?? Math.min(100, (h.streak.filter(Boolean).length / 7) * 100)
+                  );
                   return (
                     <div
                       key={h.id}
                       className="group flex items-center justify-between gap-2 p-2 rounded-xl bg-[#0A0C0B] border border-white/[0.06]"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
                         <TactileCheckbox
                           variant="habit"
                           checked={h.streak[6]}
                           ariaLabel={`Toggle ${h.name} today`}
-                          onToggle={() => dispatch({ type: 'TOGGLE_HABIT_DAY', id: h.id, dayIndex: 6 })}
+                          onToggle={() => {
+                            notifyHabitToggleFeedback(h);
+                            dispatch({ type: 'TOGGLE_HABIT_DAY', id: h.id, dayIndex: 6 });
+                          }}
                         />
-                        <span
-                          className={cn(
-                            'text-xs sm:text-sm truncate',
-                            h.streak[6] ? 'text-white' : 'text-zinc-300'
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className={cn(
+                                'text-xs sm:text-sm truncate',
+                                h.streak[6] ? 'text-white' : 'text-zinc-300'
+                              )}
+                            >
+                              {h.name}
+                            </span>
+                            <motion.span
+                              key={streakDays}
+                              initial={prefersReducedMotion ? false : { scale: 1.32 }}
+                              animate={{ scale: 1 }}
+                              transition={{ type: 'spring', stiffness: 360, damping: 20 }}
+                              className="text-[10px] font-mono text-[#22C55E] shrink-0"
+                            >
+                              <RollingNumber value={streakDays} />d
+                            </motion.span>
+                            <span
+                              className="text-[10px] font-mono text-zinc-400 shrink-0 tabular-nums"
+                              title="21-day behavior strength"
+                            >
+                              {strength}%
+                            </span>
+                          </div>
+                          {h.neverMissTwice && !h.streak[6] && (
+                            <div className="text-[10px] font-mono text-amber-300">
+                              Never miss twice
+                            </div>
                           )}
-                        >
-                          {h.name}
-                        </span>
-                        <motion.span
-                          key={streakDays}
-                          initial={prefersReducedMotion ? false : { scale: 1.32 }}
-                          animate={{ scale: 1 }}
-                          transition={{ type: 'spring', stiffness: 360, damping: 20 }}
-                          className="text-[10px] font-mono text-[#22C55E] shrink-0"
-                        >
-                          <RollingNumber value={streakDays} />d
-                        </motion.span>
+                        </div>
                       </div>
                     <div className="flex items-center gap-1 shrink-0">
                       {h.streak.map((done, dIdx) => (
@@ -1087,20 +1206,82 @@ export const TodayView: React.FC = () => {
               )}
             </div>
 
-            <form onSubmit={handleAddHabit} className="mt-3 flex gap-2">
-              <input
-                type="text"
-                value={habitInput}
-                onChange={(e) => setHabitInput(e.target.value)}
-                placeholder="+ Add habit..."
-                className="flex-1 bg-[#0A0C0B] border border-white/[0.08] rounded-xl px-3 py-1.5 text-base sm:text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#22C55E]/50"
-              />
-              <button
-                type="submit"
-                className="app-btn-secondary px-3 py-1.5 text-xs"
-              >
-                Add
-              </button>
+            <form onSubmit={handleAddHabit} className="mt-3 space-y-2">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={habitInput}
+                  onChange={(e) => setHabitInput(e.target.value)}
+                  placeholder="+ Add habit..."
+                  className="flex-1 bg-[#0A0C0B] border border-white/[0.08] rounded-xl px-3 py-1.5 text-base sm:text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#22C55E]/50"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowHabitOptions((v) => !v)}
+                  className={cn(
+                    'px-2.5 py-1.5 rounded-xl border text-[11px] font-mono transition-colors',
+                    showHabitOptions
+                      ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-[#22C55E]'
+                      : 'bg-[#0A0C0B] border-white/[0.08] text-zinc-400 hover:text-white'
+                  )}
+                  title="Schedule frequency & links"
+                >
+                  Links
+                </button>
+                <button
+                  type="submit"
+                  className="app-btn-secondary px-3 py-1.5 text-xs"
+                >
+                  Add
+                </button>
+              </div>
+              {showHabitOptions && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-2 rounded-xl bg-[#0A0C0B] border border-white/[0.06]">
+                  <select
+                    value={habitFreq}
+                    onChange={(e) => setHabitFreq(e.target.value as HabitFrequency)}
+                    aria-label="Habit frequency"
+                    className="bg-[#0E1110] border border-white/[0.08] rounded-lg px-2 py-1 text-[11px] text-white"
+                  >
+                    <option value="daily">Daily</option>
+                    <option value="weekdays">Weekdays</option>
+                    <option value="weekends">Weekends</option>
+                  </select>
+                  <select
+                    value={habitGoalId}
+                    onChange={(e) => setHabitGoalId(e.target.value)}
+                    aria-label="Link goal"
+                    className="bg-[#0E1110] border border-white/[0.08] rounded-lg px-2 py-1 text-[11px] text-white"
+                  >
+                    <option value="">No Goal</option>
+                    {(state.year2027.goals ?? []).map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.title}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={habitSkillId}
+                    onChange={(e) => setHabitSkillId(e.target.value)}
+                    aria-label="Builds skill"
+                    className="bg-[#0E1110] border border-white/[0.08] rounded-lg px-2 py-1 text-[11px] text-white"
+                  >
+                    <option value="">No Skill</option>
+                    {(state.skills ?? []).map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    value={habitIdentity}
+                    onChange={(e) => setHabitIdentity(e.target.value)}
+                    placeholder="Identity (optional, e.g. I ship daily)"
+                    className="sm:col-span-3 bg-[#0E1110] border border-white/[0.08] rounded-lg px-2 py-1 text-[11px] text-white placeholder-zinc-500"
+                  />
+                </div>
+              )}
             </form>
           </div>
 
@@ -1273,18 +1454,21 @@ export const TodayView: React.FC = () => {
             </div>
 
             <div className="space-y-1.5 max-h-[210px] overflow-y-auto pr-1 flex-1">
-              {state.tasks.length === 0 ? (
+              {todayListTasks.length === 0 ? (
                 <div className="text-xs text-zinc-500 py-5 text-center">
                   Your inbox is clear. Add an unscheduled task below.
                 </div>
               ) : (
-                state.tasks.slice(0, 12).map((item) => {
+                todayListTasks.slice(0, 12).map((item) => {
                   const rowBody = (
                     <div className="group flex items-center gap-2 p-2 rounded-xl bg-[#0E1110] hover:bg-[#141816] transition-colors relative z-10">
                       <TactileCheckbox
                         checked={item.done}
                         ariaLabel={`Toggle ${item.text}`}
-                        onToggle={() => dispatch({ type: 'TOGGLE_TASK', id: item.id })}
+                        onToggle={() => {
+                          notifyTaskToggleFeedback(item);
+                          dispatch({ type: 'TOGGLE_TASK', id: item.id });
+                        }}
                       />
                       <span
                         className={cn(
@@ -1294,6 +1478,11 @@ export const TodayView: React.FC = () => {
                       >
                         {item.text}
                       </span>
+                      {!item.done && item.rolledOverFromDate === yesterdayKey && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[10px] font-mono shrink-0">
+                          From Yesterday
+                        </span>
+                      )}
                       {!item.done && (
                         <button
                           type="button"
@@ -1340,6 +1529,7 @@ export const TodayView: React.FC = () => {
                         onDragEnd={(_, info) => {
                           if (info.offset.x > 58) {
                             soundEffects.playTaskComplete();
+                            notifyTaskToggleFeedback(item);
                             dispatch({ type: 'TOGGLE_TASK', id: item.id });
                           } else if (info.offset.x < -58) {
                             soundEffects.playSoftClick();
@@ -1637,7 +1827,10 @@ export const TodayView: React.FC = () => {
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => dispatch({ type: 'TOGGLE_TASK', id: t.id })}
+                        onClick={() => {
+                          notifyTaskToggleFeedback(t);
+                          dispatch({ type: 'TOGGLE_TASK', id: t.id });
+                        }}
                         className="px-2.5 py-1 rounded-lg bg-[#22C55E]/15 text-[#22C55E] text-[11px] font-medium"
                       >
                         Complete

@@ -1,10 +1,29 @@
 import React, { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { AlertTriangle, Check, ChevronDown, ChevronRight, Plus, Trash2, X, Zap } from 'lucide-react';
-import { LIFE_WHEEL_PILLARS } from '../../types/lifeos';
+import {
+  AlertTriangle,
+  Award,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Plus,
+  Sparkles,
+  Target,
+  Trash2,
+  X,
+  Zap,
+} from 'lucide-react';
+import {
+  CATEGORY_LABELS,
+  LIFE_WHEEL_PILLARS,
+  type LifeWheelPillar,
+  type TaskCategory,
+} from '../../types/lifeos';
 import { useLifeOS } from '../../store/LifeOSContext';
 import { RollingNumber } from '../RollingNumber';
 import { soundEffects } from '../../utils/soundEffects';
+import { getLocalDateKey } from '../../utils/dailyRollover';
+import { computeGoalProgress, computePillarMomentum } from '../../utils/progressionEngine';
 import { cn } from '../../lib/utils';
 
 const PIXEL_CLASSES = [
@@ -22,6 +41,27 @@ export const Year2027View: React.FC = () => {
   const [newActionText, setNewActionText] = useState<Record<string, string>>({});
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
   const [hoveredPixelIdx, setHoveredPixelIdx] = useState<number | null>(null);
+  const [newGoalTitle, setNewGoalTitle] = useState('');
+  const [newGoalPillar, setNewGoalPillar] = useState<LifeWheelPillar>('Growth');
+  const [newGoalMetric, setNewGoalMetric] = useState('');
+  const [newSkillName, setNewSkillName] = useState('');
+  const [newSkillCat, setNewSkillCat] = useState<TaskCategory>('deep');
+  const [newSkillGoalId, setNewSkillGoalId] = useState('');
+
+  const todayKey = getLocalDateKey();
+  const pillarMomentum = useMemo(() => computePillarMomentum(state, todayKey), [state, todayKey]);
+  const pixelAutoLevels = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const [dateKey, log] of Object.entries(state.dailyLogs ?? {})) {
+      let score = 0;
+      if ((log.taskCompletionPct ?? 0) >= 60) score += 2;
+      else if ((log.tasksCompleted ?? 0) > 0) score += 1;
+      if ((log.habitCompletionPct ?? 0) >= 70) score += 1;
+      if (log.waterGoalMet || (log.focusMinutes ?? 0) >= 25) score += 1;
+      map[dateKey] = Math.min(4, score);
+    }
+    return map;
+  }, [state.dailyLogs]);
 
   const values = LIFE_WHEEL_PILLARS.map((p) => state.year2027.wheel[p]);
   const avg = (values.reduce((a, b) => a + b, 0) / values.length).toFixed(1);
@@ -52,7 +92,16 @@ export const Year2027View: React.FC = () => {
   const polyPoints = dataPts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
 
   const start2026 = new Date('2026-01-01T00:00:00');
-  const activePixelDays = state.year2027.pixels.filter((v) => v > 0).length;
+  const effectivePixels = useMemo(
+    () =>
+      state.year2027.pixels.map((lvl, idx) => {
+        const d = new Date(start2026.getTime() + idx * 86400000);
+        const key = getLocalDateKey(d);
+        return Math.max(lvl, pixelAutoLevels[key] ?? 0);
+      }),
+    [state.year2027.pixels, pixelAutoLevels]
+  );
+  const activePixelDays = effectivePixels.filter((v) => v > 0).length;
 
   return (
     <section className="space-y-5">
@@ -91,6 +140,11 @@ export const Year2027View: React.FC = () => {
                     <div className="flex items-center justify-between text-xs mb-1">
                       <span className={cn('font-medium', isLowest ? 'text-amber-300' : 'text-white')}>
                         {pillar}
+                        {pillarMomentum[pillar] > 0 && (
+                          <span className="ml-1.5 px-1.5 py-0.5 rounded bg-[#22C55E]/15 text-[#22C55E] font-mono text-[10px]">
+                            +{pillarMomentum[pillar]}% 7d
+                          </span>
+                        )}
                       </span>
                       <span
                         className={cn(
@@ -444,6 +498,288 @@ export const Year2027View: React.FC = () => {
         </div>
       </div>
 
+      {/* Closed-Loop Yearly Goals + Skill Tree & Habit Behavior */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Yearly Goals with Automatic Linked Progress */}
+        <div className="bento-card p-6 lg:col-span-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Target className="w-4 h-4 text-[#22C55E]" />
+              <div>
+                <h2 className="text-sm font-bold text-white">2027 Goals &amp; Live Velocity</h2>
+                <p className="text-[11px] text-zinc-400">
+                  Progress automatically recalculates from linked tasks, habits, and milestones
+                </p>
+              </div>
+            </div>
+            <span className="text-xs font-mono text-[#22C55E]">
+              {(state.year2027.goals ?? []).length} active
+            </span>
+          </div>
+
+          <div className="space-y-2.5 max-h-[280px] overflow-y-auto pr-1">
+            {(state.year2027.goals ?? []).length === 0 ? (
+              <div className="py-6 text-center text-xs text-zinc-500">
+                Add a 2027 goal below, then link daily tasks and habits to watch progress build live.
+              </div>
+            ) : (
+              (state.year2027.goals ?? []).map((goal) => {
+                const prog = computeGoalProgress(goal, state);
+                return (
+                  <div
+                    key={goal.id}
+                    className="p-3 rounded-xl bg-[#0A0C0B] border border-white/[0.07] space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[10px] font-mono text-zinc-300">
+                            {goal.pillar}
+                          </span>
+                          <span className="text-xs font-semibold text-white truncate">
+                            {goal.title}
+                          </span>
+                        </div>
+                        {goal.targetMetric && (
+                          <div className="text-[11px] text-zinc-400 mt-0.5">{goal.targetMetric}</div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-xs font-mono font-bold text-[#22C55E] tabular-nums">
+                          {prog.pct}%
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => dispatch({ type: 'DELETE_GOAL', id: goal.id })}
+                          aria-label={`Delete goal ${goal.title}`}
+                          className="text-zinc-500 hover:text-rose-400"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#22C55E] transition-[width] duration-300"
+                        style={{ width: `${prog.pct}%` }}
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 text-[10px] font-mono text-zinc-400">
+                      <span>
+                        {prog.linkedTasksDone}/{prog.linkedTasksTotal} linked tasks
+                      </span>
+                      <span>
+                        {prog.linkedHabitsCount} habits ({prog.avgHabitStrength}% strength)
+                      </span>
+                      {prog.linkedMilestonesTotal > 0 && (
+                        <span>
+                          {prog.linkedMilestonesDone}/{prog.linkedMilestonesTotal} milestones
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!newGoalTitle.trim()) return;
+              dispatch({
+                type: 'ADD_GOAL',
+                title: newGoalTitle.trim(),
+                pillar: newGoalPillar,
+                targetMetric: newGoalMetric.trim() || undefined,
+              });
+              setNewGoalTitle('');
+              setNewGoalMetric('');
+            }}
+            className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2 border-t border-white/[0.06]"
+          >
+            <input
+              type="text"
+              value={newGoalTitle}
+              onChange={(e) => setNewGoalTitle(e.target.value)}
+              placeholder="+ New 2027 goal..."
+              className="sm:col-span-5 bg-[#0A0C0B] border border-white/[0.08] rounded-xl px-3 py-1.5 text-base sm:text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#22C55E]/50"
+            />
+            <select
+              value={newGoalPillar}
+              onChange={(e) => setNewGoalPillar(e.target.value as LifeWheelPillar)}
+              aria-label="Goal pillar"
+              className="sm:col-span-3 bg-[#0A0C0B] border border-white/[0.08] rounded-xl px-2 py-1.5 text-base sm:text-xs text-white"
+            >
+              {LIFE_WHEEL_PILLARS.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              value={newGoalMetric}
+              onChange={(e) => setNewGoalMetric(e.target.value)}
+              placeholder="Target metric"
+              className="sm:col-span-2 bg-[#0A0C0B] border border-white/[0.08] rounded-xl px-2.5 py-1.5 text-base sm:text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#22C55E]/50"
+            />
+            <button type="submit" className="sm:col-span-2 app-btn-secondary py-1.5 text-xs">
+              Add Goal
+            </button>
+          </form>
+        </div>
+
+        {/* Skill Tree & Habit Behavior Strength */}
+        <div className="bento-card p-6 lg:col-span-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Award className="w-4 h-4 text-[#22C55E]" />
+              <div>
+                <h2 className="text-sm font-bold text-white">Skill Tree &amp; Habit Behavior</h2>
+                <p className="text-[11px] text-zinc-400">
+                  Idempotent XP &amp; levels driven by real completed tasks, habits, and focus sessions
+                </p>
+              </div>
+            </div>
+            <span className="text-xs font-mono text-zinc-400">
+              {(state.skills ?? []).length} skills
+            </span>
+          </div>
+
+          <div className="space-y-2 max-h-[160px] overflow-y-auto pr-1">
+            {(state.skills ?? []).map((sk) => {
+              const xpPct = Math.min(
+                100,
+                Math.round(((sk.xpInLevel ?? 0) / Math.max(1, sk.targetXpForNextLevel || 100)) * 100)
+              );
+              const linkedGoal = sk.linkedGoalId
+                ? (state.year2027.goals ?? []).find((g) => g.id === sk.linkedGoalId)
+                : undefined;
+              return (
+                <div
+                  key={sk.id}
+                  className="p-2.5 rounded-xl bg-[#0A0C0B] border border-white/[0.06] space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="px-1.5 py-0.5 rounded bg-[#22C55E]/15 border border-[#22C55E]/35 text-[#22C55E] font-mono text-[10px] font-bold shrink-0">
+                        Lv {sk.level}
+                      </span>
+                      <span className="font-medium text-white truncate">{sk.name}</span>
+                      <span className="text-[10px] font-mono text-zinc-500">
+                        {CATEGORY_LABELS[sk.category]}
+                      </span>
+                      {linkedGoal && (
+                        <span className="text-[10px] font-mono text-zinc-400 truncate max-w-[110px]">
+                          → {linkedGoal.title}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0 font-mono text-[10px] text-zinc-300 tabular-nums">
+                      <span>
+                        {sk.xpInLevel ?? 0}/{sk.targetXpForNextLevel} XP ({sk.xp} total)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => dispatch({ type: 'DELETE_SKILL', id: sk.id })}
+                        aria-label={`Delete skill ${sk.name}`}
+                        className="text-zinc-500 hover:text-rose-400"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#22C55E] transition-[width] duration-300"
+                      style={{ width: `${xpPct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!newSkillName.trim()) return;
+              dispatch({
+                type: 'ADD_SKILL',
+                name: newSkillName.trim(),
+                category: newSkillCat,
+                linkedGoalId: newSkillGoalId || undefined,
+              });
+              setNewSkillName('');
+            }}
+            className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1"
+          >
+            <input
+              type="text"
+              value={newSkillName}
+              onChange={(e) => setNewSkillName(e.target.value)}
+              placeholder="+ Add skill..."
+              className="sm:col-span-5 bg-[#0A0C0B] border border-white/[0.08] rounded-xl px-3 py-1.5 text-base sm:text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#22C55E]/50"
+            />
+            <select
+              value={newSkillCat}
+              onChange={(e) => setNewSkillCat(e.target.value as TaskCategory)}
+              aria-label="Skill category"
+              className="sm:col-span-3 bg-[#0A0C0B] border border-white/[0.08] rounded-xl px-2 py-1.5 text-base sm:text-xs text-white"
+            >
+              <option value="deep">Deep Work</option>
+              <option value="health">Health</option>
+              <option value="personal">Personal</option>
+              <option value="admin">Admin</option>
+            </select>
+            <select
+              value={newSkillGoalId}
+              onChange={(e) => setNewSkillGoalId(e.target.value)}
+              aria-label="Link skill to goal"
+              className="sm:col-span-2 bg-[#0A0C0B] border border-white/[0.08] rounded-xl px-2 py-1.5 text-base sm:text-xs text-white"
+            >
+              <option value="">No Goal</option>
+              {(state.year2027.goals ?? []).map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.title}
+                </option>
+              ))}
+            </select>
+            <button type="submit" className="sm:col-span-2 app-btn-secondary py-1.5 text-xs">
+              Add Skill
+            </button>
+          </form>
+
+          {state.today.habits.length > 0 && (
+            <div className="pt-2 border-t border-white/[0.06] space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                <Sparkles className="w-3 h-3 text-[#22C55E]" />
+                <span>21-Day Habit Behavior Strength</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-28 overflow-y-auto pr-1">
+                {state.today.habits.map((h) => {
+                  const strength = Math.round(h.behaviorStrength ?? 0);
+                  return (
+                    <div
+                      key={h.id}
+                      className="px-2.5 py-1.5 rounded-lg bg-[#0A0C0B] border border-white/[0.06] flex items-center justify-between gap-2 text-[11px]"
+                    >
+                      <span className="text-zinc-200 truncate">{h.name}</span>
+                      <span className="font-mono text-[#22C55E] shrink-0 tabular-nums">
+                        {strength}% · {h.currentStreak ?? 0}d
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* Year in Pixels (365-Day Heatmap) */}
       <div className="bento-card p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
@@ -460,7 +796,7 @@ export const Year2027View: React.FC = () => {
                   month: 'short',
                   day: 'numeric',
                 })}{' '}
-                · Level {state.year2027.pixels[hoveredPixelIdx] ?? 0}/4
+                · Level {effectivePixels[hoveredPixelIdx] ?? 0}/4
               </span>
             )}
             <div className="flex items-center gap-1.5">
@@ -474,7 +810,7 @@ export const Year2027View: React.FC = () => {
         </div>
         <div className="overflow-x-auto pb-2" onMouseLeave={() => setHoveredPixelIdx(null)}>
           <div className="grid grid-flow-col grid-rows-7 gap-1 w-max py-1">
-            {state.year2027.pixels.map((lvl, idx) => {
+            {effectivePixels.map((lvl, idx) => {
               const d = new Date(start2026.getTime() + idx * 86400000);
               const dateStr = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
               let dockScale = 1;

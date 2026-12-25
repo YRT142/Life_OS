@@ -2,10 +2,12 @@ import React, { useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  Award,
   BatteryCharging,
   Check,
   Clock,
   Copy,
+  Droplets,
   Flame,
   Sparkles,
   TrendingUp,
@@ -13,6 +15,7 @@ import {
 import { useLifeOS } from '../../store/LifeOSContext';
 import {
   buildWeeklyAuditPrompt,
+  get7DayHydrationSeries,
   getCategoryBreakdown,
   getWeeklyPerformanceReview,
 } from '../../lib/analytics';
@@ -26,6 +29,7 @@ export const AnalyticsView: React.FC = () => {
 
   const review = useMemo(() => getWeeklyPerformanceReview(state), [state]);
   const categories = useMemo(() => getCategoryBreakdown(state), [state]);
+  const hydrationSeries = useMemo(() => get7DayHydrationSeries(state), [state]);
   const maxCatHours = Math.max(1, ...categories.map((c) => c.hours));
 
   const totalTaggedEnergyHours = Math.max(0.1, review.chargingHours + review.drainingHours);
@@ -352,6 +356,99 @@ export const AnalyticsView: React.FC = () => {
               <span>Check-ins logged</span>
             </span>
             <span className="font-mono text-zinc-300">{state.today.checkinHistory.length} days</span>
+          </div>
+        </div>
+
+        {/* 7-Day Real Hydration Trend */}
+        <div className="bento-card p-6 lg:col-span-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Droplets className="w-4 h-4 text-sky-400" />
+              <h2 className="text-sm font-bold text-white">7-Day Hydration Trend</h2>
+            </div>
+            <span className="text-xs font-mono text-zinc-400 tabular-nums">
+              Target{' '}
+              {(state.profile.targets.water || 8) *
+                (state.profile.targets.waterMlPerGlass || 250)}
+              ml/day
+            </span>
+          </div>
+
+          <div className="grid grid-cols-7 gap-2 items-end h-32 pt-2">
+            {hydrationSeries.map((day) => {
+              const barPct = Math.min(
+                100,
+                Math.round((day.waterMl / Math.max(1, day.targetMl)) * 100)
+              );
+              return (
+                <div key={day.date} className="flex flex-col items-center gap-1.5 h-full justify-end">
+                  <span className="text-[9px] font-mono text-zinc-400 tabular-nums">
+                    {day.waterMl > 0 ? `${Math.round(day.waterMl / 100) / 10}L` : '0'}
+                  </span>
+                  <div className="w-full max-w-[28px] h-20 rounded-lg bg-[#0A0C0B] border border-white/[0.06] flex items-end overflow-hidden p-0.5">
+                    <div
+                      className={cn(
+                        'w-full rounded-md transition-[height] duration-300',
+                        day.met
+                          ? 'bg-[#22C55E]'
+                          : day.waterMl > 0
+                            ? 'bg-sky-400/80'
+                            : 'bg-transparent'
+                      )}
+                      style={{ height: `${Math.max(day.waterMl > 0 ? 12 : 0, barPct)}%` }}
+                    />
+                  </div>
+                  <span className="text-[10px] font-mono text-zinc-400">{day.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Skill Tree & Rollover Ledger Snapshot */}
+        <div className="bento-card p-6 lg:col-span-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Award className="w-4 h-4 text-[#22C55E]" />
+              <h2 className="text-sm font-bold text-white">Skill Tree &amp; System Ledger</h2>
+            </div>
+            <span className="text-xs font-mono text-zinc-400">
+              {Object.keys(state.dailyLogs ?? {}).length} days archived
+            </span>
+          </div>
+
+          <div className="space-y-2.5 max-h-36 overflow-y-auto pr-1">
+            {(state.skills ?? []).length === 0 ? (
+              <div className="text-xs text-zinc-500 py-6 text-center">
+                No skills configured yet. Manage your Skill Tree in 2027 Vision.
+              </div>
+            ) : (
+              (state.skills ?? []).map((sk) => {
+                const pct = Math.min(
+                  100,
+                  Math.round(((sk.xpInLevel ?? 0) / Math.max(1, sk.targetXpForNextLevel || 100)) * 100)
+                );
+                return (
+                  <div key={sk.id} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-zinc-200 font-medium">
+                        {sk.name}{' '}
+                        <span className="text-[10px] font-mono text-[#22C55E]">Lv {sk.level}</span>
+                      </span>
+                      <span className="text-[11px] font-mono text-zinc-400 tabular-nums">
+                        {sk.xpInLevel ?? 0}/{sk.targetXpForNextLevel} XP · {sk.xp} total
+                      </span>
+                    </div>
+                    <div className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#22C55E]"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </div>
         </div>
       </div>
