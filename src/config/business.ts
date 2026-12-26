@@ -11,7 +11,7 @@ export const BUSINESS_CONFIG = {
   supportPhone: '7878476254',
   // TODO: Replace with your operational address (City, State, Pincode, India)
   operationalAddress: '[YOUR CITY, STATE, PINCODE, INDIA]',
-  priceInr: Number.isFinite(parsedPrice) && parsedPrice > 0 ? Math.round(parsedPrice) : 299,
+  priceInr: Number.isFinite(parsedPrice) && parsedPrice > 0 ? Math.round(parsedPrice) : 1,
   originalPriceInr:
     Number.isFinite(parsedOriginal) && parsedOriginal > 0 ? Math.round(parsedOriginal) : 999,
   pricePaise:
