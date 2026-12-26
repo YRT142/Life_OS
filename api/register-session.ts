@@ -2,7 +2,7 @@ import {
   findActiveLicenseForUser,
   getAuthenticatedUser,
   getSupabaseAdmin,
-} from './_lib/supabaseAdmin';
+} from './_lib/supabaseAdmin.js';
 
 declare const process: {
   env: Record<string, string | undefined>;
@@ -40,9 +40,13 @@ export default async function handler(req: VercelReq, res: VercelRes): Promise<v
     return;
   }
 
-  const admin = getSupabaseAdmin();
-  if (!admin) {
-    res.status(503).json({ error: 'Supabase Admin not configured.' });
+  let admin;
+  try {
+    admin = getSupabaseAdmin();
+  } catch (err) {
+    res.status(503).json({
+      error: err instanceof Error ? err.message : 'Supabase Admin not configured.',
+    });
     return;
   }
 

@@ -2,16 +2,16 @@ import {
   findActiveLicenseForUser,
   getAuthenticatedUser,
   getSupabaseAdmin,
-} from './_lib/supabaseAdmin';
-import { normalizeBlueprintObject } from '../src/types/blueprint';
-import type {
-  CopilotContextPayload,
-  CopilotHistoryTurn,
-  CopilotRequestBody,
-  CopilotResponse,
-  CopilotTask,
-  CopilotTimeBlock,
-} from '../src/types/copilot';
+} from './_lib/supabaseAdmin.js';
+import {
+  normalizeBlueprintObject,
+  type CopilotContextPayload,
+  type CopilotHistoryTurn,
+  type CopilotRequestBody,
+  type CopilotResponse,
+  type CopilotTask,
+  type CopilotTimeBlock,
+} from './_lib/blueprint.js';
 
 declare const process: {
   env: Record<string, string | undefined>;
@@ -590,9 +590,13 @@ export default async function handler(req: VercelReq, res: VercelRes): Promise<v
   }
 
   // Enforce Paid-Only Access on AI Co-Pilot
-  const admin = getSupabaseAdmin();
-  if (!admin) {
-    res.status(503).json({ error: 'Server auth verification is not configured.' });
+  let admin;
+  try {
+    admin = getSupabaseAdmin();
+  } catch (err) {
+    res.status(503).json({
+      error: err instanceof Error ? err.message : 'Server auth verification is not configured.',
+    });
     return;
   }
 

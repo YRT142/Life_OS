@@ -1,4 +1,4 @@
-import { getAuthenticatedUser, getSupabaseAdmin } from './_lib/supabaseAdmin';
+import { getAuthenticatedUser, getSupabaseAdmin } from './_lib/supabaseAdmin.js';
 
 interface VercelReq {
   method?: string;
@@ -19,9 +19,13 @@ export default async function handler(req: VercelReq, res: VercelRes): Promise<v
     return;
   }
 
-  const admin = getSupabaseAdmin();
-  if (!admin) {
-    res.status(503).json({ error: 'Supabase Admin is not configured on the server.' });
+  let admin;
+  try {
+    admin = getSupabaseAdmin();
+  } catch (err) {
+    res.status(503).json({
+      error: err instanceof Error ? err.message : 'Supabase Admin is not configured on the server.',
+    });
     return;
   }
 

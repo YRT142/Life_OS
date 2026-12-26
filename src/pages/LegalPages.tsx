@@ -199,14 +199,6 @@ export const LegalPages: React.FC<LegalPagesProps> = ({ path, onBuyClick }) => {
               </div>
               <div className="py-4 grid grid-cols-1 sm:grid-cols-3 gap-2" style={{ borderColor: 'var(--color-rule)' }}>
                 <dt className="font-medium" style={{ color: 'var(--color-muted)' }}>
-                  Phone
-                </dt>
-                <dd className="sm:col-span-2 font-mono" style={{ color: 'var(--color-ink)' }}>
-                  {BUSINESS_CONFIG.supportPhone}
-                </dd>
-              </div>
-              <div className="py-4 grid grid-cols-1 sm:grid-cols-3 gap-2" style={{ borderColor: 'var(--color-rule)' }}>
-                <dt className="font-medium" style={{ color: 'var(--color-muted)' }}>
                   Legal entity
                 </dt>
                 <dd className="sm:col-span-2" style={{ color: 'var(--color-ink)' }}>

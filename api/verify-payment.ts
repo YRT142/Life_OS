@@ -1,5 +1,5 @@
-import { computeHmacSha256Hex, safeEqualHex } from './_lib/crypto';
-import { getSupabaseAdmin } from './_lib/supabaseAdmin';
+import { computeHmacSha256Hex, safeEqualHex } from './_lib/crypto.js';
+import { findUserIdByEmail, getSupabaseAdmin } from './_lib/supabaseAdmin.js';
 
 declare const process: {
   env: Record<string, string | undefined>;
@@ -24,9 +24,20 @@ export default async function handler(req: VercelReq, res: VercelRes): Promise<v
   }
 
   const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
-  const admin = getSupabaseAdmin();
-  if (!keySecret || !admin) {
-    res.status(503).json({ error: 'Payment verification server configuration incomplete.' });
+  if (!keySecret) {
+    res.status(503).json({
+      error: 'RAZORPAY_KEY_SECRET is not configured in Vercel Environment Variables.',
+    });
+    return;
+  }
+
+  let admin;
+  try {
+    admin = getSupabaseAdmin();
+  } catch (err) {
+    res.status(503).json({
+      error: err instanceof Error ? err.message : 'Supabase Admin configuration incomplete.',
+    });
     return;
   }
 
@@ -57,21 +68,27 @@ export default async function handler(req: VercelReq, res: VercelRes): Promise<v
     return;
   }
 
-  const rawPrice = Number(process.env.LIFEOS_PRICE_PAISE ?? '29900');
-  const amountPaise = Number.isFinite(rawPrice) ? Math.round(rawPrice) : 29900;
+  const rawPrice = Number(process.env.LIFEOS_PRICE_PAISE ?? '100');
+  const amountPaise = Number.isFinite(rawPrice) ? Math.round(rawPrice) : 100;
+  const normalizedEmail = email.trim().toLowerCase();
+  const existingUserId = await findUserIdByEmail(admin, normalizedEmail);
 
-  const { error } = await admin.from('paid_licenses').upsert(
-    {
-      email,
-      plan: 'lifetime',
-      status: 'active',
-      payment_provider: 'razorpay',
-      payment_id: paymentId,
-      order_id: orderId,
-      amount_paise: amountPaise,
-    },
-    { onConflict: 'email' }
-  );
+  const licenseRecord: Record<string, unknown> = {
+    email: normalizedEmail,
+    plan: 'lifetime',
+    status: 'active',
+    payment_provider: 'razorpay',
+    payment_id: paymentId,
+    order_id: orderId,
+    amount_paise: amountPaise,
+  };
+  if (existingUserId) {
+    licenseRecord.user_id = existingUserId;
+  }
+
+  const { error } = await admin
+    .from('paid_licenses')
+    .upsert(licenseRecord, { onConflict: 'email' });
 
   if (error) {
     res.status(500).json({ error: `Failed to activate license: ${error.message}` });
@@ -80,7 +97,7 @@ export default async function handler(req: VercelReq, res: VercelRes): Promise<v
 
   res.status(200).json({
     verified: true,
-    email,
+    email: normalizedEmail,
     plan: 'lifetime',
     orderId,
     paymentId,

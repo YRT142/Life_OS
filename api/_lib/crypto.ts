@@ -6,7 +6,12 @@ export async function computeHmacSha256Hex(secret: string, message: string | Uin
   const keyData = enc.encode(secret);
   const msgData = typeof message === 'string' ? enc.encode(message) : message;
 
-  const key = await crypto.subtle.importKey(
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) {
+    throw new Error('Web Crypto SubtleCrypto is unavailable in this runtime.');
+  }
+
+  const key = await subtle.importKey(
     'raw',
     keyData,
     { name: 'HMAC', hash: 'SHA-256' },
@@ -17,7 +22,7 @@ export async function computeHmacSha256Hex(secret: string, message: string | Uin
   const safeMsg = new Uint8Array(msgData.byteLength);
   safeMsg.set(msgData);
 
-  const sigBuf = await crypto.subtle.sign('HMAC', key, safeMsg);
+  const sigBuf = await subtle.sign('HMAC', key, safeMsg);
   const bytes = new Uint8Array(sigBuf);
   let hex = '';
   for (let i = 0; i < bytes.length; i++) {

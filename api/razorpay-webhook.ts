@@ -1,5 +1,5 @@
-import { computeHmacSha256Hex, safeEqualHex } from './_lib/crypto';
-import { getSupabaseAdmin } from './_lib/supabaseAdmin';
+import { computeHmacSha256Hex, safeEqualHex } from './_lib/crypto.js';
+import { findUserIdByEmail, getSupabaseAdmin } from './_lib/supabaseAdmin.js';
 
 declare const process: {
   env: Record<string, string | undefined>;
@@ -47,9 +47,20 @@ export default async function handler(req: AsyncIterableReq, res: VercelRes): Pr
   }
 
   const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET?.trim();
-  const admin = getSupabaseAdmin();
-  if (!webhookSecret || !admin) {
-    res.status(503).json({ error: 'Webhook secret or Supabase Admin not configured.' });
+  if (!webhookSecret) {
+    res.status(503).json({
+      error: 'RAZORPAY_WEBHOOK_SECRET is not configured in Vercel Environment Variables.',
+    });
+    return;
+  }
+
+  let admin;
+  try {
+    admin = getSupabaseAdmin();
+  } catch (err) {
+    res.status(503).json({
+      error: err instanceof Error ? err.message : 'Supabase Admin configuration incomplete.',
+    });
     return;
   }
 
@@ -126,18 +137,22 @@ export default async function handler(req: AsyncIterableReq, res: VercelRes): Pr
       .toLowerCase();
 
     if (email) {
-      await admin.from('paid_licenses').upsert(
-        {
-          email,
-          plan: 'lifetime',
-          status: 'active',
-          payment_provider: 'razorpay',
-          payment_id: payment?.id ?? null,
-          order_id: payment?.order_id ?? order?.id ?? link?.id ?? null,
-          amount_paise: payment?.amount ?? order?.amount ?? link?.amount ?? null,
-        },
-        { onConflict: 'email' }
-      );
+      const normalizedEmail = email.trim().toLowerCase();
+      const existingUserId = await findUserIdByEmail(admin, normalizedEmail);
+      const licenseRecord: Record<string, unknown> = {
+        email: normalizedEmail,
+        plan: 'lifetime',
+        status: 'active',
+        payment_provider: 'razorpay',
+        payment_id: payment?.id ?? null,
+        order_id: payment?.order_id ?? order?.id ?? link?.id ?? null,
+        amount_paise: payment?.amount ?? order?.amount ?? link?.amount ?? null,
+      };
+      if (existingUserId) {
+        licenseRecord.user_id = existingUserId;
+      }
+
+      await admin.from('paid_licenses').upsert(licenseRecord, { onConflict: 'email' });
     }
   } else if (eventName === 'refund.processed') {
     const paymentId = refund?.payment_id ?? payment?.id;

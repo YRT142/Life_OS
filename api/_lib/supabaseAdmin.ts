@@ -18,10 +18,25 @@ export interface PaidLicenseRow {
   active_session_id: string | null;
 }
 
-export function getSupabaseAdmin(): SupabaseClient | null {
+export function getSupabaseAdmin(): SupabaseClient {
   const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL)?.trim();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!url || !serviceRoleKey) return null;
+
+  if (!url && !serviceRoleKey) {
+    throw new Error(
+      'Supabase Admin configuration error: missing SUPABASE_URL (or VITE_SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY environment variables.'
+    );
+  }
+  if (!url) {
+    throw new Error(
+      'Supabase Admin configuration error: missing SUPABASE_URL (or VITE_SUPABASE_URL) environment variable.'
+    );
+  }
+  if (!serviceRoleKey) {
+    throw new Error(
+      'Supabase Admin configuration error: missing SUPABASE_SERVICE_ROLE_KEY environment variable.'
+    );
+  }
 
   return createClient(url, serviceRoleKey, {
     auth: {
@@ -29,6 +44,37 @@ export function getSupabaseAdmin(): SupabaseClient | null {
       autoRefreshToken: false,
     },
   });
+}
+
+/**
+ * Looks up an existing auth.users row id by normalized email so payments can
+ * immediately link `paid_licenses.user_id` if the customer already signed up.
+ */
+export async function findUserIdByEmail(
+  admin: SupabaseClient,
+  email: string
+): Promise<string | null> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return null;
+
+  try {
+    for (let page = 1; page <= 10; page += 1) {
+      const { data, error } = await admin.auth.admin.listUsers({
+        page,
+        perPage: 200,
+      });
+      if (error || !data?.users?.length) break;
+
+      const match = data.users.find(
+        (u) => (u.email ?? '').trim().toLowerCase() === normalized
+      );
+      if (match?.id) return match.id;
+      if (data.users.length < 200) break;
+    }
+  } catch {
+    // Non-fatal: email matching on sign-in still unlocks the license
+  }
+  return null;
 }
 
 export async function getAuthenticatedUser(

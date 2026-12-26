@@ -54,7 +54,7 @@ export function trackPageView(): void {
   window.fbq?.('track', 'PageView');
 }
 
-export function trackViewContent(valueInr = 299): void {
+export function trackViewContent(valueInr = 1): void {
   if (!initMetaPixel()) return;
   window.fbq?.('track', 'ViewContent', {
     value: valueInr,
@@ -63,7 +63,7 @@ export function trackViewContent(valueInr = 299): void {
   });
 }
 
-export function trackInitiateCheckout(valueInr = 299): void {
+export function trackInitiateCheckout(valueInr = 1): void {
   if (!initMetaPixel()) return;
   window.fbq?.('track', 'InitiateCheckout', {
     value: valueInr,

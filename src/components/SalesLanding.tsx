@@ -2064,7 +2064,6 @@ export const SalesLanding: React.FC = () => {
                 Merchant Support
               </div>
               <div>{BUSINESS_CONFIG.supportEmail}</div>
-              <div>{BUSINESS_CONFIG.supportPhone}</div>
             </div>
           </div>
 
