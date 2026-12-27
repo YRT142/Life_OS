@@ -1,5 +1,16 @@
-const parsedPrice = Number(import.meta.env.VITE_DISPLAY_PRICE_INR ?? '1');
-const parsedOriginal = Number(import.meta.env.VITE_ORIGINAL_PRICE_INR ?? '999');
+const parsedPriceInr = Number(import.meta.env.VITE_DISPLAY_PRICE_INR ?? '199');
+const parsedOriginalInr = Number(import.meta.env.VITE_ORIGINAL_PRICE_INR ?? '999');
+const parsedPriceUsd = Number(import.meta.env.VITE_DISPLAY_PRICE_USD ?? '9.99');
+const parsedOriginalUsd = Number(import.meta.env.VITE_ORIGINAL_PRICE_USD ?? '29');
+
+const resolvedInr =
+  Number.isFinite(parsedPriceInr) && parsedPriceInr > 0 ? parsedPriceInr : 199;
+const resolvedOriginalInr =
+  Number.isFinite(parsedOriginalInr) && parsedOriginalInr > 0 ? parsedOriginalInr : 999;
+const resolvedUsd =
+  Number.isFinite(parsedPriceUsd) && parsedPriceUsd > 0 ? parsedPriceUsd : 9.99;
+const resolvedOriginalUsd =
+  Number.isFinite(parsedOriginalUsd) && parsedOriginalUsd > 0 ? parsedOriginalUsd : 29;
 
 export const BUSINESS_CONFIG = {
   brandName: 'Not Another Planner — Life OS',
@@ -9,10 +20,10 @@ export const BUSINESS_CONFIG = {
   supportEmail: 'YRT142142@GMAIL.COM',
   // TODO: Replace with your operational address (City, State, Pincode, India)
   operationalAddress: '[YOUR CITY, STATE, PINCODE, INDIA]',
-  priceInr: Number.isFinite(parsedPrice) && parsedPrice > 0 ? Math.round(parsedPrice) : 1,
-  originalPriceInr:
-    Number.isFinite(parsedOriginal) && parsedOriginal > 0 ? Math.round(parsedOriginal) : 999,
-  pricePaise:
-    (Number.isFinite(parsedPrice) && parsedPrice > 0 ? Math.round(parsedPrice) : 1) * 100,
+  priceInr: resolvedInr,
+  originalPriceInr: resolvedOriginalInr,
+  priceUsd: resolvedUsd,
+  originalPriceUsd: resolvedOriginalUsd,
+  pricePaise: Math.round(resolvedInr * 100),
   currency: 'INR',
 } as const;

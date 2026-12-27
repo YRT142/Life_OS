@@ -1,6 +1,8 @@
 import React from 'react';
 import { ArrowLeft, Check } from 'lucide-react';
 import { BUSINESS_CONFIG } from '../config/business';
+import { useBillingRegion } from '../context/BillingRegionContext';
+import { BillingRegionSwitcher } from '../components/ui/BillingRegionSwitcher';
 import { ReactiveDotBackground } from '../components/ReactiveDotBackground';
 
 export type LegalPath =
@@ -52,6 +54,7 @@ const ROUTE_LINKS: Array<{ path: LegalPath; label: string }> = [
 ];
 
 export const LegalPages: React.FC<LegalPagesProps> = ({ path, onBuyClick }) => {
+  const { region, priceDisplay, comparePriceDisplay } = useBillingRegion();
   const handleBackHome = () => navigateTo('/');
 
   const renderContent = () => {
@@ -81,17 +84,20 @@ export const LegalPages: React.FC<LegalPagesProps> = ({ path, onBuyClick }) => {
                 borderColor: 'var(--color-rule)',
               }}
             >
-              <div className="md:col-span-5">
-                <div className="flex items-baseline gap-3 mb-2">
+              <div className="md:col-span-5 space-y-4">
+                <BillingRegionSwitcher />
+                <div className="flex items-baseline gap-3">
                   <span className="hm-fig" style={{ fontSize: 'var(--text-section)', color: 'var(--color-ink)' }}>
-                    ₹{BUSINESS_CONFIG.priceInr}
+                    {priceDisplay}
                   </span>
                   <span className="font-mono text-base line-through" style={{ color: 'var(--color-muted)' }}>
-                    ₹{BUSINESS_CONFIG.originalPriceInr}
+                    {comparePriceDisplay}
                   </span>
                 </div>
-                <p className="text-sm mb-6" style={{ color: 'var(--color-muted)' }}>
-                  Inclusive of all features. Billed once in INR via Razorpay.
+                <p className="text-sm" style={{ color: 'var(--color-muted)' }}>
+                  {region === 'IN'
+                    ? 'Inclusive of all features. Billed once in INR via Razorpay.'
+                    : 'Inclusive of all features. Billed once in USD via Global Checkout.'}
                 </p>
                 <button
                   type="button"
@@ -347,8 +353,8 @@ export const LegalPages: React.FC<LegalPagesProps> = ({ path, onBuyClick }) => {
                   How to request a refund
                 </h2>
                 <p>
-                  Send your registered checkout email and Razorpay Payment ID to{' '}
-                  <span className="font-mono">{BUSINESS_CONFIG.supportEmail}</span>. Approved refunds are initiated back to your original payment method via Razorpay within 5 to 7 business days, at which point license access is deactivated.
+                  Send your registered checkout email and Payment ID to{' '}
+                  <span className="font-mono">{BUSINESS_CONFIG.supportEmail}</span>. Approved refunds are initiated back to your original payment method within 5 to 7 business days, at which point license access is deactivated.
                 </p>
               </section>
             </div>
@@ -383,7 +389,7 @@ export const LegalPages: React.FC<LegalPagesProps> = ({ path, onBuyClick }) => {
                   Instant delivery timeline
                 </h2>
                 <p>
-                  Immediately after Razorpay verifies your payment (typically within 1 to 3 seconds), your checkout email is authorized in our license database. Sign in on the main landing page with that same email address to access your workspace right away.
+                  Immediately after payment verification (typically within 1 to 3 seconds), your checkout email is authorized in our license database. Sign in on the main landing page with that same email address to access your workspace right away.
                 </p>
               </section>
               <section className="space-y-2">
@@ -433,7 +439,7 @@ export const LegalPages: React.FC<LegalPagesProps> = ({ path, onBuyClick }) => {
             onClick={() => (onBuyClick ? onBuyClick() : navigateTo('/'))}
             className="midnight-btn-primary h-9 px-4 text-sm cursor-pointer"
           >
-            Get access, ₹{BUSINESS_CONFIG.priceInr}
+            Get access, {priceDisplay}
           </button>
         </div>
 

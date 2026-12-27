@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Mail } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { useSync } from '../../store/SyncContext';
@@ -7,11 +7,16 @@ import { useLifeOS } from '../../store/LifeOSContext';
 interface OnboardingModalProps {
   open: boolean;
   onClose: () => void;
+  prefillEmail?: string;
 }
 
 type AuthMode = 'signin' | 'signup' | 'magic' | 'forgot';
 
-export const OnboardingModal: React.FC<OnboardingModalProps> = ({ open, onClose }) => {
+export const OnboardingModal: React.FC<OnboardingModalProps> = ({
+  open,
+  onClose,
+  prefillEmail,
+}) => {
   const { showToast } = useLifeOS();
   const {
     isConfigured,
@@ -30,6 +35,12 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ open, onClose 
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
+
+  useEffect(() => {
+    if (open && prefillEmail) {
+      setEmail((prev) => (prev.trim() ? prev : prefillEmail));
+    }
+  }, [open, prefillEmail]);
 
   const handleClose = useCallback(() => {
     clearSessionKickedMessage();

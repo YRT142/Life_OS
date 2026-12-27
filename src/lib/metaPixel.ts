@@ -54,32 +54,36 @@ export function trackPageView(): void {
   window.fbq?.('track', 'PageView');
 }
 
-export function trackViewContent(valueInr = 1): void {
+export function trackViewContent(value = 199, currency: 'INR' | 'USD' = 'INR'): void {
   if (!initMetaPixel()) return;
   window.fbq?.('track', 'ViewContent', {
-    value: valueInr,
-    currency: 'INR',
+    value,
+    currency,
     content_name: 'Personal Lifetime License',
   });
 }
 
-export function trackInitiateCheckout(valueInr = 1): void {
+export function trackInitiateCheckout(value = 199, currency: 'INR' | 'USD' = 'INR'): void {
   if (!initMetaPixel()) return;
   window.fbq?.('track', 'InitiateCheckout', {
-    value: valueInr,
-    currency: 'INR',
+    value,
+    currency,
   });
 }
 
-export function trackPurchase(valueInr: number, orderId: string): void {
+export function trackPurchase(
+  value: number,
+  eventId: string,
+  currency: 'INR' | 'USD' = 'INR'
+): void {
   if (!initMetaPixel()) return;
   window.fbq?.(
     'track',
     'Purchase',
     {
-      value: valueInr,
-      currency: 'INR',
+      value,
+      currency,
     },
-    { eventID: orderId }
+    { eventID: eventId }
   );
 }

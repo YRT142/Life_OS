@@ -74,8 +74,12 @@ Follow these steps to give every user their own private, cloud-synced, installab
 2. In **Vercel → Project Settings → Environment Variables**, add:
    - `SUPABASE_SERVICE_ROLE_KEY` = your Supabase `service_role` key
    - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`
-   - `LIFEOS_PRICE_PAISE` = `100` *(₹1)* and `LIFEOS_CURRENCY` = `INR`
-   - `VITE_DISPLAY_PRICE_INR` = `1` and `VITE_ORIGINAL_PRICE_INR` = `999`
+   - `LIFEOS_PRICE_PAISE` = `19900` *(₹199)* and `LIFEOS_CURRENCY` = `INR`
+   - `VITE_DISPLAY_PRICE_INR` = `199` and `VITE_ORIGINAL_PRICE_INR` = `999`
+   - `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_PRODUCT_ID`, `DODO_PAYMENTS_WEBHOOK_KEY`
+   - `DODO_PAYMENTS_ENVIRONMENT` = `live_mode` *(or `test_mode` during sandbox testing)*
+   - `VITE_DISPLAY_PRICE_USD` = `9.99` and `VITE_ORIGINAL_PRICE_USD` = `29`
+   - Add Webhook URL `https://your-domain.vercel.app/api/dodo-webhook` inside Dodo Payments subscribing to `payment.succeeded` and `refund.succeeded`
    - `MAX_CONCURRENT_DEVICES` = `2` *(allows phone + laptop simultaneously)*
    - `VITE_META_PIXEL_ID` = *(optional)* your Meta Ads Pixel ID for `PageView`, `InitiateCheckout`, and deduplicated `Purchase` tracking
 3. Redeploy so the serverless functions pick up all new environment variables.

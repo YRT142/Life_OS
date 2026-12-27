@@ -50,7 +50,7 @@ export async function startRazorpayCheckout(emailInput: string): Promise<Checkou
     return { ok: false, error: 'Please enter a valid email address.' };
   }
 
-  trackInitiateCheckout(BUSINESS_CONFIG.priceInr);
+  trackInitiateCheckout(BUSINESS_CONFIG.priceInr, 'INR');
 
   const loaded = await loadRazorpayScript();
   if (!loaded || !window.Razorpay) {
@@ -120,7 +120,11 @@ export async function startRazorpayCheckout(emailInput: string): Promise<Checkou
             return;
           }
 
-          trackPurchase(Math.round(amountPaise / 100), response.razorpay_order_id);
+          trackPurchase(
+            Number((amountPaise / 100).toFixed(2)),
+            response.razorpay_order_id,
+            'INR'
+          );
           resolve({ ok: true, email, orderId: response.razorpay_order_id });
         } catch {
           resolve({ ok: false, error: 'Network error verifying payment.' });

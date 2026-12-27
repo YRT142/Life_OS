@@ -35,7 +35,9 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { BUSINESS_CONFIG } from '../config/business';
+import { useBillingRegion } from '../context/BillingRegionContext';
 import { startRazorpayCheckout } from '../lib/razorpay';
+import { startDodoCheckout } from '../lib/dodo';
 import { trackPageView, trackViewContent } from '../lib/metaPixel';
 import { useSync } from '../store/SyncContext';
 import { useLifeOS } from '../store/LifeOSContext';
@@ -45,6 +47,7 @@ import { ReactiveDotBackground } from './ReactiveDotBackground';
 import { RollingNumber } from './RollingNumber';
 import { WaterVessel } from './WaterVessel';
 import { TactileCheckbox } from './ui/TactileCheckbox';
+import { BillingRegionSwitcher } from './ui/BillingRegionSwitcher';
 import { ChaosVsClaritySlider } from './ChaosVsClaritySlider';
 import { soundEffects } from '../utils/soundEffects';
 import { cn } from '../lib/utils';
@@ -382,31 +385,36 @@ const INCLUSIONS = [
   'Full JSON export backup & instant PWA installation on mobile',
 ];
 
-const FAQ_ITEMS: Array<{ question: string; answer: string }> = [
-  {
-    question: 'How does my account activate after paying?',
-    answer:
-      'Immediately after Razorpay verifies your payment, your checkout email is authorized in our paid licenses database. Click Sign In using that exact email via Google, password, or Magic Link to enter your personal workspace.',
-  },
-  {
-    question: 'Does this work smoothly on Android and desktop?',
-    answer:
-      'Yes. Life OS runs natively in desktop browsers and installs directly from Chrome on Android as a standalone home-screen app with bottom navigation, touch drag-and-drop, offline persistence, and haptic hydration feedback.',
-  },
-  {
-    question: 'Are there any monthly fees or hidden recurring charges?',
-    answer: `No. Your ₹${BUSINESS_CONFIG.priceInr} payment is a one-time personal lifetime license with zero monthly add-ons or recurring billing.`,
-  },
-  {
-    question: 'Is my personal data isolated and private?',
-    answer:
-      'Yes. Every record saved to your personal account enforces PostgreSQL Row-Level Security locked strictly to your authenticated user ID, so nobody else can view or alter your schedules, tasks, or journal entries.',
-  },
-  {
-    question: 'What if I enter the wrong email or need a refund?',
-    answer: `Contact ${BUSINESS_CONFIG.supportEmail} with your Razorpay Payment ID. Email updates are resolved quickly, and eligible requests within 7 days are refunded to your original payment method in 5–7 business days.`,
-  },
-];
+function getFaqItems(
+  priceDisplay: string,
+  supportEmail: string
+): Array<{ question: string; answer: string }> {
+  return [
+    {
+      question: 'How does my account activate after paying?',
+      answer:
+        'Immediately after checkout verifies your payment, your email is authorized in our paid licenses database. Click Sign In using that exact email via Google, password, or Magic Link to enter your personal workspace.',
+    },
+    {
+      question: 'Does this work smoothly on Android and desktop?',
+      answer:
+        'Yes. Life OS runs natively in desktop browsers and installs directly from Chrome on Android as a standalone home-screen app with bottom navigation, touch drag-and-drop, offline persistence, and haptic hydration feedback.',
+    },
+    {
+      question: 'Are there any monthly fees or hidden recurring charges?',
+      answer: `No. Your ${priceDisplay} payment is a one-time personal lifetime license with zero monthly add-ons or recurring billing.`,
+    },
+    {
+      question: 'Is my personal data isolated and private?',
+      answer:
+        'Yes. Every record saved to your personal account enforces PostgreSQL Row-Level Security locked strictly to your authenticated user ID, so nobody else can view or alter your schedules, tasks, or journal entries.',
+    },
+    {
+      question: 'What if I enter the wrong email or need a refund?',
+      answer: `Contact ${supportEmail} with your Payment ID. Email updates are resolved quickly, and eligible requests within 7 days are refunded to your original payment method in 5–7 business days.`,
+    },
+  ];
+}
 
 const MANIFESTO_TOKENS: Array<{ text: string; emerald?: boolean }> = [
   { text: 'Your' },
@@ -606,7 +614,16 @@ const CascadingLoopRow: React.FC<{ loop: CascadingLoopItem }> = ({ loop }) => {
 export const SalesLanding: React.FC = () => {
   const { setAuthModalOpen } = useSync();
   const { showToast } = useLifeOS();
+  const {
+    region,
+    priceDisplay,
+    comparePriceDisplay,
+    numericPrice,
+    currencyCode,
+    paymentBadgeText,
+  } = useBillingRegion();
   const prefersReducedMotion = useReducedMotion();
+  const faqItems = getFaqItems(priceDisplay, BUSINESS_CONFIG.supportEmail);
 
   // Interactive Showcase Frame State (zero persistence needed)
   const [previewTab, setPreviewTab] = useState<PreviewTabId>('today_water');
@@ -685,14 +702,14 @@ export const SalesLanding: React.FC = () => {
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting) && !viewContentTrackedRef.current) {
           viewContentTrackedRef.current = true;
-          trackViewContent(BUSINESS_CONFIG.priceInr);
+          trackViewContent(numericPrice, currencyCode);
         }
       },
       { threshold: 0.2 }
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [numericPrice, currencyCode]);
 
   useEffect(() => {
     const onScroll = () => setShowStickyMobileCta(window.scrollY > 440);
@@ -732,6 +749,15 @@ export const SalesLanding: React.FC = () => {
     }
 
     setPaying(true);
+    if (region === 'GLOBAL') {
+      const res = await startDodoCheckout(trimmed, numericPrice);
+      if (!res.ok) {
+        setPaying(false);
+        if (res.error) setCheckoutError(res.error);
+      }
+      return;
+    }
+
     const res = await startRazorpayCheckout(trimmed);
     setPaying(false);
 
@@ -1831,27 +1857,33 @@ export const SalesLanding: React.FC = () => {
                 />
 
                 <div className="space-y-7">
-                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/[0.08] pb-6">
-                    <div className="space-y-2">
+                  <div className="flex flex-col gap-4 border-b border-white/[0.08] pb-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="text-xs font-mono uppercase tracking-wider text-[#22C55E]">
                         LAUNCH OFFER — ONE-TIME PAYMENT
                       </div>
-                      <div className="flex items-baseline gap-3">
-                        <span className="text-5xl sm:text-6xl font-bold font-mono text-white tabular-nums">
-                          ₹{BUSINESS_CONFIG.priceInr}
-                        </span>
-                        <span className="text-xl font-mono line-through text-zinc-500">
-                          ₹{BUSINESS_CONFIG.originalPriceInr}
-                        </span>
-                      </div>
-                      <p className="text-xs sm:text-sm text-zinc-400">
-                        Single personal lifetime license. No monthly fees and no recurring billing.
-                      </p>
+                      <BillingRegionSwitcher />
                     </div>
 
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0A0C0B] border border-white/[0.08] text-xs font-mono text-zinc-300 self-start sm:self-end">
-                      <Lock className="w-3.5 h-3.5 text-[#22C55E]" />
-                      <span>Razorpay UPI, GPay &amp; Card</span>
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                      <div className="space-y-2">
+                        <div className="flex items-baseline gap-3">
+                          <span className="text-5xl sm:text-6xl font-bold font-mono text-white tabular-nums">
+                            {priceDisplay}
+                          </span>
+                          <span className="text-xl font-mono line-through text-zinc-500">
+                            {comparePriceDisplay}
+                          </span>
+                        </div>
+                        <p className="text-xs sm:text-sm text-zinc-400">
+                          Single personal lifetime license. No monthly fees and no recurring billing.
+                        </p>
+                      </div>
+
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0A0C0B] border border-white/[0.08] text-xs font-mono text-zinc-300 self-start sm:self-end">
+                        <Lock className="w-3.5 h-3.5 text-[#22C55E]" />
+                        <span>{paymentBadgeText}</span>
+                      </div>
                     </div>
                   </div>
 
@@ -1923,8 +1955,10 @@ export const SalesLanding: React.FC = () => {
                             >
                               <span>
                                 {paying
-                                  ? 'Opening Checkout...'
-                                  : `Get Instant Access — ₹${BUSINESS_CONFIG.priceInr}`}
+                                  ? region === 'GLOBAL'
+                                    ? 'Redirecting to Checkout...'
+                                    : 'Opening Checkout...'
+                                  : `Get Instant Access — ${priceDisplay}`}
                               </span>
                               <ArrowRight className="w-4 h-4" />
                             </button>
@@ -1941,7 +1975,11 @@ export const SalesLanding: React.FC = () => {
                         )}
 
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
-                          <span>Instant activation after UPI / Card payment</span>
+                          <span>
+                            {region === 'GLOBAL'
+                              ? 'Instant activation after Card or Apple Pay checkout'
+                              : 'Instant activation after UPI / Card payment'}
+                          </span>
                           <button
                             type="button"
                             onClick={() => setShowKeyHint((p) => !p)}
@@ -1977,7 +2015,7 @@ export const SalesLanding: React.FC = () => {
                 Frequently Asked Questions
               </h2>
               <div className="border-t border-white/[0.08]">
-                {FAQ_ITEMS.map((item, idx) => {
+                {faqItems.map((item, idx) => {
                   const isOpen = openFaqIndex === idx;
                   return (
                     <div key={item.question} className="border-b border-white/[0.08]">
@@ -2079,7 +2117,7 @@ export const SalesLanding: React.FC = () => {
         <div className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-white/[0.1] bg-[#090B0A]/95 backdrop-blur-md px-4 py-3 pb-safe flex items-center justify-between gap-3">
           <div>
             <div className="font-mono text-sm font-bold text-white">
-              ₹{BUSINESS_CONFIG.priceInr} lifetime
+              {priceDisplay} lifetime
             </div>
             <div className="text-[11px] text-zinc-400">One-time payment</div>
           </div>

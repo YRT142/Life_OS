@@ -2,6 +2,7 @@ import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { LifeOSProvider, useLifeOS } from './store/LifeOSContext';
 import { SyncProvider, useSync } from './store/SyncContext';
+import { BillingRegionProvider } from './context/BillingRegionContext';
 import { Header } from './components/layout/Header';
 import { SidebarRail } from './components/layout/SidebarRail';
 import { MobileNav } from './components/layout/MobileNav';
@@ -18,6 +19,7 @@ import { PasswordRecoveryModal } from './components/auth/PasswordRecoveryModal';
 import { MergeDataModal } from './components/auth/MergeDataModal';
 import { SalesLanding } from './components/SalesLanding';
 import { PaywallGate } from './components/PaywallGate';
+import { DodoSuccessOverlay } from './components/DodoSuccessOverlay';
 import { isLegalPath, LegalPages, navigateTo } from './pages/LegalPages';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { usePWAInstall } from './hooks/usePWAInstall';
@@ -70,6 +72,42 @@ const AppShell: React.FC = () => {
   const [pathname, setPathname] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') || '/' : '/'
   );
+  const [dodoReturn, setDodoReturn] = useState<{ active: boolean; email: string | null }>(() => {
+    if (typeof window === 'undefined') return { active: false, email: null };
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('payment') !== 'dodo_success') return { active: false, email: null };
+    const paramEmail = params.get('email')?.trim().toLowerCase() || null;
+    let storedEmail: string | null = null;
+    try {
+      storedEmail = sessionStorage.getItem('lifeos_dodo_last_email');
+    } catch {
+      storedEmail = null;
+    }
+    return { active: true, email: paramEmail || storedEmail };
+  });
+  const [authPrefillEmail, setAuthPrefillEmail] = useState<string | undefined>(() =>
+    dodoReturn.email ?? undefined
+  );
+
+  // Clean ?payment=dodo_success & ?email=... from URL cleanly after capturing into state
+  useEffect(() => {
+    if (!dodoReturn.active || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('payment') || params.has('email')) {
+      params.delete('payment');
+      params.delete('email');
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+      window.history.replaceState({}, document.title, nextUrl);
+    }
+  }, [dodoReturn.active]);
+
+  // Dismiss Dodo activation overlay once license becomes active
+  useEffect(() => {
+    if (licenseStatus === 'active' && dodoReturn.active) {
+      setDodoReturn({ active: false, email: null });
+    }
+  }, [licenseStatus, dodoReturn.active]);
 
   useEffect(() => {
     const onPop = () => {
@@ -127,12 +165,39 @@ const AppShell: React.FC = () => {
     );
   }
 
+  // 1.5 Post-Dodo return confirmation & auto-poll / sign-in handoff
+  if (dodoReturn.active && licenseStatus !== 'active') {
+    return (
+      <>
+        <DodoSuccessOverlay
+          checkoutEmail={dodoReturn.email}
+          onDismiss={() => setDodoReturn({ active: false, email: null })}
+          onOpenSignIn={(emailHint) => {
+            if (emailHint) setAuthPrefillEmail(emailHint);
+            setAuthModalOpen(true);
+          }}
+        />
+        <OnboardingModal
+          open={authModalOpen}
+          prefillEmail={authPrefillEmail}
+          onClose={closeAuthModal}
+        />
+        <PasswordRecoveryModal />
+        <ToastContainer />
+      </>
+    );
+  }
+
   // 2. Logged-out visitors: ONLY show Sales Landing + Sign In Modal (Zero Guest Mode)
   if (!user) {
     return (
       <>
         <SalesLanding />
-        <OnboardingModal open={authModalOpen} onClose={closeAuthModal} />
+        <OnboardingModal
+          open={authModalOpen}
+          prefillEmail={authPrefillEmail}
+          onClose={closeAuthModal}
+        />
         <PasswordRecoveryModal />
         <ToastContainer />
       </>
@@ -274,11 +339,13 @@ const AppShell: React.FC = () => {
 };
 
 export const App: React.FC = () => (
-  <LifeOSProvider>
-    <SyncProvider>
-      <AppShell />
-    </SyncProvider>
-  </LifeOSProvider>
+  <BillingRegionProvider>
+    <LifeOSProvider>
+      <SyncProvider>
+        <AppShell />
+      </SyncProvider>
+    </LifeOSProvider>
+  </BillingRegionProvider>
 );
 
 export default App;

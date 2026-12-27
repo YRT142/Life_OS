@@ -1,14 +1,18 @@
 import React, { useState } from 'react';
 import { KeyRound, Lock, LogOut, RefreshCw } from 'lucide-react';
 import { BUSINESS_CONFIG } from '../config/business';
+import { useBillingRegion } from '../context/BillingRegionContext';
 import { startRazorpayCheckout } from '../lib/razorpay';
+import { startDodoCheckout } from '../lib/dodo';
 import { useSync } from '../store/SyncContext';
 import { useLifeOS } from '../store/LifeOSContext';
 import { ReactiveDotBackground } from './ReactiveDotBackground';
+import { BillingRegionSwitcher } from './ui/BillingRegionSwitcher';
 
 export const PaywallGate: React.FC = () => {
   const { user, session, signOut, refreshLicense } = useSync();
   const { showToast } = useLifeOS();
+  const { region, priceDisplay, numericPrice, paymentBadgeText } = useBillingRegion();
 
   const [paying, setPaying] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -26,6 +30,15 @@ export const PaywallGate: React.FC = () => {
     }
 
     setPaying(true);
+    if (region === 'GLOBAL') {
+      const res = await startDodoCheckout(userEmail, numericPrice);
+      if (!res.ok) {
+        setPaying(false);
+        if (res.error) setErrorMsg(res.error);
+      }
+      return;
+    }
+
     const res = await startRazorpayCheckout(userEmail);
     setPaying(false);
 
@@ -172,6 +185,11 @@ export const PaywallGate: React.FC = () => {
           </div>
         )}
 
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <BillingRegionSwitcher />
+          <span className="text-[11px] font-mono text-zinc-400">{paymentBadgeText}</span>
+        </div>
+
         <button
           type="button"
           onClick={handleBuy}
@@ -179,8 +197,10 @@ export const PaywallGate: React.FC = () => {
           className="midnight-btn-primary w-full min-h-[48px] px-6 text-sm cursor-pointer disabled:opacity-60"
         >
           {paying
-            ? 'Opening Razorpay checkout...'
-            : `Buy lifetime access for this email, ₹${BUSINESS_CONFIG.priceInr}`}
+            ? region === 'GLOBAL'
+              ? 'Redirecting to checkout...'
+              : 'Opening Razorpay checkout...'
+            : `Buy lifetime access for this email, ${priceDisplay}`}
         </button>
 
         <form
