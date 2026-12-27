@@ -71,6 +71,8 @@ export function trackInitiateCheckout(value = 199, currency: 'INR' | 'USD' = 'IN
   });
 }
 
+const DODO_PURCHASE_DEDUP_KEY = 'lifeos_dodo_purchase_fired';
+
 export function trackPurchase(
   value: number,
   eventId: string,
@@ -86,4 +88,20 @@ export function trackPurchase(
     },
     { eventID: eventId }
   );
+}
+
+export function trackDodoPurchaseOnce(
+  valueUsd: number,
+  dedupSeed?: string | null
+): void {
+  const seed = (dedupSeed ?? '').trim() || 'dodo_global';
+  try {
+    if (sessionStorage.getItem(DODO_PURCHASE_DEDUP_KEY) === seed) {
+      return;
+    }
+    sessionStorage.setItem(DODO_PURCHASE_DEDUP_KEY, seed);
+  } catch {
+    // sessionStorage unavailable; still avoid errors
+  }
+  trackPurchase(valueUsd, `dodo_${seed}`, 'USD');
 }

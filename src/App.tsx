@@ -20,6 +20,8 @@ import { MergeDataModal } from './components/auth/MergeDataModal';
 import { SalesLanding } from './components/SalesLanding';
 import { PaywallGate } from './components/PaywallGate';
 import { DodoSuccessOverlay } from './components/DodoSuccessOverlay';
+import { useBillingRegion } from './context/BillingRegionContext';
+import { trackDodoPurchaseOnce } from './lib/metaPixel';
 import { isLegalPath, LegalPages, navigateTo } from './pages/LegalPages';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { usePWAInstall } from './hooks/usePWAInstall';
@@ -63,6 +65,7 @@ const AppShell: React.FC = () => {
     passwordRecoveryOpen,
   } = useSync();
   const { canInstall, bannerDismissed, promptInstall, dismissBanner } = usePWAInstall();
+  const { usdPrice } = useBillingRegion();
 
   const prefersReducedMotion = useReducedMotion();
 
@@ -72,42 +75,64 @@ const AppShell: React.FC = () => {
   const [pathname, setPathname] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') || '/' : '/'
   );
-  const [dodoReturn, setDodoReturn] = useState<{ active: boolean; email: string | null }>(() => {
-    if (typeof window === 'undefined') return { active: false, email: null };
+  const [dodoReturn, setDodoReturn] = useState<{
+    active: boolean;
+    email: string | null;
+    status: string | null;
+    paymentId: string | null;
+  }>(() => {
+    if (typeof window === 'undefined') {
+      return { active: false, email: null, status: null, paymentId: null };
+    }
     const params = new URLSearchParams(window.location.search);
-    if (params.get('payment') !== 'dodo_success') return { active: false, email: null };
+    if (params.get('payment') !== 'dodo_success') {
+      return { active: false, email: null, status: null, paymentId: null };
+    }
+    const status = params.get('status')?.trim().toLowerCase() || null;
     const paramEmail = params.get('email')?.trim().toLowerCase() || null;
+    const paymentId = params.get('payment_id')?.trim() || null;
     let storedEmail: string | null = null;
     try {
       storedEmail = sessionStorage.getItem('lifeos_dodo_last_email');
     } catch {
       storedEmail = null;
     }
-    return { active: true, email: paramEmail || storedEmail };
+    return { active: true, email: paramEmail || storedEmail, status, paymentId };
   });
   const [authPrefillEmail, setAuthPrefillEmail] = useState<string | undefined>(() =>
     dodoReturn.email ?? undefined
   );
 
-  // Clean ?payment=dodo_success & ?email=... from URL cleanly after capturing into state
+  // Clean ?payment=dodo_success, &status=..., &email=..., &payment_id=... after capturing into state
   useEffect(() => {
     if (!dodoReturn.active || typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
-    if (params.has('payment') || params.has('email')) {
+    if (
+      params.has('payment') ||
+      params.has('email') ||
+      params.has('status') ||
+      params.has('payment_id')
+    ) {
       params.delete('payment');
       params.delete('email');
+      params.delete('status');
+      params.delete('payment_id');
       const nextSearch = params.toString();
       const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
       window.history.replaceState({}, document.title, nextUrl);
     }
   }, [dodoReturn.active]);
 
-  // Dismiss Dodo activation overlay once license becomes active
+  // Dismiss Dodo activation overlay once license becomes active (and track Purchase if confirmed via active license)
   useEffect(() => {
     if (licenseStatus === 'active' && dodoReturn.active) {
-      setDodoReturn({ active: false, email: null });
+      const st = dodoReturn.status;
+      if (st !== 'failed' && st !== 'cancelled' && st !== 'expired') {
+        trackDodoPurchaseOnce(usdPrice, dodoReturn.paymentId || dodoReturn.email);
+      }
+      setDodoReturn({ active: false, email: null, status: null, paymentId: null });
     }
-  }, [licenseStatus, dodoReturn.active]);
+  }, [licenseStatus, dodoReturn.active, dodoReturn.status, dodoReturn.paymentId, dodoReturn.email, usdPrice]);
 
   useEffect(() => {
     const onPop = () => {
@@ -171,7 +196,15 @@ const AppShell: React.FC = () => {
       <>
         <DodoSuccessOverlay
           checkoutEmail={dodoReturn.email}
-          onDismiss={() => setDodoReturn({ active: false, email: null })}
+          paymentStatus={dodoReturn.status}
+          paymentId={dodoReturn.paymentId}
+          onDismiss={() => setDodoReturn({ active: false, email: null, status: null, paymentId: null })}
+          onReturnToPricing={() => {
+            setDodoReturn({ active: false, email: null, status: null, paymentId: null });
+            window.setTimeout(() => {
+              document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth' });
+            }, 90);
+          }}
           onOpenSignIn={(emailHint) => {
             if (emailHint) setAuthPrefillEmail(emailHint);
             setAuthModalOpen(true);

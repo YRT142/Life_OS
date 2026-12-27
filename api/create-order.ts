@@ -4,6 +4,7 @@ declare const process: {
 
 interface VercelReq {
   method?: string;
+  headers: Record<string, string | string[] | undefined>;
   body?: unknown;
 }
 
@@ -17,6 +18,16 @@ export default async function handler(req: VercelReq, res: VercelRes): Promise<v
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     res.status(405).json({ error: 'Method not allowed' });
+    return;
+  }
+
+  const rawCountry = req.headers['x-vercel-ip-country'];
+  const countryVal = Array.isArray(rawCountry) ? rawCountry[0] : rawCountry;
+  const country = typeof countryVal === 'string' ? countryVal.trim().toUpperCase() : '';
+  if (country && country !== 'IN') {
+    res.status(403).json({
+      error: 'INR checkout is only available in India. Please refresh for global checkout.',
+    });
     return;
   }
 

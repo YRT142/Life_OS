@@ -1,14 +1,13 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { BUSINESS_CONFIG } from '../config/business';
 
 export type BillingRegion = 'IN' | 'GLOBAL';
 export type BillingCurrency = 'INR' | 'USD';
 
-const OVERRIDE_STORAGE_KEY = 'lifeos_billing_region_override';
+const PREVIEW_STORAGE_KEY = 'lifeos_billing_region_preview';
 
 export interface BillingRegionContextValue {
   region: BillingRegion;
-  setRegion: (next: BillingRegion) => void;
   priceDisplay: string;
   comparePriceDisplay: string;
   numericPrice: number;
@@ -18,7 +17,7 @@ export interface BillingRegionContextValue {
   usdPrice: number;
 }
 
-const BillingRegionContext = createContext<BillingRegionContextValue | null>(null);
+const BillingRegionContext = React.createContext<BillingRegionContextValue | null>(null);
 
 function detectTimezoneRegion(): BillingRegion {
   try {
@@ -29,35 +28,41 @@ function detectTimezoneRegion(): BillingRegion {
   }
 }
 
-function resolveInitialRegion(): { region: BillingRegion; hasOverride: boolean } {
+function resolveInitialRegion(): { region: BillingRegion; hasGlobalPreview: boolean } {
   if (typeof window !== 'undefined') {
     try {
-      const param = new URLSearchParams(window.location.search)
-        .get('region')
+      const preview = new URLSearchParams(window.location.search)
+        .get('preview')
         ?.trim()
-        .toUpperCase();
+        .toLowerCase();
 
-      if (param === 'IN' || param === 'GLOBAL') {
-        sessionStorage.setItem(OVERRIDE_STORAGE_KEY, param);
-        return { region: param, hasOverride: true };
+      // One-way developer preview strictly limited to testing GLOBAL ($9.99) checkout; never allows forcing 'IN'
+      if (preview === 'global') {
+        sessionStorage.setItem(PREVIEW_STORAGE_KEY, 'GLOBAL');
+        return { region: 'GLOBAL', hasGlobalPreview: true };
       }
 
-      if (param === 'AUTO' || param === 'RESET') {
-        sessionStorage.removeItem(OVERRIDE_STORAGE_KEY);
+      if (preview === 'reset') {
+        sessionStorage.removeItem(PREVIEW_STORAGE_KEY);
+        sessionStorage.removeItem('lifeos_billing_region_override');
         sessionStorage.removeItem('lifeos_billing_region');
-        return { region: detectTimezoneRegion(), hasOverride: false };
+        return { region: detectTimezoneRegion(), hasGlobalPreview: false };
       }
 
-      const stored = sessionStorage.getItem(OVERRIDE_STORAGE_KEY);
-      if (stored === 'IN' || stored === 'GLOBAL') {
-        return { region: stored, hasOverride: true };
+      const stored = sessionStorage.getItem(PREVIEW_STORAGE_KEY);
+      if (stored === 'GLOBAL') {
+        return { region: 'GLOBAL', hasGlobalPreview: true };
       }
+
+      // Purge any legacy client overrides so 'IN' can never be spoofed via sessionStorage
+      sessionStorage.removeItem('lifeos_billing_region_override');
+      sessionStorage.removeItem('lifeos_billing_region');
     } catch {
-      // sessionStorage or query access unavailable
+      // sessionStorage or URLSearchParams unavailable
     }
   }
 
-  return { region: detectTimezoneRegion(), hasOverride: false };
+  return { region: detectTimezoneRegion(), hasGlobalPreview: false };
 }
 
 let sessionGeoPromise: Promise<BillingRegion | null> | null = null;
@@ -80,20 +85,20 @@ function fetchGeoRegionOnce(): Promise<BillingRegion | null> {
 }
 
 export const BillingRegionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const initialRef = useRef<{ region: BillingRegion; hasOverride: boolean } | null>(null);
+  const initialRef = useRef<{ region: BillingRegion; hasGlobalPreview: boolean } | null>(null);
   if (!initialRef.current) {
     initialRef.current = resolveInitialRegion();
   }
 
   const [region, setRegionState] = useState<BillingRegion>(initialRef.current.region);
-  const manualOverrideRef = useRef<boolean>(initialRef.current.hasOverride);
+  const globalPreviewRef = useRef<boolean>(initialRef.current.hasGlobalPreview);
 
   useEffect(() => {
-    if (manualOverrideRef.current) return;
+    if (globalPreviewRef.current) return;
 
     let active = true;
     void fetchGeoRegionOnce().then((detected) => {
-      if (!active || manualOverrideRef.current) return;
+      if (!active || globalPreviewRef.current) return;
       if (detected === 'IN' || detected === 'GLOBAL') {
         setRegionState(detected);
       }
@@ -102,16 +107,6 @@ export const BillingRegionProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => {
       active = false;
     };
-  }, []);
-
-  const setRegion = useCallback((next: BillingRegion) => {
-    manualOverrideRef.current = true;
-    try {
-      sessionStorage.setItem(OVERRIDE_STORAGE_KEY, next);
-    } catch {
-      // ignore storage failure
-    }
-    setRegionState(next);
   }, []);
 
   const value = useMemo<BillingRegionContextValue>(() => {
@@ -140,7 +135,6 @@ export const BillingRegionProvider: React.FC<{ children: React.ReactNode }> = ({
 
     return {
       region,
-      setRegion,
       priceDisplay: isIndia ? inrDisplay : usdDisplay,
       comparePriceDisplay: isIndia ? inrCompareDisplay : usdCompareDisplay,
       numericPrice: isIndia ? inrPrice : usdPrice,
@@ -151,7 +145,7 @@ export const BillingRegionProvider: React.FC<{ children: React.ReactNode }> = ({
       inrPrice,
       usdPrice,
     };
-  }, [region, setRegion]);
+  }, [region]);
 
   return <BillingRegionContext.Provider value={value}>{children}</BillingRegionContext.Provider>;
 };
