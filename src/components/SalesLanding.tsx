@@ -47,7 +47,6 @@ import { ReactiveDotBackground } from './ReactiveDotBackground';
 import { RollingNumber } from './RollingNumber';
 import { WaterVessel } from './WaterVessel';
 import { TactileCheckbox } from './ui/TactileCheckbox';
-import { BillingRegionSwitcher } from './ui/BillingRegionSwitcher';
 import { ChaosVsClaritySlider } from './ChaosVsClaritySlider';
 import { soundEffects } from '../utils/soundEffects';
 import { cn } from '../lib/utils';
@@ -74,41 +73,44 @@ interface MetricCardItem {
   detail: string;
 }
 
-const METRIC_CARDS: MetricCardItem[] = [
-  {
-    value: '6',
-    countStart: 0,
-    countEnd: 6,
-    title: 'Unified Workspaces',
-    detail: 'Today, Tasks, Week, 2027, Maps, and Analytics',
-  },
-  {
-    value: '18+',
-    countStart: 0,
-    countEnd: 18,
-    suffix: '+',
-    title: 'Proven Frameworks',
-    detail: 'Built directly into daily workflows',
-  },
-  {
-    value: '₹0/mo',
-    countStart: 999,
-    countEnd: 0,
-    prefix: '₹',
-    suffix: '/mo',
-    title: 'Extra App Fees',
-    detail: 'Zero paid third-party add-ons required',
-  },
-  {
-    value: '< 1s',
-    countStart: 2.8,
-    countEnd: 0.9,
-    decimals: 1,
-    suffix: 's',
-    title: 'Instant Launch',
-    detail: 'Installs directly on Android & Desktop',
-  },
-];
+function getMetricCards(region: 'IN' | 'GLOBAL'): MetricCardItem[] {
+  const isIndia = region === 'IN';
+  return [
+    {
+      value: '6',
+      countStart: 0,
+      countEnd: 6,
+      title: 'Unified Workspaces',
+      detail: 'Today, Tasks, Week, 2027, Maps, and Analytics',
+    },
+    {
+      value: '18+',
+      countStart: 0,
+      countEnd: 18,
+      suffix: '+',
+      title: 'Proven Frameworks',
+      detail: 'Built directly into daily workflows',
+    },
+    {
+      value: isIndia ? '₹0/mo' : '$0/mo',
+      countStart: isIndia ? 999 : 29,
+      countEnd: 0,
+      prefix: isIndia ? '₹' : '$',
+      suffix: '/mo',
+      title: 'Extra App Fees',
+      detail: 'Zero paid third-party add-ons required',
+    },
+    {
+      value: '< 1s',
+      countStart: 2.8,
+      countEnd: 0.9,
+      decimals: 1,
+      suffix: 's',
+      title: 'Instant Launch',
+      detail: 'Installs directly on Android & Desktop',
+    },
+  ];
+}
 
 const AGITATION_CARDS = [
   {
@@ -623,6 +625,7 @@ export const SalesLanding: React.FC = () => {
     paymentBadgeText,
   } = useBillingRegion();
   const prefersReducedMotion = useReducedMotion();
+  const metricCards = getMetricCards(region);
   const faqItems = getFaqItems(priceDisplay, BUSINESS_CONFIG.supportEmail);
 
   // Interactive Showcase Frame State (zero persistence needed)
@@ -1547,7 +1550,7 @@ export const SalesLanding: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {METRIC_CARDS.map((card, idx) => (
+              {metricCards.map((card, idx) => (
                 <motion.div
                   key={card.title}
                   initial={prefersReducedMotion ? false : { opacity: 0, y: 28 }}
@@ -1857,33 +1860,27 @@ export const SalesLanding: React.FC = () => {
                 />
 
                 <div className="space-y-7">
-                  <div className="flex flex-col gap-4 border-b border-white/[0.08] pb-6">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/[0.08] pb-6">
+                    <div className="space-y-2">
                       <div className="text-xs font-mono uppercase tracking-wider text-[#22C55E]">
                         LAUNCH OFFER — ONE-TIME PAYMENT
                       </div>
-                      <BillingRegionSwitcher />
+                      <div className="flex items-baseline gap-3">
+                        <span className="text-5xl sm:text-6xl font-bold font-mono text-white tabular-nums">
+                          {priceDisplay}
+                        </span>
+                        <span className="text-xl font-mono line-through text-zinc-500">
+                          {comparePriceDisplay}
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-zinc-400">
+                        Single personal lifetime license. No monthly fees and no recurring billing.
+                      </p>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                      <div className="space-y-2">
-                        <div className="flex items-baseline gap-3">
-                          <span className="text-5xl sm:text-6xl font-bold font-mono text-white tabular-nums">
-                            {priceDisplay}
-                          </span>
-                          <span className="text-xl font-mono line-through text-zinc-500">
-                            {comparePriceDisplay}
-                          </span>
-                        </div>
-                        <p className="text-xs sm:text-sm text-zinc-400">
-                          Single personal lifetime license. No monthly fees and no recurring billing.
-                        </p>
-                      </div>
-
-                      <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0A0C0B] border border-white/[0.08] text-xs font-mono text-zinc-300 self-start sm:self-end">
-                        <Lock className="w-3.5 h-3.5 text-[#22C55E]" />
-                        <span>{paymentBadgeText}</span>
-                      </div>
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0A0C0B] border border-white/[0.08] text-xs font-mono text-zinc-300 self-start sm:self-end">
+                      <Lock className="w-3.5 h-3.5 text-[#22C55E]" />
+                      <span>{paymentBadgeText}</span>
                     </div>
                   </div>
 

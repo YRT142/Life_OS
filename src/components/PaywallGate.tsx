@@ -7,7 +7,6 @@ import { startDodoCheckout } from '../lib/dodo';
 import { useSync } from '../store/SyncContext';
 import { useLifeOS } from '../store/LifeOSContext';
 import { ReactiveDotBackground } from './ReactiveDotBackground';
-import { BillingRegionSwitcher } from './ui/BillingRegionSwitcher';
 
 export const PaywallGate: React.FC = () => {
   const { user, session, signOut, refreshLicense } = useSync();
@@ -185,11 +184,6 @@ export const PaywallGate: React.FC = () => {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <BillingRegionSwitcher />
-          <span className="text-[11px] font-mono text-zinc-400">{paymentBadgeText}</span>
-        </div>
-
         <button
           type="button"
           onClick={handleBuy}
@@ -202,6 +196,10 @@ export const PaywallGate: React.FC = () => {
               : 'Opening Razorpay checkout...'
             : `Buy lifetime access for this email, ${priceDisplay}`}
         </button>
+
+        <div className="text-[11px] font-mono text-center text-zinc-500">
+          {paymentBadgeText}
+        </div>
 
         <form
           onSubmit={handleRedeem}

@@ -2,7 +2,6 @@ import React from 'react';
 import { ArrowLeft, Check } from 'lucide-react';
 import { BUSINESS_CONFIG } from '../config/business';
 import { useBillingRegion } from '../context/BillingRegionContext';
-import { BillingRegionSwitcher } from '../components/ui/BillingRegionSwitcher';
 import { ReactiveDotBackground } from '../components/ReactiveDotBackground';
 
 export type LegalPath =
@@ -85,7 +84,6 @@ export const LegalPages: React.FC<LegalPagesProps> = ({ path, onBuyClick }) => {
               }}
             >
               <div className="md:col-span-5 space-y-4">
-                <BillingRegionSwitcher />
                 <div className="flex items-baseline gap-3">
                   <span className="hm-fig" style={{ fontSize: 'var(--text-section)', color: 'var(--color-ink)' }}>
                     {priceDisplay}
