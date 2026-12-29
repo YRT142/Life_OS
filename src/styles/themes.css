@@ -1,0 +1,495 @@
+/* ============================================================================
+   Not Another Planner — Life OS | Centralized 4-Theme Atmospheric Engine
+   Semantic tokens + backward-compatible aliases for every screen & modal.
+   ============================================================================ */
+
+/* Global smooth theme transitions (disabled under prefers-reduced-motion) */
+html,
+body,
+.app-shell-surface,
+.app-header-surface,
+.app-sidebar-surface,
+.bento-card,
+.obsidian-card,
+.lp-root,
+.lp-glass,
+.lp-nav {
+  transition: background-color 300ms ease, border-color 300ms ease, color 250ms ease;
+}
+
+/* 1. OBSIDIAN EMERALD (Original Life OS Signature) */
+:root,
+:root[data-theme='obsidian-emerald'],
+:root[data-theme='obsidian'] {
+  color-scheme: dark;
+
+  /* Requested Semantic Tokens */
+  --bg-base: #060908;
+  --bg-surface: #0a0f0d;
+  --bg-card: rgba(17, 22, 20, 0.78);
+  --bg-card-hover: rgba(24, 32, 29, 0.88);
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --border-accent: rgba(34, 197, 94, 0.34);
+  --text-primary: #ffffff;
+  --text-secondary: #c9d2ce;
+  --text-muted: #93a19b;
+  --accent-primary: #22c55e;
+  --accent-secondary: #16a34a;
+  --accent-glow: rgba(22, 163, 74, 0.28);
+  --hero-gradient: radial-gradient(ellipse 75% 45% at 50% -10%, rgba(34, 197, 94, 0.14), transparent 70%);
+  --glass-blur: 16px;
+  --accent-ink: #05120a;
+  --accent-soft: rgba(34, 197, 94, 0.14);
+
+  /* Existing App Token Aliases */
+  --bg-landing: var(--bg-base);
+  --bg-well: var(--bg-surface);
+  --color-paper: var(--bg-base);
+  --color-paper-2: var(--bg-card);
+  --color-paper-3: var(--bg-card-hover);
+  --color-ink: var(--text-primary);
+  --color-ink-2: var(--text-secondary);
+  --color-muted: var(--text-muted);
+  --color-rule: var(--border-subtle);
+  --color-rule-2: rgba(255, 255, 255, 0.18);
+  --theme-header-bg: rgba(6, 9, 8, 0.82);
+  --theme-sidebar-bg: rgba(8, 12, 10, 0.9);
+  --theme-glass-bg: rgba(17, 22, 20, 0.84);
+  --theme-glow: var(--accent-glow);
+  --theme-accent-soft: var(--accent-soft);
+  --color-accent: var(--accent-primary);
+  --color-accent-2: var(--accent-secondary);
+  --color-accent-ink: var(--accent-ink);
+  --color-focus: rgba(34, 197, 94, 0.48);
+  --color-emerald-border: var(--border-accent);
+  --color-success: var(--accent-primary);
+  --shadow-card: 0 22px 54px -26px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* 2. MIDNIGHT PLUM (Cozy Dusk & Rose-Gold) */
+:root[data-theme='midnight-plum'],
+:root[data-theme='plum'] {
+  color-scheme: dark;
+
+  --bg-base: #140f17;
+  --bg-surface: #1b1320;
+  --bg-card: rgba(37, 28, 42, 0.72);
+  --bg-card-hover: rgba(48, 36, 54, 0.84);
+  --border-subtle: rgba(232, 165, 184, 0.16);
+  --border-accent: rgba(232, 165, 184, 0.38);
+  --text-primary: #fff8f0;
+  --text-secondary: #e1d1da;
+  --text-muted: #bfafb9;
+  --accent-primary: #e8a5b8;
+  --accent-secondary: #f4c97a;
+  --accent-glow: rgba(232, 165, 184, 0.28);
+  --hero-gradient: radial-gradient(ellipse 75% 48% at 50% -10%, rgba(232, 165, 184, 0.2), rgba(244, 201, 122, 0.08) 45%, transparent 72%);
+  --glass-blur: 16px;
+  --accent-ink: #1a0f18;
+  --accent-soft: rgba(232, 165, 184, 0.15);
+
+  --bg-landing: var(--bg-base);
+  --bg-well: var(--bg-surface);
+  --color-paper: var(--bg-base);
+  --color-paper-2: var(--bg-card);
+  --color-paper-3: var(--bg-card-hover);
+  --color-ink: var(--text-primary);
+  --color-ink-2: var(--text-secondary);
+  --color-muted: var(--text-muted);
+  --color-rule: var(--border-subtle);
+  --color-rule-2: rgba(244, 201, 122, 0.28);
+  --theme-header-bg: rgba(20, 15, 23, 0.82);
+  --theme-sidebar-bg: rgba(22, 16, 26, 0.9);
+  --theme-glass-bg: rgba(37, 28, 42, 0.86);
+  --theme-glow: var(--accent-glow);
+  --theme-accent-soft: var(--accent-soft);
+  --color-accent: var(--accent-primary);
+  --color-accent-2: var(--accent-secondary);
+  --color-accent-ink: var(--accent-ink);
+  --color-focus: rgba(232, 165, 184, 0.5);
+  --color-emerald-border: var(--border-accent);
+  --color-success: var(--accent-primary);
+  --shadow-card: 0 24px 60px -28px rgba(8, 2, 12, 0.78), inset 0 1px 0 rgba(255, 248, 240, 0.07);
+}
+
+/* 3. TWILIGHT GLASS (Deep Indigo Frosted Glass) */
+:root[data-theme='twilight-glass'],
+:root[data-theme='twilight'] {
+  color-scheme: dark;
+
+  --bg-base: #0d111d;
+  --bg-surface: #12182b;
+  --bg-card: rgba(24, 31, 52, 0.72);
+  --bg-card-hover: rgba(31, 41, 68, 0.84);
+  --border-subtle: rgba(147, 197, 253, 0.16);
+  --border-accent: rgba(129, 140, 248, 0.42);
+  --text-primary: #f8fafc;
+  --text-secondary: #cfd9f2;
+  --text-muted: #9aa9ce;
+  --accent-primary: #818cf8;
+  --accent-secondary: #60a5fa;
+  --accent-glow: rgba(96, 165, 250, 0.28);
+  --hero-gradient: radial-gradient(ellipse 75% 48% at 50% -10%, rgba(129, 140, 248, 0.2), rgba(96, 165, 250, 0.1) 45%, transparent 72%);
+  --glass-blur: 16px;
+  --accent-ink: #080c1c;
+  --accent-soft: rgba(129, 140, 248, 0.16);
+
+  --bg-landing: var(--bg-base);
+  --bg-well: var(--bg-surface);
+  --color-paper: var(--bg-base);
+  --color-paper-2: var(--bg-card);
+  --color-paper-3: var(--bg-card-hover);
+  --color-ink: var(--text-primary);
+  --color-ink-2: var(--text-secondary);
+  --color-muted: var(--text-muted);
+  --color-rule: var(--border-subtle);
+  --color-rule-2: rgba(147, 197, 253, 0.28);
+  --theme-header-bg: rgba(13, 17, 29, 0.82);
+  --theme-sidebar-bg: rgba(14, 19, 34, 0.9);
+  --theme-glass-bg: rgba(24, 31, 52, 0.86);
+  --theme-glow: var(--accent-glow);
+  --theme-accent-soft: var(--accent-soft);
+  --color-accent: var(--accent-primary);
+  --color-accent-2: var(--accent-secondary);
+  --color-accent-ink: var(--accent-ink);
+  --color-focus: rgba(129, 140, 248, 0.5);
+  --color-emerald-border: var(--border-accent);
+  --color-success: var(--accent-primary);
+  --shadow-card: 0 24px 60px -28px rgba(3, 6, 18, 0.84), inset 0 1px 0 rgba(248, 250, 252, 0.06);
+}
+
+/* 4. LUMINOUS DAWN (Warm Editorial Light Mode) */
+:root[data-theme='luminous-dawn'],
+:root[data-theme='dawn'] {
+  color-scheme: light;
+
+  --bg-base: #faf6f2;
+  --bg-surface: #f2ebe4;
+  --bg-card: rgba(255, 255, 255, 0.82);
+  --bg-card-hover: rgba(255, 255, 255, 0.95);
+  --border-subtle: rgba(120, 90, 80, 0.14);
+  --border-accent: rgba(90, 143, 118, 0.38);
+  --text-primary: #241b1e;
+  --text-secondary: #4e3f44;
+  --text-muted: #736368;
+  --accent-primary: #5a8f76;
+  --accent-secondary: #c87a8e;
+  --accent-glow: rgba(200, 122, 142, 0.22);
+  --hero-gradient: radial-gradient(ellipse 75% 48% at 50% -10%, rgba(200, 122, 142, 0.18), rgba(90, 143, 118, 0.14) 48%, transparent 74%);
+  --glass-blur: 16px;
+  --accent-ink: #fafdf9;
+  --accent-soft: rgba(90, 143, 118, 0.12);
+
+  --bg-landing: var(--bg-base);
+  --bg-well: var(--bg-surface);
+  --color-paper: var(--bg-base);
+  --color-paper-2: var(--bg-card);
+  --color-paper-3: var(--bg-card-hover);
+  --color-ink: var(--text-primary);
+  --color-ink-2: var(--text-secondary);
+  --color-muted: var(--text-muted);
+  --color-rule: var(--border-subtle);
+  --color-rule-2: rgba(120, 90, 80, 0.24);
+  --theme-header-bg: rgba(250, 246, 242, 0.86);
+  --theme-sidebar-bg: rgba(244, 237, 230, 0.92);
+  --theme-glass-bg: rgba(255, 255, 255, 0.92);
+  --theme-glow: var(--accent-glow);
+  --theme-accent-soft: var(--accent-soft);
+  --color-accent: var(--accent-primary);
+  --color-accent-2: var(--accent-secondary);
+  --color-accent-ink: var(--accent-ink);
+  --color-focus: rgba(90, 143, 118, 0.44);
+  --color-emerald-border: var(--border-accent);
+  --color-success: var(--accent-primary);
+  --shadow-card: 0 16px 38px -22px rgba(72, 48, 38, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+/* Editorial Serif Headings paired with Geometric Sans UI */
+.editorial-serif {
+  font-family: 'Instrument Serif', Georgia, Cambria, 'Times New Roman', serif;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+
+.app-ambient-top {
+  background-image: var(--hero-gradient);
+}
+
+/* Shared Glassmorphic Surface Wrappers */
+.app-shell-surface {
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+}
+
+.app-header-surface {
+  background-color: var(--theme-header-bg);
+  border-color: var(--border-subtle);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+}
+
+.app-sidebar-surface {
+  background-color: var(--theme-sidebar-bg);
+  border-color: var(--border-subtle);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+}
+
+/* Upgrade bento & obsidian cards to serene frosted glass */
+.obsidian-card,
+.bento-card {
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  box-shadow: var(--shadow-card);
+}
+
+.bento-card:hover {
+  border-color: var(--color-rule-2);
+}
+
+/* ============================================================================
+   Semantic Overrides for Legacy Hardcoded Utility Classes Across Inner Views
+   Ensures all 4 themes — especially Luminous Dawn light mode — read cleanly.
+   ============================================================================ */
+:root[data-theme='midnight-plum'] .bg-\[\#090B0A\],
+:root[data-theme='plum'] .bg-\[\#090B0A\],
+:root[data-theme='twilight-glass'] .bg-\[\#090B0A\],
+:root[data-theme='twilight'] .bg-\[\#090B0A\],
+:root[data-theme='luminous-dawn'] .bg-\[\#090B0A\],
+:root[data-theme='dawn'] .bg-\[\#090B0A\],
+:root[data-theme='midnight-plum'] .bg-\[\#070908\],
+:root[data-theme='plum'] .bg-\[\#070908\],
+:root[data-theme='twilight-glass'] .bg-\[\#070908\],
+:root[data-theme='twilight'] .bg-\[\#070908\],
+:root[data-theme='luminous-dawn'] .bg-\[\#070908\],
+:root[data-theme='dawn'] .bg-\[\#070908\],
+:root[data-theme='midnight-plum'] .bg-\[\#090C12\]\/80,
+:root[data-theme='twilight-glass'] .bg-\[\#090C12\]\/80,
+:root[data-theme='luminous-dawn'] .bg-\[\#090C12\]\/80,
+:root[data-theme='midnight-plum'] .bg-\[\#0D111A\],
+:root[data-theme='twilight-glass'] .bg-\[\#0D111A\],
+:root[data-theme='luminous-dawn'] .bg-\[\#0D111A\] {
+  background-color: var(--bg-base) !important;
+}
+
+:root[data-theme='midnight-plum'] .bg-\[\#0A1318\]\/95,
+:root[data-theme='twilight-glass'] .bg-\[\#0A1318\]\/95,
+:root[data-theme='luminous-dawn'] .bg-\[\#0A1318\]\/95 {
+  background-color: var(--theme-header-bg) !important;
+}
+
+:root[data-theme='midnight-plum'] .bg-\[\#0E1110\],
+:root[data-theme='plum'] .bg-\[\#0E1110\],
+:root[data-theme='twilight-glass'] .bg-\[\#0E1110\],
+:root[data-theme='twilight'] .bg-\[\#0E1110\],
+:root[data-theme='luminous-dawn'] .bg-\[\#0E1110\],
+:root[data-theme='dawn'] .bg-\[\#0E1110\],
+:root[data-theme='midnight-plum'] .bg-\[\#0E1110\]\/95,
+:root[data-theme='twilight-glass'] .bg-\[\#0E1110\]\/95,
+:root[data-theme='luminous-dawn'] .bg-\[\#0E1110\]\/95 {
+  background-color: var(--bg-card) !important;
+}
+
+:root[data-theme='midnight-plum'] .bg-\[\#0A0C0B\],
+:root[data-theme='plum'] .bg-\[\#0A0C0B\],
+:root[data-theme='twilight-glass'] .bg-\[\#0A0C0B\],
+:root[data-theme='twilight'] .bg-\[\#0A0C0B\],
+:root[data-theme='luminous-dawn'] .bg-\[\#0A0C0B\],
+:root[data-theme='dawn'] .bg-\[\#0A0C0B\] {
+  background-color: var(--bg-surface) !important;
+}
+
+:root[data-theme='midnight-plum'] .bg-\[\#141816\],
+:root[data-theme='plum'] .bg-\[\#141816\],
+:root[data-theme='twilight-glass'] .bg-\[\#141816\],
+:root[data-theme='twilight'] .bg-\[\#141816\],
+:root[data-theme='luminous-dawn'] .bg-\[\#141816\],
+:root[data-theme='dawn'] .bg-\[\#141816\] {
+  background-color: var(--bg-card-hover) !important;
+}
+
+:root[data-theme='midnight-plum'] .bg-\[\#090B0A\]\/85,
+:root[data-theme='midnight-plum'] .bg-\[\#090B0A\]\/75,
+:root[data-theme='midnight-plum'] .bg-\[\#090B0A\]\/95,
+:root[data-theme='twilight-glass'] .bg-\[\#090B0A\]\/85,
+:root[data-theme='twilight-glass'] .bg-\[\#090B0A\]\/75,
+:root[data-theme='twilight-glass'] .bg-\[\#090B0A\]\/95,
+:root[data-theme='luminous-dawn'] .bg-\[\#090B0A\]\/85,
+:root[data-theme='luminous-dawn'] .bg-\[\#090B0A\]\/75,
+:root[data-theme='luminous-dawn'] .bg-\[\#090B0A\]\/95 {
+  background-color: var(--theme-header-bg) !important;
+}
+
+/* Primary emerald utility mappings for Plum, Twilight, and Dawn */
+:root[data-theme='midnight-plum'] .text-\[\#22C55E\],
+:root[data-theme='plum'] .text-\[\#22C55E\],
+:root[data-theme='twilight-glass'] .text-\[\#22C55E\],
+:root[data-theme='twilight'] .text-\[\#22C55E\],
+:root[data-theme='luminous-dawn'] .text-\[\#22C55E\],
+:root[data-theme='dawn'] .text-\[\#22C55E\] {
+  color: var(--accent-primary) !important;
+}
+
+:root[data-theme='midnight-plum'] .bg-\[\#22C55E\],
+:root[data-theme='plum'] .bg-\[\#22C55E\],
+:root[data-theme='twilight-glass'] .bg-\[\#22C55E\],
+:root[data-theme='twilight'] .bg-\[\#22C55E\],
+:root[data-theme='luminous-dawn'] .bg-\[\#22C55E\],
+:root[data-theme='dawn'] .bg-\[\#22C55E\] {
+  background-color: var(--accent-primary) !important;
+}
+
+:root[data-theme='midnight-plum'] .bg-\[\#22C55E\]\/10,
+:root[data-theme='midnight-plum'] .bg-\[\#22C55E\]\/12,
+:root[data-theme='midnight-plum'] .bg-\[\#22C55E\]\/15,
+:root[data-theme='midnight-plum'] .bg-\[\#22C55E\]\/20,
+:root[data-theme='twilight-glass'] .bg-\[\#22C55E\]\/10,
+:root[data-theme='twilight-glass'] .bg-\[\#22C55E\]\/12,
+:root[data-theme='twilight-glass'] .bg-\[\#22C55E\]\/15,
+:root[data-theme='twilight-glass'] .bg-\[\#22C55E\]\/20,
+:root[data-theme='luminous-dawn'] .bg-\[\#22C55E\]\/10,
+:root[data-theme='luminous-dawn'] .bg-\[\#22C55E\]\/12,
+:root[data-theme='luminous-dawn'] .bg-\[\#22C55E\]\/15,
+:root[data-theme='luminous-dawn'] .bg-\[\#22C55E\]\/20 {
+  background-color: var(--accent-soft) !important;
+}
+
+:root[data-theme='midnight-plum'] .border-\[\#22C55E\]\/30,
+:root[data-theme='midnight-plum'] .border-\[\#22C55E\]\/35,
+:root[data-theme='midnight-plum'] .border-\[\#22C55E\]\/40,
+:root[data-theme='midnight-plum'] .border-\[\#22C55E\]\/45,
+:root[data-theme='midnight-plum'] .border-\[\#22C55E\]\/50,
+:root[data-theme='twilight-glass'] .border-\[\#22C55E\]\/30,
+:root[data-theme='twilight-glass'] .border-\[\#22C55E\]\/35,
+:root[data-theme='twilight-glass'] .border-\[\#22C55E\]\/40,
+:root[data-theme='twilight-glass'] .border-\[\#22C55E\]\/45,
+:root[data-theme='twilight-glass'] .border-\[\#22C55E\]\/50,
+:root[data-theme='luminous-dawn'] .border-\[\#22C55E\]\/30,
+:root[data-theme='luminous-dawn'] .border-\[\#22C55E\]\/35,
+:root[data-theme='luminous-dawn'] .border-\[\#22C55E\]\/40,
+:root[data-theme='luminous-dawn'] .border-\[\#22C55E\]\/45,
+:root[data-theme='luminous-dawn'] .border-\[\#22C55E\]\/50 {
+  border-color: var(--border-accent) !important;
+}
+
+:root[data-theme='midnight-plum'] .text-\[\#05120A\],
+:root[data-theme='plum'] .text-\[\#05120A\],
+:root[data-theme='twilight-glass'] .text-\[\#05120A\],
+:root[data-theme='twilight'] .text-\[\#05120A\],
+:root[data-theme='luminous-dawn'] .text-\[\#05120A\],
+:root[data-theme='dawn'] .text-\[\#05120A\] {
+  color: var(--accent-ink) !important;
+}
+
+:root[data-theme='midnight-plum'] .obsidian-btn-primary,
+:root[data-theme='midnight-plum'] .app-btn-primary,
+:root[data-theme='midnight-plum'] .midnight-btn-primary,
+:root[data-theme='twilight-glass'] .obsidian-btn-primary,
+:root[data-theme='twilight-glass'] .app-btn-primary,
+:root[data-theme='twilight-glass'] .midnight-btn-primary,
+:root[data-theme='luminous-dawn'] .obsidian-btn-primary,
+:root[data-theme='luminous-dawn'] .app-btn-primary,
+:root[data-theme='luminous-dawn'] .midnight-btn-primary {
+  background-color: var(--accent-primary) !important;
+  color: var(--accent-ink) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 10px 24px -10px var(--accent-glow) !important;
+}
+
+/* Luminous Dawn light-mode contrast safety overrides */
+:root[data-theme='luminous-dawn'] .text-white,
+:root[data-theme='dawn'] .text-white {
+  color: var(--text-primary) !important;
+}
+:root[data-theme='luminous-dawn'] .text-zinc-200,
+:root[data-theme='luminous-dawn'] .text-zinc-300,
+:root[data-theme='luminous-dawn'] .text-slate-200,
+:root[data-theme='luminous-dawn'] .text-slate-300,
+:root[data-theme='dawn'] .text-zinc-200,
+:root[data-theme='dawn'] .text-zinc-300 {
+  color: var(--text-secondary) !important;
+}
+:root[data-theme='luminous-dawn'] .text-zinc-400,
+:root[data-theme='luminous-dawn'] .text-zinc-500,
+:root[data-theme='luminous-dawn'] .text-slate-400,
+:root[data-theme='luminous-dawn'] .text-slate-500,
+:root[data-theme='dawn'] .text-zinc-400,
+:root[data-theme='dawn'] .text-zinc-500 {
+  color: var(--text-muted) !important;
+}
+:root[data-theme='luminous-dawn'] .text-emerald-300,
+:root[data-theme='luminous-dawn'] .text-emerald-400 {
+  color: #2f6c51 !important;
+}
+:root[data-theme='luminous-dawn'] .text-sky-200,
+:root[data-theme='luminous-dawn'] .text-sky-300,
+:root[data-theme='luminous-dawn'] .text-sky-400 {
+  color: #0369a1 !important;
+}
+:root[data-theme='luminous-dawn'] .text-blue-300,
+:root[data-theme='luminous-dawn'] .text-blue-400 {
+  color: #1d4ed8 !important;
+}
+:root[data-theme='luminous-dawn'] .text-purple-300,
+:root[data-theme='luminous-dawn'] .text-purple-400 {
+  color: #6d28d9 !important;
+}
+:root[data-theme='luminous-dawn'] .text-amber-200,
+:root[data-theme='luminous-dawn'] .text-amber-300,
+:root[data-theme='luminous-dawn'] .text-amber-400 {
+  color: #92400e !important;
+}
+:root[data-theme='luminous-dawn'] .text-rose-200,
+:root[data-theme='luminous-dawn'] .text-rose-300,
+:root[data-theme='luminous-dawn'] .text-rose-400 {
+  color: #9f1239 !important;
+}
+:root[data-theme='luminous-dawn'] .border-white\/\[0\.05\],
+:root[data-theme='luminous-dawn'] .border-white\/\[0\.06\],
+:root[data-theme='luminous-dawn'] .border-white\/\[0\.07\],
+:root[data-theme='luminous-dawn'] .border-white\/\[0\.08\],
+:root[data-theme='luminous-dawn'] .border-white\/\[0\.09\],
+:root[data-theme='luminous-dawn'] .border-white\/\[0\.1\],
+:root[data-theme='luminous-dawn'] .border-white\/\[0\.12\],
+:root[data-theme='luminous-dawn'] .border-white\/\[0\.15\],
+:root[data-theme='luminous-dawn'] .border-white\/\[0\.18\],
+:root[data-theme='dawn'] .border-white\/\[0\.06\],
+:root[data-theme='dawn'] .border-white\/\[0\.08\],
+:root[data-theme='dawn'] .border-white\/\[0\.1\],
+:root[data-theme='dawn'] .border-white\/\[0\.12\] {
+  border-color: var(--border-subtle) !important;
+}
+:root[data-theme='luminous-dawn'] .bg-white\/\[0\.02\],
+:root[data-theme='luminous-dawn'] .bg-white\/\[0\.03\],
+:root[data-theme='luminous-dawn'] .bg-white\/\[0\.04\],
+:root[data-theme='luminous-dawn'] .bg-white\/\[0\.05\],
+:root[data-theme='luminous-dawn'] .bg-white\/\[0\.06\],
+:root[data-theme='luminous-dawn'] .bg-white\/\[0\.08\],
+:root[data-theme='luminous-dawn'] .bg-white\/\[0\.09\],
+:root[data-theme='dawn'] .bg-white\/\[0\.04\],
+:root[data-theme='dawn'] .bg-white\/\[0\.06\],
+:root[data-theme='dawn'] .bg-white\/\[0\.08\] {
+  background-color: rgba(36, 27, 30, 0.055) !important;
+}
+:root[data-theme='luminous-dawn'] .obsidian-btn-secondary,
+:root[data-theme='luminous-dawn'] .midnight-btn-secondary,
+:root[data-theme='luminous-dawn'] .app-btn-secondary,
+:root[data-theme='dawn'] .app-btn-secondary {
+  background-color: rgba(36, 27, 30, 0.06) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-subtle) !important;
+}
+:root[data-theme='luminous-dawn'] .obsidian-btn-secondary:hover:not(:disabled),
+:root[data-theme='luminous-dawn'] .midnight-btn-secondary:hover:not(:disabled),
+:root[data-theme='luminous-dawn'] .app-btn-secondary:hover:not(:disabled) {
+  background-color: rgba(36, 27, 30, 0.1) !important;
+}
+:root[data-theme='luminous-dawn'] .dot-grid {
+  background-image: radial-gradient(rgba(36, 27, 30, 0.1) 1px, transparent 1px);
+}
+:root[data-theme='luminous-dawn'] .hero-banner-keep-white {
+  color: #ffffff !important;
+}

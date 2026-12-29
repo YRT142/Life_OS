@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Activity,
+  Check,
   CheckSquare,
   ChevronDown,
   ChevronRight,
@@ -9,6 +10,7 @@ import {
   Droplets,
   Flame,
   LogOut,
+  Palette,
   RefreshCw,
   Repeat,
   RotateCcw,
@@ -24,6 +26,9 @@ import { useSync } from '../../store/SyncContext';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { getCategoryBreakdown, getHabitConsistencyPct } from '../../lib/analytics';
 import { getLocalDateKey, shiftDateKey } from '../../utils/dailyRollover';
+import { THEMES } from '../../utils/xpSystem';
+import { soundEffects } from '../../utils/soundEffects';
+import { cn } from '../../lib/utils';
 import { Modal } from '../ui/Modal';
 
 export const MeView: React.FC = () => {
@@ -227,6 +232,61 @@ export const MeView: React.FC = () => {
               })}
             </svg>
           )}
+        </div>
+      </div>
+
+      {/* Appearance & Themes */}
+      <div className="bento-card p-6 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <Palette className="w-4 h-4 text-[#22C55E]" />
+              <span>Appearance &amp; Themes</span>
+            </h2>
+            <p className="text-xs text-muted mt-0.5">
+              Switch atmospheric palettes instantly across every workspace and modal
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {THEMES.map((t) => {
+            const selected = (state.profile.theme ?? 'obsidian') === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  soundEffects.playSoftClick();
+                  dispatch({ type: 'SET_PROFILE_THEME', theme: t.id });
+                  showToast(`Switched theme to ${t.name}`, 'success');
+                }}
+                className={cn(
+                  'p-3.5 rounded-2xl border text-left transition-all cursor-pointer active:scale-[0.98] flex items-start gap-3',
+                  selected
+                    ? 'bg-[#22C55E]/12 border-[#22C55E]/40'
+                    : 'bg-[#0A0C0B] border-white/[0.08] hover:border-white/[0.18]'
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className="w-7 h-7 rounded-full shrink-0 border mt-0.5"
+                  style={{
+                    background: `linear-gradient(135deg, ${t.previewAccent} 50%, ${t.previewSecondary} 50%)`,
+                    borderColor: selected ? t.previewAccent : 'var(--border-subtle)',
+                  }}
+                />
+                <span className="flex-1 min-w-0">
+                  <span className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-semibold text-white truncate">{t.name}</span>
+                    {selected && <Check className="w-3.5 h-3.5 text-[#22C55E] shrink-0" />}
+                  </span>
+                  <span className="block text-[10px] text-zinc-400 mt-0.5 leading-snug">
+                    {t.subtitle}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 

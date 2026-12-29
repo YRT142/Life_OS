@@ -120,8 +120,8 @@ export const PaywallGate: React.FC = () => {
               <span>License verification</span>
             </div>
             <h1
-              className="hm-display min-w-0 break-words"
-              style={{ fontSize: 'var(--text-section)', color: 'var(--color-ink)' }}
+              className="editorial-serif min-w-0 break-words"
+              style={{ fontSize: 'var(--text-section)', color: 'var(--text-primary)' }}
             >
               Account not activated.
             </h1>

@@ -137,7 +137,7 @@ export const MobileNav: React.FC = () => {
 
       {/* Bottom Navigation Bar */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-md bg-[#090B0A]/95 border-t border-white/[0.08] px-2 pt-1.5 pb-safe"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 app-header-surface border-t px-2 pt-1.5 pb-safe"
         aria-label="Mobile workspace navigation"
       >
         <div className="grid grid-cols-5 gap-1">

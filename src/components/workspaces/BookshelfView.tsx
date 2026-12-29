@@ -137,7 +137,7 @@ export const BookshelfView: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="obsidian-display text-2xl text-white flex items-center gap-2.5">
+          <h1 className="editorial-serif text-3xl sm:text-4xl text-white flex items-center gap-2.5">
             <BookOpen className="w-6 h-6 text-[#22C55E]" />
             <span>Bookshelf</span>
           </h1>

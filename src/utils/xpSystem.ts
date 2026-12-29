@@ -7,50 +7,71 @@ import type {
 } from '../types/lifeos';
 import { getLocalDateKey, shiftDateKey } from './dailyRollover';
 
-export const THEME_STORAGE_KEY = 'nap_lifeos_theme';
+/** Single-line switch to change the default app theme ('obsidian' | 'plum' | 'twilight' | 'dawn') */
+export const DEFAULT_APP_THEME: ThemeId = 'obsidian';
+
+export const THEME_STORAGE_KEY = 'lifeos_theme';
+const LEGACY_THEME_STORAGE_KEY = 'nap_lifeos_theme';
+
+export const CANONICAL_THEME_ATTR: Record<ThemeId, string> = {
+  obsidian: 'obsidian-emerald',
+  plum: 'midnight-plum',
+  twilight: 'twilight-glass',
+  dawn: 'luminous-dawn',
+};
 
 export interface ThemeMeta {
   id: ThemeId;
+  canonicalId: string;
   name: string;
   subtitle: string;
   previewBg: string;
   previewCard: string;
   previewAccent: string;
+  previewSecondary: string;
   isLight?: boolean;
 }
 
 export const THEMES: ThemeMeta[] = [
   {
+    id: 'plum',
+    canonicalId: 'midnight-plum',
+    name: 'Midnight Plum',
+    subtitle: 'Cozy dusk plum & rose-gold glass',
+    previewBg: '#140F17',
+    previewCard: '#251C2A',
+    previewAccent: '#E8A5B8',
+    previewSecondary: '#F4C97A',
+  },
+  {
     id: 'obsidian',
+    canonicalId: 'obsidian-emerald',
     name: 'Obsidian Emerald',
-    subtitle: 'Signature matte obsidian & emerald glow',
+    subtitle: 'Signature obsidian & emerald glow',
     previewBg: '#060908',
     previewCard: '#111614',
     previewAccent: '#22C55E',
-  },
-  {
-    id: 'plum',
-    name: 'Midnight Plum',
-    subtitle: 'Burgundy glass & rose-gold amber',
-    previewBg: '#120710',
-    previewCard: '#220E1C',
-    previewAccent: '#F59E0B',
+    previewSecondary: '#16A34A',
   },
   {
     id: 'twilight',
+    canonicalId: 'twilight-glass',
     name: 'Twilight Glass',
-    subtitle: 'Deep twilight indigo frosted glass',
-    previewBg: '#070B1A',
-    previewCard: '#111831',
+    subtitle: 'Deep indigo frosted glass & sky glow',
+    previewBg: '#0D111D',
+    previewCard: '#181F34',
     previewAccent: '#818CF8',
+    previewSecondary: '#60A5FA',
   },
   {
     id: 'dawn',
+    canonicalId: 'luminous-dawn',
     name: 'Luminous Dawn',
-    subtitle: 'Warm cream light mode & botanical sage',
-    previewBg: '#FBF4EF',
-    previewCard: '#FFFAF6',
-    previewAccent: '#2F7D5B',
+    subtitle: 'Warm ivory light mode & sage-rose',
+    previewBg: '#FAF6F2',
+    previewCard: '#FFFFFF',
+    previewAccent: '#5A8F76',
+    previewSecondary: '#C87A8E',
     isLight: true,
   },
 ];
@@ -318,19 +339,23 @@ export function computeMedals(state: LifeOSState, xp: XpBreakdown): MedalItem[] 
 
 export function getStoredTheme(): ThemeId {
   try {
-    const val = localStorage.getItem(THEME_STORAGE_KEY);
-    if (val === 'obsidian' || val === 'plum' || val === 'twilight' || val === 'dawn') {
-      return val;
-    }
+    const raw =
+      localStorage.getItem(THEME_STORAGE_KEY) ??
+      localStorage.getItem(LEGACY_THEME_STORAGE_KEY);
+    if (raw === 'obsidian' || raw === 'obsidian-emerald') return 'obsidian';
+    if (raw === 'plum' || raw === 'midnight-plum') return 'plum';
+    if (raw === 'twilight' || raw === 'twilight-glass') return 'twilight';
+    if (raw === 'dawn' || raw === 'luminous-dawn') return 'dawn';
   } catch {
     // ignore storage access issues
   }
-  return 'obsidian';
+  return DEFAULT_APP_THEME;
 }
 
 export function applyThemeAttribute(theme: ThemeId): void {
+  const canonical = CANONICAL_THEME_ATTR[theme] ?? CANONICAL_THEME_ATTR[DEFAULT_APP_THEME];
   if (typeof document !== 'undefined') {
-    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.setAttribute('data-theme', canonical);
     if (theme === 'dawn') {
       document.documentElement.classList.remove('dark');
     } else {
@@ -338,7 +363,8 @@ export function applyThemeAttribute(theme: ThemeId): void {
     }
   }
   try {
-    localStorage.setItem(THEME_STORAGE_KEY, theme);
+    localStorage.setItem(THEME_STORAGE_KEY, canonical);
+    localStorage.setItem(LEGACY_THEME_STORAGE_KEY, theme);
   } catch {
     // ignore storage access issues
   }

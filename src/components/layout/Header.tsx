@@ -223,24 +223,23 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
                           setThemeMenuOpen(false);
                         }}
                         className={cn(
-                          'w-full flex items-center gap-2.5 p-2 rounded-xl border text-left transition-colors cursor-pointer',
+                          'w-full flex items-center gap-2.5 p-2 rounded-xl border text-left transition-colors cursor-pointer active:scale-[0.98]',
                           selected
                             ? 'bg-[#22C55E]/12 border-[#22C55E]/35'
                             : 'bg-transparent border-transparent hover:bg-white/[0.05]'
                         )}
                       >
                         <span
-                          className="w-7 h-7 rounded-lg border shrink-0 flex items-center justify-center"
+                          aria-hidden="true"
+                          className="w-6 h-6 rounded-full shrink-0 border"
                           style={{
-                            backgroundColor: t.previewBg,
-                            borderColor: t.previewAccent,
+                            background: `linear-gradient(135deg, ${t.previewAccent} 50%, ${t.previewSecondary} 50%)`,
+                            borderColor: selected ? t.previewAccent : 'var(--border-subtle)',
+                            boxShadow: selected
+                              ? `0 0 0 2px var(--bg-base), 0 0 0 3.5px ${t.previewAccent}`
+                              : 'none',
                           }}
-                        >
-                          <span
-                            className="w-2.5 h-2.5 rounded-full"
-                            style={{ backgroundColor: t.previewAccent }}
-                          />
-                        </span>
+                        />
                         <span className="flex-1 min-w-0">
                           <span className="block text-xs font-semibold text-white truncate">
                             {t.name}

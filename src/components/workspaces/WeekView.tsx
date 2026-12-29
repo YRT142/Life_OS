@@ -185,7 +185,7 @@ export const WeekView: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-xl font-bold text-white tracking-tight">Weekly Time Blocking</h1>
+            <h1 className="editorial-serif text-3xl sm:text-4xl text-white">Weekly Time Blocking</h1>
             {conflictCount > 0 && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-mono">
                 <AlertTriangle className="w-3 h-3" />

@@ -864,13 +864,22 @@ export const TodayView: React.FC = () => {
               {/* Top row: Greeting + 4 Lighting Mode Buttons */}
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-white/75">
+                  <div
+                    className="text-[11px] font-mono uppercase tracking-wider"
+                    style={{ color: 'rgba(255, 255, 255, 0.78)' }}
+                  >
                     {dateFull} · {diffDays === 0 ? 'Welcome to 2027' : `${diffDays}d to 2027`}
                   </div>
-                  <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mt-1">
+                  <h1
+                    className="editorial-serif text-4xl sm:text-5xl tracking-tight mt-1 leading-none"
+                    style={{ color: '#FFFFFF' }}
+                  >
                     {greeting}, {state.profile.name}.
                   </h1>
-                  <p className="text-xs sm:text-sm text-white/80 mt-1 font-mono tabular-nums">
+                  <p
+                    className="text-xs sm:text-sm mt-1.5 font-mono tabular-nums"
+                    style={{ color: 'rgba(255, 255, 255, 0.84)' }}
+                  >
                     {habitsDoneToday} of {state.today.habits.length} habits complete ·{' '}
                     {dateBig} · {nextTask ? `Next: ${nextTask.title}` : 'Open lane ahead'}
                   </p>
@@ -901,11 +910,14 @@ export const TodayView: React.FC = () => {
                           dispatch({ type: 'SET_SKY_MODE', skyMode: mode.id });
                         }}
                         title={mode.label}
+                        style={{
+                          color: active ? '#09090B' : 'rgba(255, 255, 255, 0.82)',
+                        }}
                         className={cn(
-                          'px-2.5 py-1.5 rounded-lg text-[11px] font-mono inline-flex items-center gap-1 transition-colors cursor-pointer',
+                          'px-2.5 py-1.5 rounded-lg text-[11px] font-mono inline-flex items-center gap-1 transition-all active:scale-[0.97] cursor-pointer',
                           active
-                            ? 'bg-white text-zinc-950 font-semibold shadow-sm'
-                            : 'text-white/75 hover:text-white hover:bg-white/10'
+                            ? 'bg-white font-semibold shadow-sm'
+                            : 'hover:bg-white/10'
                         )}
                       >
                         <Icon className="w-3.5 h-3.5" />
@@ -918,7 +930,10 @@ export const TodayView: React.FC = () => {
 
               {/* Day Progress Glowing Bar */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-mono text-white/85">
+                <div
+                  className="flex items-center justify-between text-xs font-mono"
+                  style={{ color: 'rgba(255, 255, 255, 0.88)' }}
+                >
                   <span>Day Progress</span>
                   <span className="font-bold tabular-nums">{rings.pulse}%</span>
                 </div>
@@ -927,8 +942,8 @@ export const TodayView: React.FC = () => {
                     className="h-full rounded-full transition-[width] duration-500"
                     style={{
                       width: `${Math.max(4, rings.pulse)}%`,
-                      background: 'linear-gradient(90deg, var(--color-accent), #a7f3d0)',
-                      boxShadow: '0 0 18px var(--theme-glow)',
+                      background: 'linear-gradient(90deg, var(--accent-primary), var(--accent-secondary))',
+                      boxShadow: '0 0 18px var(--accent-glow)',
                     }}
                   />
                 </div>

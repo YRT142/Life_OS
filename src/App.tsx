@@ -198,7 +198,7 @@ const AppShell: React.FC = () => {
   // 1. Wait for Supabase auth & license verification
   if (!authReady || (user && licenseStatus === 'loading')) {
     return (
-      <div className="min-h-[100dvh] bg-[#090B0A] text-[#FAFAFA] flex flex-col items-center justify-center gap-3">
+      <div className="min-h-[100dvh] app-shell-surface flex flex-col items-center justify-center gap-3">
         <Loader2 className="w-7 h-7 text-[#22C55E] animate-spin" />
         <div className="text-xs font-mono text-zinc-400">Verifying Life OS access...</div>
       </div>
@@ -345,6 +345,10 @@ const AppShell: React.FC = () => {
 
   return (
     <div className="min-h-[100dvh] flex app-shell-surface overflow-x-clip relative">
+      <div
+        aria-hidden="true"
+        className="fixed inset-x-0 top-0 h-[420px] pointer-events-none z-0 app-ambient-top"
+      />
       <ReactiveDotBackground variant="app" />
 
       <SidebarRail

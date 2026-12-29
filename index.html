@@ -39,6 +39,30 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var map = {
+            obsidian: 'obsidian-emerald',
+            'obsidian-emerald': 'obsidian-emerald',
+            plum: 'midnight-plum',
+            'midnight-plum': 'midnight-plum',
+            twilight: 'twilight-glass',
+            'twilight-glass': 'twilight-glass',
+            dawn: 'luminous-dawn',
+            'luminous-dawn': 'luminous-dawn'
+          };
+          var raw = localStorage.getItem('lifeos_theme') || localStorage.getItem('nap_lifeos_theme') || 'obsidian-emerald';
+          var theme = map[raw] || 'obsidian-emerald';
+          document.documentElement.setAttribute('data-theme', theme);
+          if (theme === 'luminous-dawn') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body class="min-h-[100dvh] antialiased">
     <div id="root"></div>

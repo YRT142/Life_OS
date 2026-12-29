@@ -56,7 +56,7 @@ export const AnalyticsView: React.FC = () => {
       {/* Header & Weekly Audit Prompt Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="obsidian-display text-2xl text-white">Weekly Performance Review</h1>
+          <h1 className="editorial-serif text-3xl sm:text-4xl text-white">Weekly Performance Review</h1>
           <p className="text-xs text-zinc-400 mt-0.5">
             Strict real-data rollup computed exclusively from your logged sessions, tasks, and shutdown reflections
           </p>

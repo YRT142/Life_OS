@@ -277,8 +277,16 @@ export const SalesLanding: React.FC = () => {
     restDelta: 0.001,
   });
 
-  // Persist landing theme and bridge to app theme key
+  // Persist landing theme and bridge to app theme key + <html> data-theme
   useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-theme', theme);
+      if (theme === 'luminous-dawn') {
+        document.documentElement.classList.remove('dark');
+      } else {
+        document.documentElement.classList.add('dark');
+      }
+    }
     try {
       window.localStorage.setItem(LANDING_THEME_STORAGE_KEY, theme);
       window.localStorage.setItem(APP_THEME_STORAGE_KEY, APP_THEME_BRIDGE[theme]);

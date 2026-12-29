@@ -199,7 +199,7 @@ export const Year2027View: React.FC = () => {
         <div className="bento-card p-6 lg:col-span-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
             <div>
-              <h1 className="text-lg font-bold text-white">2027 Life Wheel</h1>
+              <h1 className="editorial-serif text-3xl sm:text-4xl text-white">2027 Life Wheel</h1>
               <p className="text-xs text-muted">Rate each pillar from 1–10 to visualize balance</p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -238,7 +238,7 @@ export const Year2027View: React.FC = () => {
                       <span
                         className={cn(
                           'font-mono font-bold tabular-nums',
-                          isLowest ? 'text-amber-400' : 'text-blue-400'
+                          isLowest ? 'text-amber-400' : 'text-[#22C55E]'
                         )}
                       >
                         {val}
@@ -274,8 +274,8 @@ export const Year2027View: React.FC = () => {
               >
                 <defs>
                   <radialGradient id="napRadarFill" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.45" />
-                    <stop offset="100%" stopColor="#60A5FA" stopOpacity="0.16" />
+                    <stop offset="0%" stopColor="var(--accent-primary)" stopOpacity="0.42" />
+                    <stop offset="100%" stopColor="var(--accent-secondary)" stopOpacity="0.14" />
                   </radialGradient>
                 </defs>
                 {[0.25, 0.5, 0.75, 1].map((r) => (
@@ -286,7 +286,7 @@ export const Year2027View: React.FC = () => {
                       return `${x.toFixed(1)},${y.toFixed(1)}`;
                     }).join(' ')}
                     fill="none"
-                    stroke="rgba(255,255,255,0.08)"
+                    stroke="var(--border-subtle)"
                     strokeWidth="1"
                   />
                 ))}
@@ -300,7 +300,7 @@ export const Year2027View: React.FC = () => {
                         y1={cy}
                         x2={x2}
                         y2={y2}
-                        stroke="rgba(255,255,255,0.08)"
+                        stroke="var(--border-subtle)"
                         strokeWidth="1"
                       />
                       <text
@@ -308,7 +308,7 @@ export const Year2027View: React.FC = () => {
                         y={ly}
                         textAnchor="middle"
                         dominantBaseline="middle"
-                        fill={label === lowest.key ? '#FCD34D' : '#94A3B8'}
+                        fill={label === lowest.key ? '#F59E0B' : 'var(--text-muted)'}
                         fontSize="11"
                         fontWeight="600"
                       >
@@ -325,9 +325,9 @@ export const Year2027View: React.FC = () => {
                       : { type: 'spring', stiffness: 220, damping: 24 }
                   }
                   fill="url(#napRadarFill)"
-                  stroke="#60A5FA"
+                  stroke="var(--accent-primary)"
                   strokeWidth="2.2"
-                  style={{ filter: 'drop-shadow(0 0 12px rgba(59,130,246,0.35))' }}
+                  style={{ filter: 'drop-shadow(0 0 12px var(--accent-glow))' }}
                 />
                 {dataPts.map(([x, y], i) => (
                   <motion.circle
@@ -339,8 +339,8 @@ export const Year2027View: React.FC = () => {
                         : { type: 'spring', stiffness: 240, damping: 24 }
                     }
                     r="4.2"
-                    fill={LIFE_WHEEL_PILLARS[i] === lowest.key ? '#FBBF24' : '#60A5FA'}
-                    stroke="var(--color-paper)"
+                    fill={LIFE_WHEEL_PILLARS[i] === lowest.key ? '#F59E0B' : 'var(--accent-primary)'}
+                    stroke="var(--bg-base)"
                     strokeWidth="1.5"
                   />
                 ))}
