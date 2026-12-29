@@ -6,7 +6,113 @@ export type WorkspaceView =
   | 'year2027'
   | 'maps'
   | 'analytics'
+  | 'bookshelf'
+  | 'budget'
+  | 'health'
+  | 'journal'
   | 'me';
+
+export type ThemeId = 'obsidian' | 'plum' | 'twilight' | 'dawn';
+
+export type SkyMode = 'auto' | 'sunrise' | 'daylight' | 'golden' | 'night';
+
+export type TimeOfDaySlot = 'morning' | 'afternoon' | 'evening';
+
+export interface SupplementItem {
+  id: string;
+  name: string;
+  dose: string;
+  takenDates: string[]; // local YYYY-MM-DD
+}
+
+export interface BookItem {
+  id: string;
+  title: string;
+  author: string;
+  totalPages: number;
+  currentPage: number;
+  color: string;
+  status: 'reading' | 'finished' | 'queued';
+  quote: string;
+  notes: string;
+  finishedAt?: string;
+}
+
+export type BudgetCategory = 'Food' | 'Tech' | 'Health' | 'Travel' | 'Learning' | 'Other';
+
+export interface BudgetTransaction {
+  id: string;
+  type: 'income' | 'expense';
+  amount: number;
+  category: BudgetCategory;
+  title: string;
+  date: string; // YYYY-MM-DD
+}
+
+export interface SavingsJar {
+  id: string;
+  name: string;
+  target: number;
+  saved: number;
+  color: string;
+  icon: 'shield' | 'laptop' | 'plane' | 'sparkles' | 'target';
+}
+
+export interface BudgetState {
+  currency: 'INR' | 'USD';
+  monthlyIncome: number;
+  transactions: BudgetTransaction[];
+  jars: SavingsJar[];
+}
+
+export type WorkoutType = 'Gym' | 'Walk' | 'Run' | 'Stretch';
+
+export interface WorkoutSession {
+  id: string;
+  type: WorkoutType;
+  minutes: number;
+  date: string; // YYYY-MM-DD
+  note?: string;
+}
+
+export type MealSlot = 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack';
+
+export interface MealLogEntry {
+  id: string;
+  slot: MealSlot;
+  title: string;
+  energyTag: 'High Energy' | 'Balanced' | 'Heavy' | 'Light';
+  photoDataUrl?: string;
+  date: string; // YYYY-MM-DD
+  time: string;
+}
+
+export interface HealthState {
+  workouts: WorkoutSession[];
+  weeklyTargetMin: number;
+  meals: MealLogEntry[];
+}
+
+export interface DailyJournalEntry {
+  date: string; // YYYY-MM-DD
+  promptAnswer: string;
+  gratitude: [string, string, string];
+  gratitudeChecked: [boolean, boolean, boolean];
+}
+
+export interface MomentCard {
+  id: string;
+  date: string; // YYYY-MM-DD
+  caption: string;
+  photoDataUrl?: string;
+  tint: string;
+  favorite: boolean;
+}
+
+export interface JournalMomentsState {
+  entries: Record<string, DailyJournalEntry>;
+  moments: MomentCard[];
+}
 
 export type TaskCategory = 'deep' | 'health' | 'personal' | 'admin';
 
@@ -58,6 +164,7 @@ export interface TaskItem {
   rolledOverFromDate?: string; // YYYY-MM-DD if carried over from yesterday
   actualMinutes?: number;
   scheduledDate?: string;
+  timeOfDay?: TimeOfDaySlot;
   category: TaskCategory;
   dueDate?: string; // YYYY-MM-DD
   estimateMin?: number;
@@ -284,6 +391,7 @@ export interface LifeOSState {
     name: string;
     targets: ProfileTargets;
     focusMinutes: number;
+    theme?: ThemeId;
   };
   skills: SkillItem[];
   projects: ProjectItem[];
@@ -291,8 +399,16 @@ export interface LifeOSState {
   dailyLogs: Record<string, DailyLogSnapshot>;
   taskCompletionHistory: TaskCompletionEntry[];
   weeklyTemplate?: Record<string, PlanItem[]>;
+  bookshelf?: BookItem[];
+  budget?: BudgetState;
+  health?: HealthState;
+  journalMoments?: JournalMomentsState;
   today: {
     dateKey: string; // YYYY-MM-DD mirror of lastActiveDate
+    skyMode?: SkyMode;
+    energyPct?: number;
+    steps?: number;
+    supplements?: SupplementItem[];
     top3: PriorityItem[];
     plan: PlanItem[];
     water: number;

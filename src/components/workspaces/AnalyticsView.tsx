@@ -10,6 +10,7 @@ import {
   Droplets,
   Flame,
   Sparkles,
+  Sprout,
   TrendingUp,
 } from 'lucide-react';
 import { useLifeOS } from '../../store/LifeOSContext';
@@ -24,7 +25,7 @@ import { SpotlightCard } from '../SpotlightCard';
 import { cn } from '../../lib/utils';
 
 export const AnalyticsView: React.FC = () => {
-  const { state, dispatch, showToast, openCopilotWithPrompt } = useLifeOS();
+  const { state, dispatch, showToast, openCopilotWithPrompt, setGrowthTreeOpen } = useLifeOS();
   const [copiedPrompt, setCopiedPrompt] = useState(false);
 
   const review = useMemo(() => getWeeklyPerformanceReview(state), [state]);
@@ -62,6 +63,15 @@ export const AnalyticsView: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setGrowthTreeOpen(true)}
+            className="app-btn-secondary px-3.5 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Sprout className="w-3.5 h-3.5 text-[#22C55E]" />
+            <span>Open Growth Tree</span>
+          </button>
+
           <button
             type="button"
             onClick={() => void handleCopyAuditPrompt()}

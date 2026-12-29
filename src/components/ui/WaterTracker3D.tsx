@@ -7,9 +7,10 @@ import { formatTimeShort } from '../../lib/utils';
 import { soundEffects } from '../../utils/soundEffects';
 
 export const WaterTracker3D: React.FC = () => {
-  const { state, dispatch, showToast, triggerWaterIsland } = useLifeOS();
+  const { state, dispatch, showToast, triggerWaterIsland, triggerXpPopup } = useLifeOS();
   const goal = Math.max(1, state.profile.targets.water);
   const mlPerGlass = state.profile.targets.waterMlPerGlass || 250;
+  const bottleGlasses = Math.max(1, Math.round(500 / mlPerGlass));
   const current = state.today.water;
   const totalMl = current * mlPerGlass;
   const goalMl = goal * mlPerGlass;
@@ -17,14 +18,17 @@ export const WaterTracker3D: React.FC = () => {
   const [pourNonce, setPourNonce] = useState(0);
   const [showHistory, setShowHistory] = useState(false);
 
-  const handleAdjust = (delta: number) => {
+  const handleAdjust = (delta: number, ev?: React.MouseEvent) => {
     const next = Math.max(0, Math.min(goal + 6, current + delta));
     if (next === current) return;
     dispatch({ type: 'UPDATE_WATER', delta });
     if (delta > 0) {
+      soundEffects.playWaterPour();
       setPourNonce((n) => n + 1);
       triggerWaterIsland(delta * mlPerGlass, next * mlPerGlass, goalMl);
+      triggerXpPopup(`+${delta * 5} XP`, ev?.clientX, ev?.clientY);
       if (current < goal && next >= goal) {
+        soundEffects.playSuccessChord();
         showToast('Hydration goal reached! Streak updated.', 'success');
       }
     }
@@ -82,50 +86,65 @@ export const WaterTracker3D: React.FC = () => {
       </div>
 
       {/* Thumb-friendly Action Buttons */}
-      <div className="flex items-center gap-2 w-full relative z-10">
-        <button
-          type="button"
-          onClick={() => handleAdjust(-1)}
-          aria-label="Remove one glass of water"
-          className="min-w-[44px] min-h-[44px] px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-white flex items-center justify-center transition-colors cursor-pointer"
-        >
-          <Minus className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => handleAdjust(1)}
-          aria-label="Add one glass of water"
-          className="min-h-[44px] flex-1 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-200 font-mono text-xs sm:text-sm font-bold flex items-center justify-center gap-1 transition-colors active:scale-[0.98] cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>+{mlPerGlass}ml</span>
-        </button>
-        <button
-          type="button"
-          onClick={handleUndo}
-          disabled={state.today.waterHistory.length === 0}
-          title="Undo last log"
-          aria-label="Undo last water log"
-          className="min-w-[44px] min-h-[44px] p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-400 hover:text-white disabled:opacity-35 flex items-center justify-center transition-colors cursor-pointer"
-        >
-          <Undo2 className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            soundEffects.playSoftClick();
-            setShowHistory((v) => !v);
-          }}
-          title="Toggle hydration history"
-          aria-label="Toggle hydration history"
-          className={`min-w-[44px] min-h-[44px] p-2 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
-            showHistory
-              ? 'bg-sky-500/20 border-sky-500/40 text-sky-300'
-              : 'bg-white/[0.04] hover:bg-white/[0.1] border-white/[0.08] text-zinc-400 hover:text-white'
-          }`}
-        >
-          <History className="w-4 h-4" />
-        </button>
+      <div className="flex flex-col gap-2 w-full relative z-10">
+        <div className="flex items-center gap-2 w-full">
+          <button
+            type="button"
+            onClick={(e) => handleAdjust(-1, e)}
+            aria-label="Remove one glass of water"
+            className="min-w-[44px] min-h-[44px] px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-white flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <Minus className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => handleAdjust(1, e)}
+            aria-label="Add one glass of water"
+            className="min-h-[44px] flex-1 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-200 font-mono text-xs font-bold flex items-center justify-center gap-1 transition-colors active:scale-[0.98] cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>+{mlPerGlass}mL</span>
+          </button>
+          <button
+            type="button"
+            onClick={(e) => handleAdjust(bottleGlasses, e)}
+            aria-label="Add 500mL bottle of water"
+            className="min-h-[44px] px-2.5 py-2 rounded-xl bg-sky-400/15 hover:bg-sky-400/25 border border-sky-400/35 text-sky-300 font-mono text-xs font-bold flex items-center justify-center gap-0.5 transition-colors active:scale-[0.98] cursor-pointer whitespace-nowrap"
+          >
+            <Plus className="w-3 h-3" />
+            <span>500mL</span>
+          </button>
+        </div>
+        <div className="flex items-center justify-end gap-1.5">
+          <button
+            type="button"
+            onClick={handleUndo}
+            disabled={state.today.waterHistory.length === 0}
+            title="Undo last log"
+            aria-label="Undo last water log"
+            className="min-h-[34px] px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-400 hover:text-white disabled:opacity-35 inline-flex items-center gap-1 text-[11px] font-mono transition-colors cursor-pointer"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+            <span>Undo</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundEffects.playSoftClick();
+              setShowHistory((v) => !v);
+            }}
+            title="Toggle hydration history"
+            aria-label="Toggle hydration history"
+            className={`min-h-[34px] px-2.5 rounded-lg border inline-flex items-center gap-1 text-[11px] font-mono transition-colors cursor-pointer ${
+              showHistory
+                ? 'bg-sky-500/20 border-sky-500/40 text-sky-300'
+                : 'bg-white/[0.04] hover:bg-white/[0.1] border-white/[0.08] text-zinc-400 hover:text-white'
+            }`}
+          >
+            <History className="w-3.5 h-3.5" />
+            <span>Log</span>
+          </button>
+        </div>
       </div>
 
       {/* Collapsible Timestamped Log */}

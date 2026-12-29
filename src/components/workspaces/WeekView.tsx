@@ -16,6 +16,15 @@ const END_HOUR = 22; // 16 rows (6am..9pm)
 const HOURS = Array.from({ length: END_HOUR - START_HOUR }, (_, i) => i + START_HOUR);
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+const QUICK_CHIPS: { title: string; category: TaskCategory; duration: number; color: string }[] = [
+  { title: 'Deep Work', category: 'deep', duration: 2, color: '#22C55E' },
+  { title: 'Gym', category: 'health', duration: 1, color: '#38BDF8' },
+  { title: 'Study', category: 'deep', duration: 1.5, color: '#818CF8' },
+  { title: 'Meeting', category: 'admin', duration: 1, color: '#F43F5E' },
+  { title: 'Rest', category: 'personal', duration: 1, color: '#F59E0B' },
+  { title: 'Trip', category: 'personal', duration: 3, color: '#A855F7' },
+];
+
 export const WeekView: React.FC = () => {
   const { state, dispatch, showToast, openArchitectTab } = useLifeOS();
 
@@ -130,15 +139,32 @@ export const WeekView: React.FC = () => {
     setDragOverSlot(null);
     try {
       const payload = JSON.parse(e.dataTransfer.getData('text/plain')) as {
-        type: 'block' | 'task';
-        id: string;
+        type: 'block' | 'task' | 'chip';
+        id?: string;
+        title?: string;
+        category?: TaskCategory;
+        duration?: number;
       };
-      if (payload.type === 'block') {
+      if (payload.type === 'block' && payload.id) {
         dispatch({ type: 'UPDATE_BLOCK', id: payload.id, patch: { day, startHour: hour } });
         showToast(`Moved to ${DAY_NAMES[day]} ${formatHourLabel(hour)}`, 'info');
-      } else if (payload.type === 'task') {
+      } else if (payload.type === 'task' && payload.id) {
         dispatch({ type: 'SCHEDULE_TASK_WEEK', taskId: payload.id, day, startHour: hour });
         showToast(`Scheduled on ${DAY_NAMES[day]} ${formatHourLabel(hour)}`, 'success');
+      } else if (payload.type === 'chip' && payload.title && payload.category) {
+        dispatch({
+          type: 'ADD_BLOCK',
+          block: {
+            id: createId('wb'),
+            title: payload.title,
+            day,
+            startHour: hour,
+            duration: payload.duration ?? 1,
+            category: payload.category,
+            done: false,
+          },
+        });
+        showToast(`Added ${payload.title} on ${DAY_NAMES[day]} ${formatHourLabel(hour)}`, 'success');
       }
     } catch {
       // Ignore invalid drag data
@@ -473,6 +499,71 @@ export const WeekView: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Right-Hand Draggable Quick-Chips Panel */}
+        <aside className="bento-card p-4 w-full lg:w-52 shrink-0 flex flex-col gap-3">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-wider text-white">
+              Quick Chips
+            </span>
+            <p className="text-[11px] text-zinc-400 mt-0.5">
+              Drag to any slot or tap to add to {DAY_NAMES[activeDay]}
+            </p>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-1 gap-2">
+            {QUICK_CHIPS.map((chip) => (
+              <div
+                key={chip.title}
+                draggable
+                onDragStart={(e) =>
+                  e.dataTransfer.setData(
+                    'text/plain',
+                    JSON.stringify({
+                      type: 'chip',
+                      title: chip.title,
+                      category: chip.category,
+                      duration: chip.duration,
+                    })
+                  )
+                }
+                className="p-2.5 rounded-xl bg-[#0A0C0B] border border-white/[0.09] hover:border-[#22C55E]/45 cursor-grab active:cursor-grabbing flex items-center justify-between gap-2 transition-colors"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: chip.color }}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-white truncate">{chip.title}</div>
+                    <div className="text-[10px] font-mono text-zinc-500">{chip.duration}h</div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    dispatch({
+                      type: 'ADD_BLOCK',
+                      block: {
+                        id: createId('wb'),
+                        title: chip.title,
+                        day: activeDay,
+                        startHour: 10,
+                        duration: chip.duration,
+                        category: chip.category,
+                        done: false,
+                      },
+                    });
+                    showToast(`Added ${chip.title} to ${DAY_NAMES[activeDay]} 10 AM`, 'success');
+                  }}
+                  title={`Tap to assign to ${DAY_NAMES[activeDay]}`}
+                  className="px-2 py-1 rounded-md bg-white/[0.06] hover:bg-[#22C55E]/20 text-[10px] font-mono text-[#22C55E] shrink-0 cursor-pointer"
+                >
+                  +Add
+                </button>
+              </div>
+            ))}
+          </div>
+        </aside>
       </div>
 
       {/* Block Add/Edit Modal */}

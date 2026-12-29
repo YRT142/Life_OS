@@ -30,6 +30,12 @@ import {
 } from './defaults';
 import { getLocalDateKey, shiftDateKey } from '../utils/dailyRollover';
 import { createStarterSkills, reconcileProgression } from '../utils/progressionEngine';
+import {
+  DEFAULT_SUPPLEMENTS,
+  SAMPLE_BOOKS,
+  SAMPLE_JARS,
+  getStoredTheme,
+} from '../utils/xpSystem';
 import { createId } from './utils';
 
 const VALID_VIEWS: WorkspaceView[] = [
@@ -40,6 +46,10 @@ const VALID_VIEWS: WorkspaceView[] = [
   'year2027',
   'maps',
   'analytics',
+  'bookshelf',
+  'budget',
+  'health',
+  'journal',
   'me',
 ];
 
@@ -420,6 +430,13 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
         sleep: Math.max(4, asNumber(rawTargets.sleep, 7.5)),
       },
       focusMinutes: Math.max(0, asNumber(rawProfile.focusMinutes, 0)),
+      theme:
+        rawProfile.theme === 'obsidian' ||
+        rawProfile.theme === 'plum' ||
+        rawProfile.theme === 'twilight' ||
+        rawProfile.theme === 'dawn'
+          ? rawProfile.theme
+          : getStoredTheme(),
     },
     skills,
     projects,
@@ -554,7 +571,46 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
         ? rawToday.tomorrowTop3.filter((x): x is string => typeof x === 'string').slice(0, 3)
         : ['', '', ''],
       focusPlaylistUrl: asString(rawToday.focusPlaylistUrl, ''),
+      skyMode:
+        rawToday.skyMode === 'sunrise' ||
+        rawToday.skyMode === 'daylight' ||
+        rawToday.skyMode === 'golden' ||
+        rawToday.skyMode === 'night' ||
+        rawToday.skyMode === 'auto'
+          ? rawToday.skyMode
+          : 'auto',
+      energyPct: Math.max(0, Math.min(100, Math.round(asNumber(rawToday.energyPct, 75)))),
+      steps: Math.max(0, Math.round(asNumber(rawToday.steps, 0))),
+      supplements:
+        Array.isArray(rawToday.supplements) && rawToday.supplements.length > 0
+          ? rawToday.supplements.filter(isRecord).map((sup) => ({
+              id: asString(sup.id, createId('sup')),
+              name: asString(sup.name, 'Supplement'),
+              dose: asString(sup.dose, ''),
+              takenDates: Array.isArray(sup.takenDates)
+                ? sup.takenDates.filter((d): d is string => typeof d === 'string')
+                : [],
+            }))
+          : DEFAULT_SUPPLEMENTS.map((s) => ({ ...s, takenDates: [] })),
     },
+    bookshelf:
+      Array.isArray(raw.bookshelf) && raw.bookshelf.length > 0
+        ? (raw.bookshelf as LifeOSState['bookshelf'])
+        : SAMPLE_BOOKS.map((b) => ({ ...b })),
+    budget: isRecord(raw.budget)
+      ? (raw.budget as unknown as LifeOSState['budget'])
+      : {
+          currency: 'INR',
+          monthlyIncome: 65000,
+          transactions: [],
+          jars: SAMPLE_JARS.map((j) => ({ ...j })),
+        },
+    health: isRecord(raw.health)
+      ? (raw.health as unknown as LifeOSState['health'])
+      : { workouts: [], weeklyTargetMin: 180, meals: [] },
+    journalMoments: isRecord(raw.journalMoments)
+      ? (raw.journalMoments as unknown as LifeOSState['journalMoments'])
+      : { entries: {}, moments: [] },
     tasks,
     week: {
       showWeekend: asBoolean(rawWeek.showWeekend, false),

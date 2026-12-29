@@ -34,17 +34,22 @@
   --dur-short: 180ms;
   --dur-long: 260ms;
 
-  /* Obsidian & Emerald Design Tokens (90 / 9 / 1 Rule) */
-  --bg-landing: #070908;
-  --bg-well: #0a0c0b;
-  --color-paper: #090b0a;
-  --color-paper-2: #0e1110;
-  --color-paper-3: #141816;
+  /* Obsidian & Emerald Design Tokens (Default Theme) */
+  --bg-landing: #060908;
+  --bg-well: #0a0f0d;
+  --color-paper: #060908;
+  --color-paper-2: #111614;
+  --color-paper-3: #18201d;
   --color-ink: #fafafa;
   --color-ink-2: #a1a1aa;
-  --color-muted: #63666a;
+  --color-muted: #71717a;
   --color-rule: rgba(255, 255, 255, 0.08);
-  --color-rule-2: rgba(255, 255, 255, 0.15);
+  --color-rule-2: rgba(255, 255, 255, 0.16);
+  --theme-header-bg: rgba(6, 9, 8, 0.84);
+  --theme-sidebar-bg: #080c0a;
+  --theme-glass-bg: rgba(17, 22, 20, 0.86);
+  --theme-glow: rgba(34, 197, 94, 0.25);
+  --theme-accent-soft: rgba(34, 197, 94, 0.13);
 
   /* Primary Accent: Emerald (#22C55E) */
   --color-accent: #22c55e;
@@ -629,6 +634,306 @@ input[type='range'].life-slider::-moz-range-thumb {
   padding-bottom: max(var(--space-xs), env(safe-area-inset-bottom));
 }
 
+/* ============================================================================
+   MULTI-THEME ENGINE (Obsidian Emerald | Midnight Plum | Twilight Glass | Luminous Dawn)
+   ============================================================================ */
+:root[data-theme='plum'] {
+  color-scheme: dark;
+  --bg-landing: #120710;
+  --bg-well: #190a15;
+  --color-paper: #120710;
+  --color-paper-2: #220e1c;
+  --color-paper-3: #2e1426;
+  --color-ink: #fdf2f8;
+  --color-ink-2: #d6b8c9;
+  --color-muted: #a17f94;
+  --color-rule: rgba(244, 114, 182, 0.14);
+  --color-rule-2: rgba(251, 191, 36, 0.25);
+  --theme-header-bg: rgba(18, 7, 16, 0.86);
+  --theme-sidebar-bg: #150812;
+  --theme-glass-bg: rgba(34, 14, 28, 0.86);
+  --theme-glow: rgba(245, 158, 11, 0.28);
+  --theme-accent-soft: rgba(245, 158, 11, 0.14);
+  --color-accent: #f59e0b;
+  --color-accent-2: #d97706;
+  --color-accent-ink: #1b0c06;
+  --color-focus: rgba(245, 158, 11, 0.45);
+  --color-emerald-border: rgba(245, 158, 11, 0.36);
+  --color-success: #f59e0b;
+}
+
+:root[data-theme='twilight'] {
+  color-scheme: dark;
+  --bg-landing: #070b1a;
+  --bg-well: #0b1126;
+  --color-paper: #070b1a;
+  --color-paper-2: #111831;
+  --color-paper-3: #182344;
+  --color-ink: #eef2ff;
+  --color-ink-2: #a5b4fc;
+  --color-muted: #7888b8;
+  --color-rule: rgba(129, 140, 248, 0.16);
+  --color-rule-2: rgba(129, 140, 248, 0.3);
+  --theme-header-bg: rgba(7, 11, 26, 0.86);
+  --theme-sidebar-bg: #080d1e;
+  --theme-glass-bg: rgba(17, 24, 49, 0.84);
+  --theme-glow: rgba(129, 140, 248, 0.32);
+  --theme-accent-soft: rgba(129, 140, 248, 0.16);
+  --color-accent: #818cf8;
+  --color-accent-2: #6366f1;
+  --color-accent-ink: #070b1f;
+  --color-focus: rgba(129, 140, 248, 0.5);
+  --color-emerald-border: rgba(129, 140, 248, 0.4);
+  --color-success: #818cf8;
+}
+
+:root[data-theme='dawn'] {
+  color-scheme: light;
+  --bg-landing: #fbf4ef;
+  --bg-well: #f2e7df;
+  --color-paper: #fbf4ef;
+  --color-paper-2: #fffaf6;
+  --color-paper-3: #f4e9e1;
+  --color-ink: #1f1714;
+  --color-ink-2: #5a4b44;
+  --color-muted: #827067;
+  --color-rule: rgba(31, 23, 20, 0.1);
+  --color-rule-2: rgba(31, 23, 20, 0.2);
+  --theme-header-bg: rgba(251, 244, 239, 0.88);
+  --theme-sidebar-bg: #f6ede6;
+  --theme-glass-bg: rgba(255, 250, 246, 0.9);
+  --theme-glow: rgba(47, 125, 91, 0.22);
+  --theme-accent-soft: rgba(47, 125, 91, 0.12);
+  --color-accent: #2f7d5b;
+  --color-accent-2: #246347;
+  --color-accent-ink: #f7fffb;
+  --color-focus: rgba(47, 125, 91, 0.42);
+  --color-emerald-border: rgba(47, 125, 91, 0.35);
+  --color-success: #2f7d5b;
+  --shadow-card: 0 12px 32px -18px rgba(82, 52, 34, 0.22);
+}
+
+/* Harmonized themed wrappers for dark/light utility surfaces */
+.app-shell-surface {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.app-header-surface {
+  background-color: var(--theme-header-bg);
+  border-color: var(--color-rule);
+}
+
+.app-sidebar-surface {
+  background-color: var(--theme-sidebar-bg);
+  border-color: var(--color-rule);
+}
+
+/* Keep hardcoded Obsidian classes seamlessly tinted across Plum, Twilight & Dawn */
+:root[data-theme='plum'] .bg-\[\#090B0A\],
+:root[data-theme='twilight'] .bg-\[\#090B0A\],
+:root[data-theme='dawn'] .bg-\[\#090B0A\] {
+  background-color: var(--color-paper) !important;
+}
+
+:root[data-theme='plum'] .bg-\[\#0E1110\],
+:root[data-theme='twilight'] .bg-\[\#0E1110\],
+:root[data-theme='dawn'] .bg-\[\#0E1110\],
+:root[data-theme='plum'] .bg-\[\#0E1110\]\/95,
+:root[data-theme='twilight'] .bg-\[\#0E1110\]\/95,
+:root[data-theme='dawn'] .bg-\[\#0E1110\]\/95 {
+  background-color: var(--color-paper-2) !important;
+}
+
+:root[data-theme='plum'] .bg-\[\#0A0C0B\],
+:root[data-theme='twilight'] .bg-\[\#0A0C0B\],
+:root[data-theme='dawn'] .bg-\[\#0A0C0B\] {
+  background-color: var(--bg-well) !important;
+}
+
+:root[data-theme='plum'] .bg-\[\#141816\],
+:root[data-theme='twilight'] .bg-\[\#141816\],
+:root[data-theme='dawn'] .bg-\[\#141816\] {
+  background-color: var(--color-paper-3) !important;
+}
+
+/* Luminous Dawn light-mode contrast safety overrides */
+:root[data-theme='dawn'] .text-white {
+  color: var(--color-ink) !important;
+}
+:root[data-theme='dawn'] .text-zinc-200,
+:root[data-theme='dawn'] .text-zinc-300,
+:root[data-theme='dawn'] .text-slate-200,
+:root[data-theme='dawn'] .text-slate-300 {
+  color: var(--color-ink-2) !important;
+}
+:root[data-theme='dawn'] .text-zinc-400,
+:root[data-theme='dawn'] .text-zinc-500,
+:root[data-theme='dawn'] .text-slate-400,
+:root[data-theme='dawn'] .text-slate-500 {
+  color: var(--color-muted) !important;
+}
+:root[data-theme='dawn'] .border-white\/\[0\.06\],
+:root[data-theme='dawn'] .border-white\/\[0\.07\],
+:root[data-theme='dawn'] .border-white\/\[0\.08\],
+:root[data-theme='dawn'] .border-white\/\[0\.1\],
+:root[data-theme='dawn'] .border-white\/\[0\.12\],
+:root[data-theme='dawn'] .border-white\/\[0\.15\] {
+  border-color: var(--color-rule) !important;
+}
+:root[data-theme='dawn'] .bg-white\/\[0\.03\],
+:root[data-theme='dawn'] .bg-white\/\[0\.04\],
+:root[data-theme='dawn'] .bg-white\/\[0\.05\],
+:root[data-theme='dawn'] .bg-white\/\[0\.06\],
+:root[data-theme='dawn'] .bg-white\/\[0\.08\] {
+  background-color: rgba(31, 23, 20, 0.05) !important;
+}
+:root[data-theme='dawn'] .obsidian-btn-primary,
+:root[data-theme='dawn'] .app-btn-primary,
+:root[data-theme='dawn'] .midnight-btn-primary {
+  background-color: var(--color-accent) !important;
+  color: #f7fffb !important;
+}
+:root[data-theme='dawn'] .bg-\[\#22C55E\] {
+  background-color: var(--color-accent) !important;
+}
+:root[data-theme='dawn'] .text-\[\#22C55E\] {
+  color: var(--color-accent) !important;
+}
+:root[data-theme='dawn'] .text-\[\#05120A\] {
+  color: #f7fffb !important;
+}
+:root[data-theme='dawn'] .bg-\[\#22C55E\]\/10,
+:root[data-theme='dawn'] .bg-\[\#22C55E\]\/12,
+:root[data-theme='dawn'] .bg-\[\#22C55E\]\/15,
+:root[data-theme='dawn'] .bg-\[\#22C55E\]\/20 {
+  background-color: var(--theme-accent-soft) !important;
+}
+:root[data-theme='dawn'] .border-\[\#22C55E\]\/30,
+:root[data-theme='dawn'] .border-\[\#22C55E\]\/35,
+:root[data-theme='dawn'] .border-\[\#22C55E\]\/40 {
+  border-color: var(--color-emerald-border) !important;
+}
+:root[data-theme='plum'] .text-\[\#22C55E\],
+:root[data-theme='twilight'] .text-\[\#22C55E\] {
+  color: var(--color-accent) !important;
+}
+:root[data-theme='plum'] .bg-\[\#22C55E\],
+:root[data-theme='twilight'] .bg-\[\#22C55E\] {
+  background-color: var(--color-accent) !important;
+}
+:root[data-theme='plum'] .bg-\[\#22C55E\]\/10,
+:root[data-theme='plum'] .bg-\[\#22C55E\]\/12,
+:root[data-theme='plum'] .bg-\[\#22C55E\]\/15,
+:root[data-theme='twilight'] .bg-\[\#22C55E\]\/10,
+:root[data-theme='twilight'] .bg-\[\#22C55E\]\/12,
+:root[data-theme='twilight'] .bg-\[\#22C55E\]\/15 {
+  background-color: var(--theme-accent-soft) !important;
+}
+:root[data-theme='plum'] .border-\[\#22C55E\]\/30,
+:root[data-theme='plum'] .border-\[\#22C55E\]\/35,
+:root[data-theme='plum'] .border-\[\#22C55E\]\/40,
+:root[data-theme='twilight'] .border-\[\#22C55E\]\/30,
+:root[data-theme='twilight'] .border-\[\#22C55E\]\/35,
+:root[data-theme='twilight'] .border-\[\#22C55E\]\/40 {
+  border-color: var(--color-emerald-border) !important;
+}
+:root[data-theme='plum'] .text-\[\#05120A\],
+:root[data-theme='twilight'] .text-\[\#05120A\] {
+  color: var(--color-accent-ink) !important;
+}
+:root[data-theme='dawn'] .bg-\[\#090B0A\]\/85,
+:root[data-theme='dawn'] .bg-\[\#090B0A\]\/75,
+:root[data-theme='dawn'] .bg-\[\#090B0A\]\/95 {
+  background-color: var(--theme-header-bg) !important;
+}
+:root[data-theme='plum'] .bg-\[\#090B0A\]\/85,
+:root[data-theme='plum'] .bg-\[\#090B0A\]\/75,
+:root[data-theme='plum'] .bg-\[\#090B0A\]\/95,
+:root[data-theme='twilight'] .bg-\[\#090B0A\]\/85,
+:root[data-theme='twilight'] .bg-\[\#090B0A\]\/75,
+:root[data-theme='twilight'] .bg-\[\#090B0A\]\/95 {
+  background-color: var(--theme-header-bg) !important;
+}
+
+/* Floating XP Popup Motion */
+@keyframes floatXpUp {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.85);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -8px) scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -44px) scale(0.95);
+  }
+}
+
+.xp-float-pill {
+  animation: floatXpUp 1.05s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+/* Habit Living Bloom Glow */
+@keyframes habitBloom {
+  0% {
+    box-shadow: 0 0 0 0 var(--theme-glow);
+    transform: scale(0.985);
+  }
+  45% {
+    box-shadow: 0 0 26px 4px var(--theme-glow);
+    transform: scale(1.015);
+  }
+  100% {
+    box-shadow: 0 0 14px 0 var(--theme-accent-soft);
+    transform: scale(1);
+  }
+}
+
+.habit-bloom-active {
+  animation: habitBloom 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Atmospheric Sky Star Twinkle & Tree Sway */
+@keyframes starTwinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.85); }
+  50% { opacity: 0.95; transform: scale(1.2); }
+}
+
+.sky-star {
+  animation: starTwinkle var(--twinkle-dur, 3.2s) ease-in-out infinite;
+  animation-delay: var(--twinkle-delay, 0s);
+}
+
+@keyframes treeSway {
+  0%, 100% { transform: rotate(-1.1deg); }
+  50% { transform: rotate(1.1deg); }
+}
+
+.tree-canopy-sway {
+  transform-origin: center bottom;
+  animation: treeSway 6.5s ease-in-out infinite;
+}
+
+@keyframes coinSparkle {
+  0%, 100% { opacity: 0.35; transform: translateY(0px); }
+  50% { opacity: 0.95; transform: translateY(-4px); }
+}
+
+.jar-bubble {
+  animation: coinSparkle var(--jb-dur, 3s) ease-in-out infinite;
+  animation-delay: var(--jb-delay, 0s);
+}
+
+/* Vertical book spine typography */
+.spine-text {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  transform: rotate(180deg);
+}
+
 /* Reduced Motion Accessibility */
 @media (prefers-reduced-motion: reduce) {
   .wave-layer-1,
@@ -642,6 +947,11 @@ input[type='range'].life-slider::-moz-range-thumb {
   .skeleton-shimmer,
   .horizon-sweep,
   .eq-bar,
+  .xp-float-pill,
+  .habit-bloom-active,
+  .sky-star,
+  .tree-canopy-sway,
+  .jar-bubble,
   .pricing-orbit-beam::before {
     animation: none !important;
   }

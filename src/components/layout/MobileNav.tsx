@@ -1,17 +1,21 @@
 import React, { useState } from 'react';
 import {
   BarChart3,
+  BookOpen,
   CalendarRange,
   CheckSquare,
   Compass,
   GitFork,
+  HeartPulse,
   MoreHorizontal,
+  NotebookPen,
   Plus,
   Search,
   Settings,
   Sparkles,
   Sun,
   Timer,
+  Wallet,
   X,
 } from 'lucide-react';
 import type { WorkspaceView } from '../../types/lifeos';
@@ -44,7 +48,11 @@ export const MobileNav: React.FC = () => {
     state.activeView === 'maps' ||
     state.activeView === 'me' ||
     state.activeView === 'focus' ||
-    state.activeView === 'analytics';
+    state.activeView === 'analytics' ||
+    state.activeView === 'bookshelf' ||
+    state.activeView === 'budget' ||
+    state.activeView === 'health' ||
+    state.activeView === 'journal';
 
   const handleQuickAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -196,86 +204,43 @@ export const MobileNav: React.FC = () => {
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  dispatch({ type: 'SET_VIEW', view: 'focus' });
-                  setMoreOpen(false);
-                }}
-                className={cn(
-                  'min-h-[56px] p-3.5 rounded-xl border text-left flex items-center gap-3',
-                  state.activeView === 'focus'
-                    ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-white'
-                    : 'bg-[#0A0C0B] border-white/[0.08] text-zinc-200'
-                )}
-              >
-                <Timer className="w-5 h-5 text-[#22C55E] shrink-0" />
-                <div>
-                  <div className="text-xs font-semibold">Focus Room</div>
-                  <div className="text-[10px] text-zinc-500">Deep work timer</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  dispatch({ type: 'SET_VIEW', view: 'analytics' });
-                  setMoreOpen(false);
-                }}
-                className={cn(
-                  'min-h-[56px] p-3.5 rounded-xl border text-left flex items-center gap-3',
-                  state.activeView === 'analytics'
-                    ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-white'
-                    : 'bg-[#0A0C0B] border-white/[0.08] text-zinc-200'
-                )}
-              >
-                <BarChart3 className="w-5 h-5 text-blue-400 shrink-0" />
-                <div>
-                  <div className="text-xs font-semibold">Analytics</div>
-                  <div className="text-[10px] text-zinc-500">Weekly review</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  dispatch({ type: 'SET_VIEW', view: 'maps' });
-                  setMoreOpen(false);
-                }}
-                className={cn(
-                  'min-h-[56px] p-3.5 rounded-xl border text-left flex items-center gap-3',
-                  state.activeView === 'maps'
-                    ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-white'
-                    : 'bg-[#0A0C0B] border-white/[0.08] text-zinc-200'
-                )}
-              >
-                <GitFork className="w-5 h-5 text-purple-400 shrink-0" />
-                <div>
-                  <div className="text-xs font-semibold">Mind Maps</div>
-                  <div className="text-[10px] text-zinc-500">Infinite canvas</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  dispatch({ type: 'SET_VIEW', view: 'me' });
-                  setMoreOpen(false);
-                }}
-                className={cn(
-                  'min-h-[56px] p-3.5 rounded-xl border text-left flex items-center gap-3',
-                  state.activeView === 'me'
-                    ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-white'
-                    : 'bg-[#0A0C0B] border-white/[0.08] text-zinc-200'
-                )}
-              >
-                <Settings className="w-5 h-5 text-amber-400 shrink-0" />
-                <div>
-                  <div className="text-xs font-semibold">System / Me</div>
-                  <div className="text-[10px] text-zinc-500">Account &amp; targets</div>
-                </div>
-              </button>
+            <div className="grid grid-cols-2 gap-2.5 max-h-[60dvh] overflow-y-auto pb-1">
+              {(
+                [
+                  { id: 'bookshelf', title: 'Bookshelf', sub: 'Reading & notes', icon: BookOpen, color: 'text-emerald-400' },
+                  { id: 'budget', title: 'Budget & Jars', sub: 'Cashflow & savings', icon: Wallet, color: 'text-amber-400' },
+                  { id: 'health', title: 'Health OS', sub: 'Workouts & meals', icon: HeartPulse, color: 'text-rose-400' },
+                  { id: 'journal', title: 'Journal', sub: 'Moments & gratitude', icon: NotebookPen, color: 'text-sky-400' },
+                  { id: 'focus', title: 'Focus Room', sub: 'Deep work timer', icon: Timer, color: 'text-[#22C55E]' },
+                  { id: 'analytics', title: 'Habits & Growth', sub: 'Weekly review', icon: BarChart3, color: 'text-blue-400' },
+                  { id: 'maps', title: 'Mind Maps', sub: 'Infinite canvas', icon: GitFork, color: 'text-purple-400' },
+                  { id: 'me', title: 'Settings', sub: 'Account & targets', icon: Settings, color: 'text-zinc-300' },
+                ] as const
+              ).map((entry) => {
+                const Icon = entry.icon;
+                return (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    onClick={() => {
+                      dispatch({ type: 'SET_VIEW', view: entry.id });
+                      setMoreOpen(false);
+                    }}
+                    className={cn(
+                      'min-h-[56px] p-3 rounded-xl border text-left flex items-center gap-2.5',
+                      state.activeView === entry.id
+                        ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-white'
+                        : 'bg-[#0A0C0B] border-white/[0.08] text-zinc-200'
+                    )}
+                  >
+                    <Icon className={cn('w-4 h-4 shrink-0', entry.color)} />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold truncate">{entry.title}</div>
+                      <div className="text-[10px] text-zinc-500 truncate">{entry.sub}</div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

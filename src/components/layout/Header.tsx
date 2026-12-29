@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from 'framer-motion';
 import {
   Sun,
@@ -11,12 +11,17 @@ import {
   Timer,
   Search,
   Sparkles,
+  Palette,
+  Plus,
+  Sprout,
+  Check,
+  Calendar,
 } from 'lucide-react';
-import type { WorkspaceView } from '../../types/lifeos';
+import type { ThemeId, WorkspaceView } from '../../types/lifeos';
 import { useLifeOS } from '../../store/LifeOSContext';
 import { calculateTripleRings } from '../../lib/analytics';
+import { THEMES, calculateLifeXp } from '../../utils/xpSystem';
 import { SyncBadge } from '../ui/SyncBadge';
-import { LifeIsland } from '../LifeIsland';
 import { soundEffects } from '../../utils/soundEffects';
 import { cn } from '../../lib/utils';
 
@@ -34,15 +39,19 @@ export const NAV_ITEMS: Array<{
   { id: 'me', label: 'Me', shortcut: '6', icon: User },
 ];
 
-const VIEW_LABELS: Record<WorkspaceView, string> = {
-  today: 'Today Command',
-  focus: 'Focus Room',
-  tasks: 'Task Builder',
-  week: 'Weekly Planner',
-  year2027: '2027 Architecture',
-  maps: 'Mind Maps',
-  analytics: 'Weekly Review',
-  me: 'System & Account',
+const VIEW_LABELS: Record<WorkspaceView, { group: string; label: string }> = {
+  today: { group: 'CORE OS', label: 'Overview' },
+  week: { group: 'CORE OS', label: 'Calendar & Week' },
+  analytics: { group: 'CORE OS', label: 'Habits & Growth' },
+  year2027: { group: 'CORE OS', label: '2027 Architect' },
+  focus: { group: 'CORE OS', label: 'Frameworks & Focus' },
+  tasks: { group: 'CORE OS', label: 'Tasks & DRIP' },
+  bookshelf: { group: 'LIFE MODULES', label: 'Bookshelf' },
+  budget: { group: 'LIFE MODULES', label: 'Budget & Jars' },
+  health: { group: 'LIFE MODULES', label: 'Health OS' },
+  journal: { group: 'LIFE MODULES', label: 'Journal & Moments' },
+  maps: { group: 'LIFE MODULES', label: 'Mind Maps' },
+  me: { group: 'LIFE MODULES', label: 'Settings' },
 };
 
 interface HeaderProps {
@@ -59,11 +68,15 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
     setCommandOpen,
     copilotOpen,
     setCopilotOpen,
+    setGrowthTreeOpen,
+    setQuickTaskModalOpen,
     todayHeaderRingsVisible,
   } = useLifeOS();
 
   const prefersReducedMotion = useReducedMotion();
   const [scrolled, setScrolled] = useState(false);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const themeRef = useRef<HTMLDivElement | null>(null);
   const { scrollYProgress } = useScroll();
   const progressScaleX = useSpring(scrollYProgress, {
     stiffness: 200,
@@ -78,27 +91,52 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  useEffect(() => {
+    if (!themeMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (themeRef.current && !themeRef.current.contains(e.target as Node)) {
+        setThemeMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setThemeMenuOpen(false);
+    };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [themeMenuOpen]);
+
   const rings = useMemo(() => calculateTripleRings(state), [state]);
+  const xp = useMemo(() => calculateLifeXp(state), [state]);
+  const activeTheme: ThemeId = state.profile.theme ?? 'obsidian';
+  const currentMeta = VIEW_LABELS[state.activeView];
   const showMiniRings = state.activeView === 'today' && todayHeaderRingsVisible;
+
+  const liveDateLabel = new Date().toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
 
   return (
     <header
       className={cn(
-        'sticky top-0 z-40 transition-colors duration-200 border-b',
-        scrolled
-          ? 'backdrop-blur-md bg-[#090B0A]/85 border-white/[0.1]'
-          : 'backdrop-blur-sm bg-[#090B0A]/75 border-white/[0.07]'
+        'sticky top-0 z-40 transition-colors duration-200 border-b backdrop-blur-md app-header-surface',
+        scrolled ? 'shadow-[0_4px_24px_rgba(0,0,0,0.22)]' : ''
       )}
     >
-      {/* 2px Workspace Scroll-Progress Emerald Hairline */}
+      {/* 2px Workspace Scroll-Progress Hairline */}
       <motion.div
         aria-hidden="true"
         style={{ scaleX: prefersReducedMotion ? 0 : progressScaleX }}
-        className="pointer-events-none absolute top-0 left-0 right-0 h-[2px] origin-left bg-gradient-to-r from-[#22C55E]/40 via-[#22C55E] to-[#4ADE80]"
+        className="pointer-events-none absolute top-0 left-0 right-0 h-[2px] origin-left bg-[#22C55E]"
       />
 
       <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-3">
-        {/* Left: Compact Brand (< lg) or Active Section Crumb + Scroll-Revealed Mini Rings */}
+        {/* Left: Compact Brand (< lg) or Breadcrumb + Live Date Pill */}
         <div className="flex items-center gap-2.5 min-w-0 shrink-0">
           <button
             type="button"
@@ -106,7 +144,7 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
               soundEffects.playSoftClick();
               dispatch({ type: 'SET_VIEW', view: 'today' });
             }}
-            className="lg:hidden flex items-center gap-2 shrink-0"
+            className="lg:hidden flex items-center gap-2 shrink-0 cursor-pointer"
             aria-label="Go to Today dashboard"
           >
             <div className="w-7 h-7 rounded-lg bg-[#22C55E] flex items-center justify-center">
@@ -115,10 +153,15 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
           </button>
 
           <div className="hidden lg:flex items-center gap-2 text-xs">
-            <span className="font-mono text-zinc-500">Workspace</span>
-            <span className="text-zinc-600">/</span>
-            <span className="font-medium text-white">{VIEW_LABELS[state.activeView]}</span>
+            <span className="font-mono text-zinc-500">{currentMeta.group}</span>
+            <span className="text-zinc-500">/</span>
+            <span className="font-semibold text-white">{currentMeta.label}</span>
           </div>
+
+          <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0E1110] border border-white/[0.08] text-[11px] font-mono text-zinc-300 tabular-nums">
+            <Calendar className="w-3 h-3 text-[#22C55E]" />
+            {liveDateLabel}
+          </span>
 
           <AnimatePresence>
             {showMiniRings && (
@@ -130,98 +173,108 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
                 className="hidden sm:flex items-center gap-2 pl-2 border-l border-white/[0.08]"
                 title={`Pulse ${rings.pulse}% · Tasks ${rings.tasks}% · Habits ${rings.habits}%`}
               >
-                <svg viewBox="0 0 28 28" className="w-6 h-6 -rotate-90 shrink-0" aria-hidden="true">
-                  <circle cx="14" cy="14" r="11" fill="none" stroke="rgba(34,197,94,0.18)" strokeWidth="2.4" />
-                  <circle
-                    cx="14"
-                    cy="14"
-                    r="11"
-                    fill="none"
-                    stroke="#22C55E"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    strokeDasharray={2 * Math.PI * 11}
-                    strokeDashoffset={2 * Math.PI * 11 * (1 - rings.tasks / 100)}
-                  />
-                  <circle cx="14" cy="14" r="7.5" fill="none" stroke="rgba(168,85,247,0.18)" strokeWidth="2.2" />
-                  <circle
-                    cx="14"
-                    cy="14"
-                    r="7.5"
-                    fill="none"
-                    stroke="#A855F7"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeDasharray={2 * Math.PI * 7.5}
-                    strokeDashoffset={2 * Math.PI * 7.5 * (1 - rings.habits / 100)}
-                  />
-                  <circle cx="14" cy="14" r="4" fill="none" stroke="rgba(56,189,248,0.18)" strokeWidth="2" />
-                  <circle
-                    cx="14"
-                    cy="14"
-                    r="4"
-                    fill="none"
-                    stroke="#38BDF8"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeDasharray={2 * Math.PI * 4}
-                    strokeDashoffset={2 * Math.PI * 4 * (1 - rings.health / 100)}
-                  />
-                </svg>
                 <span className="font-mono text-[11px] font-semibold text-[#22C55E] tabular-nums">
-                  {rings.pulse}%
+                  {rings.pulse}% Day
                 </span>
               </motion.div>
             )}
           </AnimatePresence>
         </div>
 
-        {/* Center: Tablet Nav (md..lg) OR Dynamic LifeIsland */}
-        <div className="flex-1 flex items-center justify-center min-w-0">
-          <div className="hidden lg:flex">
-            <LifeIsland />
-          </div>
-
-          <div className="lg:hidden flex items-center gap-2">
-            <nav
-              className="hidden md:flex items-center bg-[#0E1110] p-1 rounded-xl border border-white/[0.08]"
-              aria-label="Main workspace navigation"
-            >
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active = state.activeView === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      soundEffects.playSoftClick();
-                      dispatch({ type: 'SET_VIEW', view: item.id });
-                    }}
-                    title={`${item.label} (${item.shortcut})`}
-                    aria-current={active ? 'page' : undefined}
-                    className={cn(
-                      'px-2.5 py-1 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap',
-                      active
-                        ? 'bg-[#22C55E] text-[#05120A] font-semibold'
-                        : 'text-zinc-400 hover:text-white'
-                    )}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-
-            <div className="md:hidden">
-              <LifeIsland />
-            </div>
-          </div>
-        </div>
-
-        {/* Right Controls */}
+        {/* Right Controls: Theme Switcher | XP Level Pill | AI | Cmd | Sync | Focus | + New Task */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Themes Pill Dropdown */}
+          <div ref={themeRef} className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                soundEffects.playSoftClick();
+                setThemeMenuOpen((o) => !o);
+              }}
+              aria-expanded={themeMenuOpen}
+              aria-label="Switch Theme"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0E1110] hover:bg-[#141816] border border-white/[0.08] text-xs font-medium text-zinc-300 hover:text-white transition-colors cursor-pointer"
+            >
+              <Palette className="w-3.5 h-3.5 text-[#22C55E]" />
+              <span className="hidden sm:inline">Themes</span>
+            </button>
+
+            <AnimatePresence>
+              {themeMenuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                  transition={{ duration: 0.14 }}
+                  className="absolute right-0 top-[calc(100%+8px)] w-64 p-2 rounded-2xl bg-[#0E1110] border border-white/[0.12] shadow-2xl z-50 space-y-1"
+                >
+                  <div className="px-2.5 pt-1 pb-1.5 text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                    Appearance Theme
+                  </div>
+                  {THEMES.map((t) => {
+                    const selected = activeTheme === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          soundEffects.playSoftClick();
+                          dispatch({ type: 'SET_PROFILE_THEME', theme: t.id });
+                          setThemeMenuOpen(false);
+                        }}
+                        className={cn(
+                          'w-full flex items-center gap-2.5 p-2 rounded-xl border text-left transition-colors cursor-pointer',
+                          selected
+                            ? 'bg-[#22C55E]/12 border-[#22C55E]/35'
+                            : 'bg-transparent border-transparent hover:bg-white/[0.05]'
+                        )}
+                      >
+                        <span
+                          className="w-7 h-7 rounded-lg border shrink-0 flex items-center justify-center"
+                          style={{
+                            backgroundColor: t.previewBg,
+                            borderColor: t.previewAccent,
+                          }}
+                        >
+                          <span
+                            className="w-2.5 h-2.5 rounded-full"
+                            style={{ backgroundColor: t.previewAccent }}
+                          />
+                        </span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-xs font-semibold text-white truncate">
+                            {t.name}
+                          </span>
+                          <span className="block text-[10px] text-zinc-400 truncate">
+                            {t.subtitle}
+                          </span>
+                        </span>
+                        {selected && <Check className="w-3.5 h-3.5 text-[#22C55E] shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Clickable XP Level Pill -> Opens Growth Tree Modal */}
+          <button
+            type="button"
+            onClick={() => {
+              soundEffects.playSoftClick();
+              setGrowthTreeOpen(true);
+            }}
+            aria-label="Open Growth Tree and XP Breakdown"
+            title={`${xp.stageLabel} · ${xp.xpInLevel}/${xp.xpForNextLevel} XP to Level ${xp.level + 1}`}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#22C55E]/12 hover:bg-[#22C55E]/20 border border-[#22C55E]/35 text-xs font-mono font-semibold text-[#22C55E] transition-colors cursor-pointer tabular-nums"
+          >
+            <Sprout className="w-3.5 h-3.5" />
+            <span>Lv {xp.level}</span>
+            <span className="hidden md:inline text-[10px] opacity-85">· {xp.totalXp} XP</span>
+          </button>
+
+          {/* AI Co-Pilot */}
           <button
             type="button"
             onClick={() => {
@@ -231,16 +284,17 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
             aria-label="Open AI Life Co-Pilot (Ctrl+J)"
             title="AI Life Co-Pilot (Ctrl+J)"
             className={cn(
-              'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer',
+              'hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer',
               copilotOpen
                 ? 'bg-[#22C55E] border-[#22C55E] text-[#05120A]'
-                : 'bg-[#0E1110] hover:bg-[#141816] border-[#22C55E]/35 text-[#22C55E]'
+                : 'bg-[#0E1110] hover:bg-[#141816] border-[#22C55E]/30 text-[#22C55E]'
             )}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">AI Co-Pilot</span>
+            <span className="hidden xl:inline">Co-Pilot</span>
           </button>
 
+          {/* Command Palette */}
           <button
             type="button"
             onClick={() => {
@@ -248,18 +302,19 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
               setCommandOpen(true);
             }}
             aria-label="Open Command Palette (Ctrl+K)"
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0E1110] hover:bg-[#141816] border border-white/[0.08] text-xs text-zinc-400 hover:text-white transition-colors cursor-pointer"
+            className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0E1110] hover:bg-[#141816] border border-white/[0.08] text-xs text-zinc-400 hover:text-white transition-colors cursor-pointer"
           >
             <Search className="w-3.5 h-3.5" />
-            <span className="hidden lg:inline font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/[0.06] text-zinc-300">
+            <span className="hidden xl:inline font-mono text-[10px] px-1 py-0.5 rounded bg-white/[0.06] text-zinc-300">
               Ctrl K
             </span>
           </button>
 
-          <div className="hidden sm:block">
+          <div className="hidden xl:block">
             <SyncBadge />
           </div>
 
+          {/* Focus Timer Pill */}
           <button
             type="button"
             onClick={() => {
@@ -268,22 +323,29 @@ export const Header: React.FC<HeaderProps> = ({ timerLabel, timerRunning }) => {
             }}
             aria-label="Toggle Focus Timer"
             className={cn(
-              'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer',
+              'hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer',
               timerRunning
                 ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-[#22C55E]'
                 : 'bg-[#0E1110] hover:bg-[#141816] border-white/[0.08] text-zinc-300'
             )}
           >
-            <span
-              className={cn(
-                'w-1.5 h-1.5 rounded-full',
-                timerRunning ? 'bg-[#22C55E] animate-pulse' : 'bg-zinc-500'
-              )}
-            />
             <Timer className="w-3.5 h-3.5" />
-            <span className="font-mono tabular-nums hidden sm:inline">
+            <span className="font-mono tabular-nums hidden xl:inline">
               {timerRunning ? timerLabel : 'Focus'}
             </span>
+          </button>
+
+          {/* Primary + New Task CTA */}
+          <button
+            type="button"
+            onClick={() => {
+              soundEffects.playSoftClick();
+              setQuickTaskModalOpen(true);
+            }}
+            className="obsidian-btn-primary px-3 py-1.5 text-xs inline-flex items-center gap-1 cursor-pointer shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">New Task</span>
           </button>
         </div>
       </div>

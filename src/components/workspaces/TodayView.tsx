@@ -5,20 +5,27 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
+  Award,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Flame,
+  Footprints,
   GripVertical,
   ListTodo,
   Moon,
   PenLine,
+  Pill,
   Play,
   Plus,
   ShieldCheck,
   Sparkles,
+  Sprout,
   Sun,
   Sunrise,
+  Sunset,
   Target,
   Trash2,
   X,
@@ -43,6 +50,8 @@ import { useLifeOS } from '../../store/LifeOSContext';
 import { calculateTripleRings } from '../../lib/analytics';
 import { parseBrainDump, parseSinglePlanInput } from '../../lib/nlp';
 import { WaterTracker3D } from '../ui/WaterTracker3D';
+import { SleepArcDial } from '../ui/SleepArcDial';
+import { GrowthTreeArtwork } from '../GrowthTreeArtwork';
 import { RollingNumber } from '../RollingNumber';
 import { TactileCheckbox } from '../ui/TactileCheckbox';
 import { SpotlightCard } from '../SpotlightCard';
@@ -50,13 +59,20 @@ import { soundEffects } from '../../utils/soundEffects';
 import { createId, cn, getTodayKey } from '../../lib/utils';
 import { shiftDateKey } from '../../utils/dailyRollover';
 import { computeGoalProgress } from '../../utils/progressionEngine';
+import {
+  DEFAULT_SUPPLEMENTS,
+  calculateLifeXp,
+  computeMedals,
+} from '../../utils/xpSystem';
 import type {
   DailyRhythmStage,
   HabitFrequency,
   HabitItem,
   PriorityItem,
+  SkyMode,
   TaskItem,
   TaskRecurrence,
+  TimeOfDaySlot,
 } from '../../types/lifeos';
 
 const MOOD_LABELS = ['Rough', 'Low', 'Okay', 'Good', 'Great'];
@@ -166,6 +182,8 @@ export const TodayView: React.FC = () => {
     openCopilotWithPrompt,
     openArchitectTab,
     setTodayHeaderRingsVisible,
+    setGrowthTreeOpen,
+    triggerXpPopup,
   } = useLifeOS();
 
   const prefersReducedMotion = useReducedMotion();
@@ -185,6 +203,12 @@ export const TodayView: React.FC = () => {
   const [listInput, setListInput] = useState('');
   const [streakInput, setStreakInput] = useState('');
   const [journalInput, setJournalInput] = useState('');
+  const [doneTodayExpanded, setDoneTodayExpanded] = useState(false);
+  const [slotInputs, setSlotInputs] = useState<Record<TimeOfDaySlot, string>>({
+    morning: '',
+    afternoon: '',
+    evening: '',
+  });
 
   // Evening Shutdown local draft synced with today log
   const todayKey = getTodayKey();
@@ -300,6 +324,98 @@ export const TodayView: React.FC = () => {
   const readGoal = Math.max(1, state.profile.targets.reading);
   const readPct = Math.min(100, (state.today.reading.pagesToday / readGoal) * 100);
 
+  const xp = useMemo(() => calculateLifeXp(state), [state]);
+  const medals = useMemo(() => computeMedals(state, xp), [state, xp]);
+
+  const rawSky = state.today.skyMode ?? 'auto';
+  const effectiveSky: Exclude<SkyMode, 'auto'> =
+    rawSky !== 'auto'
+      ? rawSky
+      : hour >= 5 && hour < 10
+        ? 'sunrise'
+        : hour >= 10 && hour < 16
+          ? 'daylight'
+          : hour >= 16 && hour < 19
+            ? 'golden'
+            : 'night';
+
+  const currentTimeSlot: TimeOfDaySlot =
+    hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+
+  const energyPct = state.today.energyPct ?? 75;
+  const energyCaption =
+    energyPct >= 80
+      ? 'Full tank. A good day for the hard thing.'
+      : energyPct >= 60
+        ? 'Solid focus window. Protect your main block.'
+        : energyPct >= 35
+          ? 'Steady cruise. Keep tasks clear and modular.'
+          : 'Low reserve. Prioritize rest, hydration, and 1 essential win.';
+
+  const steps = state.today.steps ?? 0;
+  const stepsGoal = 10000;
+  const stepsPct = Math.min(100, Math.round((steps / stepsGoal) * 100));
+  const supplements = state.today.supplements ?? DEFAULT_SUPPLEMENTS;
+
+  const groupedDayTasks = useMemo(() => {
+    const morning: TaskItem[] = [];
+    const afternoon: TaskItem[] = [];
+    const evening: TaskItem[] = [];
+    const doneToday: TaskItem[] = [];
+    for (const t of todayListTasks) {
+      if (t.done) {
+        doneToday.push(t);
+        continue;
+      }
+      const slot =
+        t.timeOfDay ??
+        (t.category === 'deep'
+          ? 'morning'
+          : t.category === 'health'
+            ? 'evening'
+            : 'afternoon');
+      if (slot === 'morning') morning.push(t);
+      else if (slot === 'evening') evening.push(t);
+      else afternoon.push(t);
+    }
+    return { morning, afternoon, evening, doneToday };
+  }, [todayListTasks]);
+
+  const handleAddSlotTask = (e: React.FormEvent, slot: TimeOfDaySlot) => {
+    e.preventDefault();
+    const text = slotInputs[slot].trim();
+    if (!text) return;
+    dispatch({
+      type: 'ADD_TASK',
+      task: {
+        id: createId('t'),
+        text,
+        done: false,
+        status: 'todo',
+        priority: slot === 'morning' ? 'high' : 'medium',
+        quadrant: 'q2_schedule',
+        drip: 'invest',
+        category: slot === 'morning' ? 'deep' : slot === 'evening' ? 'personal' : 'admin',
+        scheduledDate: todayKey,
+        timeOfDay: slot,
+        tags: [],
+        subtasks: [],
+        createdAt: new Date().toISOString(),
+      },
+    });
+    soundEffects.playSoftClick();
+    setSlotInputs((prev) => ({ ...prev, [slot]: '' }));
+  };
+
+  const skyBannerBg =
+    effectiveSky === 'sunrise'
+      ? 'linear-gradient(125deg, #2b1729 0%, #5e2a3c 44%, #d97757 100%)'
+      : effectiveSky === 'daylight'
+        ? 'linear-gradient(125deg, #0b2434 0%, #144a5c 48%, #2a8a7f 100%)'
+        : effectiveSky === 'golden'
+          ? 'linear-gradient(125deg, #26140c 0%, #612f12 46%, #c27820 100%)'
+          : 'linear-gradient(125deg, #070b15 0%, #10192d 50%, #152b22 100%)';
+
   const handleSortBrainDump = () => {
     if (!brainDump.trim()) {
       showToast('Write a few thoughts first to sort them.', 'warn');
@@ -337,8 +453,10 @@ export const TodayView: React.FC = () => {
     setHabitIdentity('');
   };
 
-  const notifyHabitToggleFeedback = (habit: HabitItem) => {
+  const notifyHabitToggleFeedback = (habit: HabitItem, ev?: React.MouseEvent) => {
     if (habit.streak[6]) return;
+    soundEffects.playHabitStreak();
+    triggerXpPopup('+15 XP', ev?.clientX, ev?.clientY);
     const parts: string[] = [];
     if (habit.linkedSkillId) {
       const sk = (state.skills ?? []).find((s) => s.id === habit.linkedSkillId);
@@ -366,8 +484,10 @@ export const TodayView: React.FC = () => {
     }
   };
 
-  const notifyTaskToggleFeedback = (task: TaskItem) => {
+  const notifyTaskToggleFeedback = (task: TaskItem, ev?: React.MouseEvent) => {
     if (task.done) return;
+    soundEffects.playTaskComplete();
+    triggerXpPopup(`+${task.xpValue ?? 10} XP`, ev?.clientX, ev?.clientY);
     const parts: string[] = [];
     const xp = task.xpValue ?? 20;
     if (task.skillId) {
@@ -683,7 +803,7 @@ export const TodayView: React.FC = () => {
         </motion.section>
       )}
 
-      {/* STAGE 2: COMMAND CENTER (FULL OBSIDIAN BENTO GRID) */}
+      {/* STAGE 2: COMMAND CENTER (ATMOSPHERIC HERO + TACTILE BENTO GRID) */}
       {rhythmStage === 'command' && (
         <motion.section
           key="stage-command"
@@ -691,58 +811,183 @@ export const TodayView: React.FC = () => {
           animate={{ opacity: 1, y: 0 }}
           exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
           transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4"
+          className="space-y-4"
         >
-          {/* 1. HERO & COUNTDOWN CARD */}
-          <SpotlightCard
-            liftOnHover={false}
-            className="p-5 lg:col-span-5"
+          {/* ATMOSPHERIC TIME-OF-DAY HERO BANNER */}
+          <div
+            ref={heroCardRef}
+            style={{ background: skyBannerBg }}
+            className="relative rounded-2xl border border-white/[0.14] p-5 sm:p-6 overflow-hidden shadow-[0_24px_48px_-24px_rgba(0,0,0,0.65)]"
           >
-            <div ref={heroCardRef} className="flex flex-col justify-between h-full">
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <div className="text-xs font-mono text-[#22C55E] mb-1 truncate">
-                  {greeting}, {state.profile.name}
+            {/* Atmospheric SVG/CSS Sky Decorations */}
+            <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+              {effectiveSky === 'night' && (
+                <>
+                  {[
+                    { l: '12%', t: '18%', d: '0s', s: 2 },
+                    { l: '28%', t: '40%', d: '1.1s', s: 1.5 },
+                    { l: '48%', t: '14%', d: '0.5s', s: 2.5 },
+                    { l: '66%', t: '30%', d: '1.8s', s: 2 },
+                    { l: '80%', t: '16%', d: '0.9s', s: 1.8 },
+                    { l: '91%', t: '42%', d: '2.1s', s: 2 },
+                  ].map((st, idx) => (
+                    <span
+                      key={idx}
+                      className="sky-star absolute rounded-full bg-white"
+                      style={{
+                        left: st.l,
+                        top: st.t,
+                        width: st.s,
+                        height: st.s,
+                        animationDelay: st.d,
+                      }}
+                    />
+                  ))}
+                </>
+              )}
+              {effectiveSky !== 'night' && (
+                <div
+                  className="absolute -right-14 -top-16 w-64 h-64 rounded-full blur-3xl opacity-45"
+                  style={{
+                    background:
+                      effectiveSky === 'sunrise'
+                        ? 'radial-gradient(circle, #fde68a 0%, #fb7185 60%, transparent 100%)'
+                        : effectiveSky === 'golden'
+                          ? 'radial-gradient(circle, #fef08a 0%, #f97316 60%, transparent 100%)'
+                          : 'radial-gradient(circle, #bae6fd 0%, #34d399 65%, transparent 100%)',
+                  }}
+                />
+              )}
+            </div>
+
+            <div className="relative z-10 flex flex-col gap-5">
+              {/* Top row: Greeting + 4 Lighting Mode Buttons */}
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-mono uppercase tracking-wider text-white/75">
+                    {dateFull} · {diffDays === 0 ? 'Welcome to 2027' : `${diffDays}d to 2027`}
+                  </div>
+                  <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mt-1">
+                    {greeting}, {state.profile.name}.
+                  </h1>
+                  <p className="text-xs sm:text-sm text-white/80 mt-1 font-mono tabular-nums">
+                    {habitsDoneToday} of {state.today.habits.length} habits complete ·{' '}
+                    {dateBig} · {nextTask ? `Next: ${nextTask.title}` : 'Open lane ahead'}
+                  </p>
                 </div>
-                <h1 className="obsidian-display text-4xl sm:text-5xl text-white font-mono tabular-nums">
-                  {dateBig}
-                </h1>
-                <div className="text-xs text-zinc-400 mt-1">{dateFull}</div>
+
+                {/* 4 Interactive Lighting-Mode Buttons */}
+                <div
+                  role="group"
+                  aria-label="Lighting mode"
+                  className="inline-flex items-center gap-1 p-1 rounded-xl bg-black/30 backdrop-blur-md border border-white/15 self-start shrink-0"
+                >
+                  {(
+                    [
+                      { id: 'sunrise', label: 'Sunrise', icon: Sunrise },
+                      { id: 'daylight', label: 'Daylight', icon: Sun },
+                      { id: 'golden', label: 'Golden', icon: Sunset },
+                      { id: 'night', label: 'Night', icon: Moon },
+                    ] as const
+                  ).map((mode) => {
+                    const Icon = mode.icon;
+                    const active = effectiveSky === mode.id;
+                    return (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        onClick={() => {
+                          soundEffects.playSoftClick();
+                          dispatch({ type: 'SET_SKY_MODE', skyMode: mode.id });
+                        }}
+                        title={mode.label}
+                        className={cn(
+                          'px-2.5 py-1.5 rounded-lg text-[11px] font-mono inline-flex items-center gap-1 transition-colors cursor-pointer',
+                          active
+                            ? 'bg-white text-zinc-950 font-semibold shadow-sm'
+                            : 'text-white/75 hover:text-white hover:bg-white/10'
+                        )}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        <span className="hidden md:inline">{mode.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="text-right shrink-0">
-                <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#0A0C0B] border border-white/[0.08] text-[11px] font-mono text-zinc-400">
-                  Next Up
-                </span>
-                <div className="mt-2 text-sm font-semibold text-white max-w-[160px] truncate">
-                  {nextTask ? nextTask.title : 'All clear today'}
+
+              {/* Day Progress Glowing Bar */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-mono text-white/85">
+                  <span>Day Progress</span>
+                  <span className="font-bold tabular-nums">{rings.pulse}%</span>
                 </div>
-                <div className="text-xs font-mono text-[#22C55E]">
-                  {nextTask ? `${nextTask.time} · ${nextTask.duration}` : 'Ready'}
+                <div className="w-full h-2.5 rounded-full bg-black/35 overflow-hidden border border-white/10">
+                  <div
+                    className="h-full rounded-full transition-[width] duration-500"
+                    style={{
+                      width: `${Math.max(4, rings.pulse)}%`,
+                      background: 'linear-gradient(90deg, var(--color-accent), #a7f3d0)',
+                      boxShadow: '0 0 18px var(--theme-glow)',
+                    }}
+                  />
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
+          {/* 1. INTERACTIVE ENERGY RULER (0% - 100%) */}
+          <SpotlightCard liftOnHover={false} className="p-5 lg:col-span-5 flex flex-col justify-between gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Activity className="w-4 h-4 text-[#22C55E]" />
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-white">
+                  How much is in you today?
+                </h2>
+              </div>
+              <span className="text-lg font-bold font-mono text-[#22C55E] tabular-nums">
+                {energyPct}%
+              </span>
+            </div>
+
+            <div className="space-y-2 py-1">
+              <div className="relative flex items-center">
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={energyPct}
+                  aria-label="Daily energy ruler"
+                  onChange={(e) => {
+                    soundEffects.playMechanicalTick();
+                    dispatch({ type: 'SET_ENERGY_PCT', energyPct: Number(e.target.value) });
+                  }}
+                  className="life-slider w-full"
+                />
+              </div>
+              {/* Tick Marks */}
+              <div className="flex items-center justify-between px-0.5 pointer-events-none">
+                {[0, 20, 40, 60, 80, 100].map((mark) => (
+                  <div key={mark} className="flex flex-col items-center gap-1">
+                    <span
+                      className={cn(
+                        'w-px h-2',
+                        energyPct >= mark ? 'bg-[#22C55E]' : 'bg-white/20'
+                      )}
+                    />
+                    <span className="text-[9px] font-mono text-zinc-500">{mark}%</span>
+                  </div>
+                ))}
               </div>
             </div>
 
-            <div className="mt-5 pt-4 border-t border-white/[0.06]">
-              <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="text-zinc-400">Countdown to 2027</span>
-                <span className="font-mono font-semibold text-[#22C55E] tabular-nums inline-flex items-center gap-1">
-                  {diffDays === 0 ? (
-                    'Welcome to 2027!'
-                  ) : (
-                    <>
-                      <RollingNumber value={diffDays} />
-                      <span>days to 2027</span>
-                    </>
-                  )}
-                </span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[#22C55E] transition-opacity duration-500"
-                  style={{ width: `${pctYear.toFixed(1)}%` }}
-                />
-              </div>
-            </div>
+            <div className="px-3 py-2 rounded-xl bg-[#0A0C0B] border border-white/[0.07] text-xs text-zinc-200 flex items-center justify-between gap-2">
+              <span>{energyCaption}</span>
+              <span className="text-[10px] font-mono text-[#22C55E] shrink-0">
+                {Math.round(pctYear)}% of 2026
+              </span>
             </div>
           </SpotlightCard>
 
@@ -979,47 +1224,29 @@ export const TodayView: React.FC = () => {
             <WaterTracker3D />
           </div>
 
-          {/* 7. SLEEP TRACKER */}
-          <div className="bento-card p-5 lg:col-span-4 flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-2">
+          {/* 7. SLEEP TRACKER WITH DRAGGABLE SEMICIRCULAR ARC DIAL */}
+          <div className="bento-card p-5 lg:col-span-4 flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Moon className="w-4 h-4 text-purple-400" />
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-white">Sleep</h2>
               </div>
               <span className="text-[11px] font-mono text-zinc-400">
-                7d avg: <strong className="text-purple-300">{sleepAvg}h</strong>
+                {DAY_FULL[sleepSel]} · 7d avg <strong className="text-purple-300">{sleepAvg}h</strong>
               </span>
             </div>
 
-            <div className="flex items-end justify-between my-2">
-              <div>
-                <div className="text-3xl font-bold font-mono tabular-nums text-white inline-flex items-baseline">
-                  <RollingNumber value={sleepDays[sleepSel].toFixed(1)} />
-                  <span className="text-xl ml-0.5 text-zinc-400">h</span>
-                </div>
-                <div className="text-[11px] text-zinc-400">Selected: {DAY_FULL[sleepSel]}</div>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => dispatch({ type: 'ADJUST_SLEEP', delta: -0.5 })}
-                  className="app-btn-secondary px-2.5 py-1.5 text-xs font-mono"
-                >
-                  -0.5h
-                </button>
-                <button
-                  type="button"
-                  onClick={() => dispatch({ type: 'ADJUST_SLEEP', delta: 0.5 })}
-                  className="px-2.5 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-xs font-mono text-purple-300 transition-colors"
-                >
-                  +0.5h
-                </button>
-              </div>
-            </div>
+            <SleepArcDial
+              hours={sleepDays[sleepSel]}
+              targetHours={state.profile.targets.sleep}
+              onChange={(nextHrs) => {
+                const delta = Number((nextHrs - sleepDays[sleepSel]).toFixed(1));
+                if (delta !== 0) dispatch({ type: 'ADJUST_SLEEP', delta });
+              }}
+            />
 
-            <div className="grid grid-cols-7 gap-2 items-end h-20 pt-2 mt-1 border-t border-white/[0.06]">
+            <div className="grid grid-cols-7 gap-1.5 items-end pt-1 border-t border-white/[0.06]">
               {sleepDays.map((hrs, idx) => {
-                const hPct = hrs > 0 ? Math.min(100, Math.max(15, (hrs / 10) * 100)) : 8;
                 const active = idx === sleepSel;
                 return (
                   <button
@@ -1027,27 +1254,14 @@ export const TodayView: React.FC = () => {
                     type="button"
                     onClick={() => dispatch({ type: 'SELECT_SLEEP_DAY', index: idx })}
                     aria-label={`${DAY_FULL[idx]}: ${hrs} hours`}
-                    className="flex flex-col items-center gap-1 h-full justify-end group"
+                    className={cn(
+                      'py-1 rounded-lg text-[10px] font-mono transition-colors cursor-pointer border',
+                      active
+                        ? 'bg-[#22C55E]/20 border-[#22C55E]/40 text-[#22C55E] font-bold'
+                        : 'bg-[#0A0C0B] border-white/[0.05] text-zinc-500 hover:text-white'
+                    )}
                   >
-                    <div
-                      className={cn(
-                        'w-full rounded-t-md transition-opacity',
-                        active
-                          ? 'bg-purple-400'
-                          : hrs > 0
-                            ? 'bg-white/[0.16] group-hover:bg-purple-400/50'
-                            : 'bg-white/[0.05]'
-                      )}
-                      style={{ height: `${hPct}%` }}
-                    />
-                    <span
-                      className={cn(
-                        'text-[10px] font-mono',
-                        active ? 'text-purple-300 font-bold' : 'text-zinc-500'
-                      )}
-                    >
-                      {DAY_INITIALS[idx]}
-                    </span>
+                    {DAY_INITIALS[idx]}
                   </button>
                 );
               })}
@@ -1105,102 +1319,108 @@ export const TodayView: React.FC = () => {
             </div>
           </div>
 
-          {/* 9. HABITS */}
+          {/* 9. LIVING HABIT CARDS GRID */}
           <div className="bento-card p-5 lg:col-span-5 flex flex-col justify-between">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#22C55E]" />
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-white">Habits</h2>
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-white">
+                  Living Habits
+                </h2>
               </div>
               <span className="text-xs font-mono font-semibold text-[#22C55E] tabular-nums">
-                {habitsPct}%
+                {habitsDoneToday}/{state.today.habits.length} · {habitsPct}%
               </span>
             </div>
 
-                <div className="space-y-2 max-h-[185px] overflow-y-auto pr-1 flex-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[240px] overflow-y-auto pr-1 flex-1">
               {state.today.habits.length === 0 ? (
-                <div className="text-xs text-zinc-500 py-5 text-center">
+                <div className="sm:col-span-2 text-xs text-zinc-500 py-5 text-center">
                   Add your first daily habit below.
                 </div>
               ) : (
                 state.today.habits.map((h) => {
                   const streakDays = h.currentStreak ?? h.streak.filter(Boolean).length;
-                  const strength = Math.round(
-                    h.behaviorStrength ?? Math.min(100, (h.streak.filter(Boolean).length / 7) * 100)
-                  );
+                  const checkedToday = h.streak[6];
                   return (
                     <div
                       key={h.id}
-                      className="group flex items-center justify-between gap-2 p-2 rounded-xl bg-[#0A0C0B] border border-white/[0.06]"
+                      onClick={(e) => {
+                        notifyHabitToggleFeedback(h, e);
+                        dispatch({ type: 'TOGGLE_HABIT_DAY', id: h.id, dayIndex: 6 });
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          notifyHabitToggleFeedback(h);
+                          dispatch({ type: 'TOGGLE_HABIT_DAY', id: h.id, dayIndex: 6 });
+                        }
+                      }}
+                      className={cn(
+                        'group relative p-3 rounded-xl border transition-all cursor-pointer select-none flex flex-col justify-between gap-2',
+                        checkedToday
+                          ? 'habit-bloom-active bg-[#22C55E]/15 border-[#22C55E]/50 shadow-[0_0_20px_-6px_var(--theme-glow)]'
+                          : 'bg-[#0A0C0B] border-white/[0.08] hover:border-white/[0.18]'
+                      )}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <TactileCheckbox
-                          variant="habit"
-                          checked={h.streak[6]}
-                          ariaLabel={`Toggle ${h.name} today`}
-                          onToggle={() => {
-                            notifyHabitToggleFeedback(h);
-                            dispatch({ type: 'TOGGLE_HABIT_DAY', id: h.id, dayIndex: 6 });
-                          }}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <span
-                              className={cn(
-                                'text-xs sm:text-sm truncate',
-                                h.streak[6] ? 'text-white' : 'text-zinc-300'
-                              )}
-                            >
-                              {h.name}
-                            </span>
-                            <motion.span
-                              key={streakDays}
-                              initial={prefersReducedMotion ? false : { scale: 1.32 }}
-                              animate={{ scale: 1 }}
-                              transition={{ type: 'spring', stiffness: 360, damping: 20 }}
-                              className="text-[10px] font-mono text-[#22C55E] shrink-0"
-                            >
-                              <RollingNumber value={streakDays} />d
-                            </motion.span>
-                            <span
-                              className="text-[10px] font-mono text-zinc-400 shrink-0 tabular-nums"
-                              title="21-day behavior strength"
-                            >
-                              {strength}%
-                            </span>
-                          </div>
-                          {h.neverMissTwice && !h.streak[6] && (
-                            <div className="text-[10px] font-mono text-amber-300">
-                              Never miss twice
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={cn(
+                              'w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors',
+                              checkedToday
+                                ? 'bg-[#22C55E] text-[#05120A]'
+                                : 'bg-white/[0.06] text-zinc-400'
+                            )}
+                          >
+                            <CheckCircle2 className="w-4 h-4" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-white truncate">{h.name}</div>
+                            <div className="text-[10px] font-mono text-amber-400 inline-flex items-center gap-1">
+                              <Flame className="w-2.5 h-2.5" />
+                              <RollingNumber value={streakDays} />d streak
                             </div>
-                          )}
+                          </div>
                         </div>
-                      </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      {h.streak.map((done, dIdx) => (
                         <button
-                          key={dIdx}
                           type="button"
-                          onClick={() =>
-                            dispatch({ type: 'TOGGLE_HABIT_DAY', id: h.id, dayIndex: dIdx })
-                          }
-                          title={`Toggle ${DAY_FULL[dIdx]}`}
-                          className={cn(
-                            'w-2.5 h-2.5 rounded-full transition-transform hover:scale-125',
-                            done ? 'bg-[#22C55E]' : 'bg-white/[0.1]'
-                          )}
-                        />
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => dispatch({ type: 'DELETE_HABIT', id: h.id })}
-                        aria-label={`Delete habit ${h.name}`}
-                        className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 ml-1 text-rose-400 hover:text-rose-300 transition-opacity"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            dispatch({ type: 'DELETE_HABIT', id: h.id });
+                          }}
+                          aria-label={`Delete habit ${h.name}`}
+                          className="opacity-60 sm:opacity-0 sm:group-hover:opacity-100 text-rose-400 hover:text-rose-300 transition-opacity p-0.5"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-1 pt-1">
+                        <div className="flex items-center gap-1">
+                          {h.streak.map((done, dIdx) => (
+                            <button
+                              key={dIdx}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                dispatch({ type: 'TOGGLE_HABIT_DAY', id: h.id, dayIndex: dIdx });
+                              }}
+                              title={`Toggle ${DAY_FULL[dIdx]}`}
+                              className={cn(
+                                'w-2.5 h-2.5 rounded-full transition-transform hover:scale-125',
+                                done ? 'bg-[#22C55E]' : 'bg-white/[0.12]'
+                              )}
+                            />
+                          ))}
+                        </div>
+                        <span className="text-[10px] font-mono text-zinc-500">
+                          {checkedToday ? '+15 XP' : 'Tap'}
+                        </span>
+                      </div>
                     </div>
-                  </div>
                   );
                 })
               )}
@@ -1283,6 +1503,269 @@ export const TodayView: React.FC = () => {
                 </div>
               )}
             </form>
+          </div>
+
+          {/* 9.5 TIME-OF-DAY TASKS (MORNING / AFTERNOON NOW / EVENING) */}
+          <div className="bento-card p-5 lg:col-span-12 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ListTodo className="w-4 h-4 text-[#22C55E]" />
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-white">
+                  Time-of-Day Tasks
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDoneTodayExpanded((v) => !v)}
+                className="px-3 py-1 rounded-full bg-[#0A0C0B] border border-white/[0.1] text-[11px] font-mono text-zinc-300 hover:text-white inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Done Today ({groupedDayTasks.doneToday.length})</span>
+                {doneTodayExpanded ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              {(
+                [
+                  { id: 'morning' as const, label: 'Morning', icon: Sunrise, items: groupedDayTasks.morning },
+                  { id: 'afternoon' as const, label: 'Afternoon', icon: Sun, items: groupedDayTasks.afternoon },
+                  { id: 'evening' as const, label: 'Evening', icon: Moon, items: groupedDayTasks.evening },
+                ] as const
+              ).map((slot) => {
+                const Icon = slot.icon;
+                const isNow = currentTimeSlot === slot.id;
+                return (
+                  <div
+                    key={slot.id}
+                    className={cn(
+                      'p-3.5 rounded-xl bg-[#0A0C0B] border flex flex-col justify-between gap-3',
+                      isNow ? 'border-[#22C55E]/40' : 'border-white/[0.07]'
+                    )}
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
+                          <Icon className={cn('w-3.5 h-3.5', isNow ? 'text-[#22C55E]' : 'text-zinc-400')} />
+                          {slot.label}
+                        </span>
+                        {isNow && (
+                          <span className="px-1.5 py-0.5 rounded bg-[#22C55E] text-[#05120A] font-mono text-[9px] font-bold tracking-wider">
+                            NOW
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5 max-h-[160px] overflow-y-auto pr-0.5">
+                        {slot.items.length === 0 ? (
+                          <p className="text-[11px] text-zinc-500 py-2">No tasks in {slot.label.toLowerCase()}.</p>
+                        ) : (
+                          slot.items.map((t) => (
+                            <div
+                              key={t.id}
+                              onClick={(e) => {
+                                notifyTaskToggleFeedback(t, e);
+                                dispatch({ type: 'TOGGLE_TASK', id: t.id });
+                              }}
+                              className="flex items-center gap-2 p-2 rounded-lg bg-[#0E1110] border border-white/[0.06] hover:border-[#22C55E]/35 cursor-pointer"
+                            >
+                              <TactileCheckbox
+                                checked={t.done}
+                                ariaLabel={`Complete ${t.text}`}
+                                onToggle={() => {
+                                  notifyTaskToggleFeedback(t);
+                                  dispatch({ type: 'TOGGLE_TASK', id: t.id });
+                                }}
+                              />
+                              <span className="text-xs text-white truncate flex-1">{t.text}</span>
+                              <span className="text-[9px] font-mono text-[#22C55E] shrink-0">
+                                +{t.xpValue ?? 10}
+                              </span>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+
+                    <form onSubmit={(e) => handleAddSlotTask(e, slot.id)} className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={slotInputs[slot.id]}
+                        onChange={(e) =>
+                          setSlotInputs((prev) => ({ ...prev, [slot.id]: e.target.value }))
+                        }
+                        placeholder={`+ Add ${slot.label.toLowerCase()} task`}
+                        className="flex-1 min-w-0 bg-[#0E1110] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-base sm:text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#22C55E]/50"
+                      />
+                      <button
+                        type="submit"
+                        aria-label={`Add task to ${slot.label}`}
+                        className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-[#22C55E]/20 text-[#22C55E] cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </form>
+                  </div>
+                );
+              })}
+            </div>
+
+            {doneTodayExpanded && groupedDayTasks.doneToday.length > 0 && (
+              <div className="pt-2 border-t border-white/[0.07] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {groupedDayTasks.doneToday.map((t) => (
+                  <div
+                    key={t.id}
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#0A0C0B] border border-white/[0.06] opacity-75"
+                  >
+                    <TactileCheckbox
+                      checked
+                      ariaLabel={`Reopen ${t.text}`}
+                      onToggle={() => dispatch({ type: 'TOGGLE_TASK', id: t.id })}
+                    />
+                    <span className="text-xs line-through text-zinc-400 truncate">{t.text}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* 9.6 QUICK MICRO-TRACKERS ROW (STEPS, SUPPLEMENTS, GROWTH TREE, MEDALS) */}
+          <div className="lg:col-span-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4">
+            {/* Steps Micro-Tracker */}
+            <div className="bento-card p-4 lg:col-span-3 flex flex-col justify-between gap-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400 inline-flex items-center gap-1.5">
+                  <Footprints className="w-3.5 h-3.5 text-[#22C55E]" />
+                  Steps
+                </span>
+                <span className="text-[11px] font-mono text-[#22C55E]">{stepsPct}%</span>
+              </div>
+              <div>
+                <div className="text-2xl font-bold font-mono text-white tabular-nums">
+                  <RollingNumber value={steps} format={(n) => Math.round(n).toLocaleString()} />
+                </div>
+                <div className="text-[10px] font-mono text-zinc-500">Goal {stepsGoal.toLocaleString()}</div>
+                <div className="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden mt-2">
+                  <div
+                    className="h-full rounded-full bg-[#22C55E] transition-[width] duration-300"
+                    style={{ width: `${stepsPct}%` }}
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  soundEffects.playTaskComplete();
+                  dispatch({ type: 'ADD_STEPS', delta: 1000 });
+                  triggerXpPopup('+5 XP', e.clientX, e.clientY);
+                }}
+                className="app-btn-secondary w-full py-1.5 text-xs font-mono text-[#22C55E] cursor-pointer"
+              >
+                +1,000 steps
+              </button>
+            </div>
+
+            {/* Supplements / Daily Rituals */}
+            <div className="bento-card p-4 lg:col-span-3 flex flex-col justify-between gap-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400 inline-flex items-center gap-1.5">
+                  <Pill className="w-3.5 h-3.5 text-sky-400" />
+                  Daily Rituals
+                </span>
+                <span className="text-[10px] font-mono text-zinc-500">
+                  {supplements.filter((s) => s.takenDates.includes(todayKey)).length}/{supplements.length}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {supplements.map((s) => {
+                  const taken = s.takenDates.includes(todayKey);
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={(e) => {
+                        soundEffects.playSoftClick();
+                        dispatch({ type: 'TOGGLE_SUPPLEMENT', id: s.id });
+                        if (!taken) triggerXpPopup('+5 XP', e.clientX, e.clientY);
+                      }}
+                      className={cn(
+                        'p-2 rounded-xl border text-left transition-all cursor-pointer',
+                        taken
+                          ? 'bg-[#22C55E]/15 border-[#22C55E]/45 text-white'
+                          : 'bg-[#0A0C0B] border-white/[0.08] text-zinc-400 hover:text-white'
+                      )}
+                    >
+                      <div className="text-[11px] font-semibold truncate">{s.name}</div>
+                      <div className="text-[9px] font-mono opacity-75">{s.dose}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Living Growth Tree Preview Card */}
+            <button
+              type="button"
+              onClick={() => setGrowthTreeOpen(true)}
+              className="bento-card p-4 lg:col-span-3 flex items-center gap-3 text-left cursor-pointer"
+            >
+              <div className="shrink-0">
+                <GrowthTreeArtwork stage={xp.stage} size={78} />
+              </div>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-[#22C55E] inline-flex items-center gap-1">
+                  <Sprout className="w-3 h-3" />
+                  <span>Growth Tree</span>
+                </div>
+                <div className="text-lg font-bold font-mono text-white tabular-nums">
+                  Lv {xp.level} · {xp.totalXp} XP
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#22C55E]"
+                    style={{ width: `${xp.progressPct}%` }}
+                  />
+                </div>
+                <div className="text-[10px] font-mono text-zinc-400 truncate">
+                  {xp.stageLabel} · Open Heatmap
+                </div>
+              </div>
+            </button>
+
+            {/* Medals Shelf */}
+            <div className="bento-card p-4 lg:col-span-3 flex flex-col justify-between gap-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400 inline-flex items-center gap-1.5">
+                  <Award className="w-3.5 h-3.5 text-amber-400" />
+                  Medals Shelf
+                </span>
+                <span className="text-[10px] font-mono text-amber-400">
+                  {medals.filter((m) => m.unlocked).length}/{medals.length}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {medals.map((m) => (
+                  <div
+                    key={m.id}
+                    title={`${m.title}: ${m.description}`}
+                    className={cn(
+                      'p-2 rounded-xl border flex flex-col items-center justify-center text-center gap-1',
+                      m.unlocked
+                        ? 'bg-white/[0.06] border-white/20'
+                        : 'bg-[#0A0C0B] border-white/[0.06] opacity-40 grayscale'
+                    )}
+                  >
+                    <Award className="w-4 h-4" style={{ color: m.accent }} />
+                    <span className="text-[9px] font-mono text-white leading-tight line-clamp-1">
+                      {m.title.split(' ')[0]}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
 
           {/* 10. READING */}
@@ -1714,6 +2197,7 @@ export const TodayView: React.FC = () => {
                 ))
               )}
             </div>
+          </div>
           </div>
         </motion.section>
       )}

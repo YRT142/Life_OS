@@ -21,9 +21,11 @@ import {
 } from '../../types/lifeos';
 import { useLifeOS } from '../../store/LifeOSContext';
 import { RollingNumber } from '../RollingNumber';
+import { GrowthTreeArtwork } from '../GrowthTreeArtwork';
 import { soundEffects } from '../../utils/soundEffects';
 import { getLocalDateKey } from '../../utils/dailyRollover';
 import { computeGoalProgress, computePillarMomentum } from '../../utils/progressionEngine';
+import type { XpBreakdown } from '../../utils/xpSystem';
 import { cn } from '../../lib/utils';
 
 const PIXEL_CLASSES = [
@@ -47,6 +49,7 @@ export const Year2027View: React.FC = () => {
   const [newSkillName, setNewSkillName] = useState('');
   const [newSkillCat, setNewSkillCat] = useState<TaskCategory>('deep');
   const [newSkillGoalId, setNewSkillGoalId] = useState('');
+  const [evolutionDay, setEvolutionDay] = useState(1);
 
   const todayKey = getLocalDateKey();
   const pillarMomentum = useMemo(() => computePillarMomentum(state, todayKey), [state, todayKey]);
@@ -65,6 +68,29 @@ export const Year2027View: React.FC = () => {
 
   const values = LIFE_WHEEL_PILLARS.map((p) => state.year2027.wheel[p]);
   const avg = (values.reduce((a, b) => a + b, 0) / values.length).toFixed(1);
+
+  const evoRatio = Math.max(0, Math.min(1, (evolutionDay - 1) / 364));
+  const previewValues = useMemo(
+    () =>
+      LIFE_WHEEL_PILLARS.map((p) => {
+        const base = state.year2027.wheel[p];
+        const target = Math.min(10, Math.max(base, base + 3));
+        return Number((base + (target - base) * evoRatio).toFixed(1));
+      }),
+    [state.year2027.wheel, evoRatio]
+  );
+  const evoStage: XpBreakdown['stage'] =
+    evolutionDay >= 270
+      ? 'luminous'
+      : evolutionDay >= 150
+        ? 'canopy'
+        : evolutionDay >= 45
+          ? 'sapling'
+          : 'seed';
+  const evoDateLabel = useMemo(() => {
+    const dt = new Date(2027, 0, 1 + (evolutionDay - 1));
+    return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }, [evolutionDay]);
 
   const lowest = useMemo(() => {
     let key = LIFE_WHEEL_PILLARS[0];
@@ -88,7 +114,7 @@ export const Year2027View: React.FC = () => {
     return [cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius] as const;
   };
 
-  const dataPts = values.map((v, i) => getPt(i, (v / 10) * maxR));
+  const dataPts = previewValues.map((v, i) => getPt(i, (v / 10) * maxR));
   const polyPoints = dataPts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
 
   const start2026 = new Date('2026-01-01T00:00:00');
@@ -105,6 +131,69 @@ export const Year2027View: React.FC = () => {
 
   return (
     <section className="space-y-5">
+      {/* Interactive Day 1 -> Day 365 Evolution Preview Slider */}
+      <div className="bento-card p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+        <div className="md:col-span-3 flex items-center gap-3">
+          <div className="shrink-0">
+            <GrowthTreeArtwork stage={evoStage} size={86} />
+          </div>
+          <div>
+            <div className="text-[10px] font-mono uppercase tracking-wider text-[#22C55E]">
+              Evolution Preview
+            </div>
+            <div className="text-xl font-bold font-mono text-white tabular-nums">
+              Day {evolutionDay}
+            </div>
+            <div className="text-xs font-mono text-zinc-400">{evoDateLabel}, 2027</div>
+          </div>
+        </div>
+
+        <div className="md:col-span-9 space-y-2.5">
+          <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400">
+            <span>Jan 1 (Baseline)</span>
+            <span className="text-[#22C55E]">
+              Drag to preview compounding across your Life Wheel &amp; Growth Tree
+            </span>
+            <span>Dec 31 (Peak)</span>
+          </div>
+          <input
+            type="range"
+            min={1}
+            max={365}
+            value={evolutionDay}
+            aria-label="2027 Day 1 to Day 365 evolution preview"
+            onChange={(e) => setEvolutionDay(Number(e.target.value))}
+            className="life-slider w-full"
+          />
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            {[
+              { day: 1, label: 'Day 1 · Seed' },
+              { day: 45, label: 'Day 45 · Sapling' },
+              { day: 150, label: 'Day 150 · Canopy' },
+              { day: 270, label: 'Day 270 · Luminous' },
+              { day: 365, label: 'Day 365 · Mastery' },
+            ].map((m) => {
+              const reached = evolutionDay >= m.day;
+              return (
+                <button
+                  key={m.day}
+                  type="button"
+                  onClick={() => setEvolutionDay(m.day)}
+                  className={cn(
+                    'px-2.5 py-1 rounded-full text-[10px] font-mono border transition-colors cursor-pointer',
+                    reached
+                      ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-[#22C55E]'
+                      : 'bg-[#0A0C0B] border-white/[0.08] text-zinc-500 hover:text-zinc-300'
+                  )}
+                >
+                  {m.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* 7-Axis Life Wheel Sliders + Radar Chart */}
         <div className="bento-card p-6 lg:col-span-8">

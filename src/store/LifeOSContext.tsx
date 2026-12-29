@@ -8,23 +8,32 @@ import React, {
   useState,
 } from 'react';
 import type {
+  BookItem,
+  BudgetTransaction,
   CalendarBlock,
+  DailyJournalEntry,
   DailyRhythmStage,
   DripQuadrant,
   EisenhowerQuadrant,
   HabitFrequency,
   LifeOSState,
   LifeWheelPillar,
+  MealLogEntry,
   MindMapNode,
+  MomentCard,
   PlanItem,
   ProfileTargets,
   QuarterMilestone,
+  SavingsJar,
   SkillItem,
+  SkyMode,
   TaskCategory,
   TaskItem,
   TaskStatus,
+  ThemeId,
   ToastItem,
   ToastType,
+  WorkoutSession,
   WorkspaceView,
   YearlyGoalItem,
 } from '../types/lifeos';
@@ -50,6 +59,12 @@ import {
   shiftDateKey,
 } from '../utils/dailyRollover';
 import { reconcileProgression } from '../utils/progressionEngine';
+import {
+  DEFAULT_SUPPLEMENTS,
+  SAMPLE_BOOKS,
+  SAMPLE_JARS,
+  applyThemeAttribute,
+} from '../utils/xpSystem';
 import { createId, formatHourCompact, formatShortDate, getTodayKey } from '../lib/utils';
 
 export type LifeOSAction =
@@ -176,6 +191,29 @@ export type LifeOSAction =
       };
       rebuildMode: 'merge' | 'rebuild';
     }
+  | { type: 'SET_PROFILE_THEME'; theme: ThemeId }
+  | { type: 'SET_SKY_MODE'; skyMode: SkyMode }
+  | { type: 'SET_ENERGY_PCT'; energyPct: number }
+  | { type: 'ADD_STEPS'; delta: number }
+  | { type: 'TOGGLE_SUPPLEMENT'; id: string }
+  | { type: 'ADD_BOOK'; book: BookItem }
+  | { type: 'UPDATE_BOOK'; id: string; patch: Partial<BookItem> }
+  | { type: 'DELETE_BOOK'; id: string }
+  | { type: 'SET_BUDGET_CURRENCY'; currency: 'INR' | 'USD' }
+  | { type: 'SET_MONTHLY_INCOME'; amount: number }
+  | { type: 'ADD_TRANSACTION'; tx: BudgetTransaction }
+  | { type: 'DELETE_TRANSACTION'; id: string }
+  | { type: 'ADD_JAR'; jar: SavingsJar }
+  | { type: 'UPDATE_JAR_BALANCE'; id: string; delta: number }
+  | { type: 'DELETE_JAR'; id: string }
+  | { type: 'ADD_WORKOUT'; session: WorkoutSession }
+  | { type: 'DELETE_WORKOUT'; id: string }
+  | { type: 'ADD_MEAL'; meal: MealLogEntry }
+  | { type: 'DELETE_MEAL'; id: string }
+  | { type: 'SAVE_DAILY_JOURNAL'; entry: DailyJournalEntry }
+  | { type: 'ADD_MOMENT'; moment: MomentCard }
+  | { type: 'TOGGLE_MOMENT_FAV'; id: string }
+  | { type: 'DELETE_MOMENT'; id: string }
   | { type: 'MARK_SYNCED'; syncedAt: string };
 
 function touch(state: LifeOSState): LifeOSState {
@@ -1679,6 +1717,190 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       });
     }
 
+    case 'SET_PROFILE_THEME':
+      return touch({
+        ...state,
+        profile: { ...state.profile, theme: action.theme },
+      });
+
+    case 'SET_SKY_MODE':
+      return touch({
+        ...state,
+        today: { ...state.today, skyMode: action.skyMode },
+      });
+
+    case 'SET_ENERGY_PCT':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          energyPct: Math.max(0, Math.min(100, Math.round(action.energyPct))),
+        },
+      });
+
+    case 'ADD_STEPS':
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          steps: Math.max(0, (state.today.steps ?? 0) + action.delta),
+        },
+      });
+
+    case 'TOGGLE_SUPPLEMENT': {
+      const list = state.today.supplements ?? DEFAULT_SUPPLEMENTS;
+      return touch({
+        ...state,
+        today: {
+          ...state.today,
+          supplements: list.map((sup) => {
+            if (sup.id !== action.id) return sup;
+            const exists = sup.takenDates.includes(todayKey);
+            return {
+              ...sup,
+              takenDates: exists
+                ? sup.takenDates.filter((d) => d !== todayKey)
+                : [...sup.takenDates, todayKey],
+            };
+          }),
+        },
+      });
+    }
+
+    case 'ADD_BOOK':
+      return touch({
+        ...state,
+        bookshelf: [action.book, ...(state.bookshelf ?? [])],
+      });
+
+    case 'UPDATE_BOOK':
+      return touch({
+        ...state,
+        bookshelf: (state.bookshelf ?? SAMPLE_BOOKS).map((b) => {
+          if (b.id !== action.id) return b;
+          const next = { ...b, ...action.patch };
+          if (next.currentPage >= next.totalPages && next.totalPages > 0) {
+            next.currentPage = next.totalPages;
+            next.status = 'finished';
+            next.finishedAt = next.finishedAt ?? todayKey;
+          } else if (action.patch.currentPage !== undefined && next.currentPage > 0 && next.status === 'queued') {
+            next.status = 'reading';
+          }
+          return next;
+        }),
+      });
+
+    case 'DELETE_BOOK':
+      return touch({
+        ...state,
+        bookshelf: (state.bookshelf ?? []).filter((b) => b.id !== action.id),
+      });
+
+    case 'SET_BUDGET_CURRENCY': {
+      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 65000, transactions: [], jars: SAMPLE_JARS };
+      return touch({ ...state, budget: { ...cur, currency: action.currency } });
+    }
+
+    case 'SET_MONTHLY_INCOME': {
+      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 65000, transactions: [], jars: SAMPLE_JARS };
+      return touch({ ...state, budget: { ...cur, monthlyIncome: Math.max(0, action.amount) } });
+    }
+
+    case 'ADD_TRANSACTION': {
+      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 65000, transactions: [], jars: SAMPLE_JARS };
+      return touch({ ...state, budget: { ...cur, transactions: [action.tx, ...cur.transactions] } });
+    }
+
+    case 'DELETE_TRANSACTION': {
+      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 65000, transactions: [], jars: SAMPLE_JARS };
+      return touch({
+        ...state,
+        budget: { ...cur, transactions: cur.transactions.filter((t) => t.id !== action.id) },
+      });
+    }
+
+    case 'ADD_JAR': {
+      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 65000, transactions: [], jars: SAMPLE_JARS };
+      return touch({ ...state, budget: { ...cur, jars: [...cur.jars, action.jar] } });
+    }
+
+    case 'UPDATE_JAR_BALANCE': {
+      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 65000, transactions: [], jars: SAMPLE_JARS };
+      return touch({
+        ...state,
+        budget: {
+          ...cur,
+          jars: cur.jars.map((j) =>
+            j.id === action.id ? { ...j, saved: Math.max(0, j.saved + action.delta) } : j
+          ),
+        },
+      });
+    }
+
+    case 'DELETE_JAR': {
+      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 65000, transactions: [], jars: SAMPLE_JARS };
+      return touch({ ...state, budget: { ...cur, jars: cur.jars.filter((j) => j.id !== action.id) } });
+    }
+
+    case 'ADD_WORKOUT': {
+      const cur = state.health ?? { workouts: [], weeklyTargetMin: 180, meals: [] };
+      return touchAndReconcile({
+        ...state,
+        today: { ...state.today, move: state.today.move + (action.session.date === todayKey ? action.session.minutes : 0) },
+        health: { ...cur, workouts: [action.session, ...cur.workouts] },
+      });
+    }
+
+    case 'DELETE_WORKOUT': {
+      const cur = state.health ?? { workouts: [], weeklyTargetMin: 180, meals: [] };
+      return touch({ ...state, health: { ...cur, workouts: cur.workouts.filter((w) => w.id !== action.id) } });
+    }
+
+    case 'ADD_MEAL': {
+      const cur = state.health ?? { workouts: [], weeklyTargetMin: 180, meals: [] };
+      return touch({ ...state, health: { ...cur, meals: [action.meal, ...cur.meals] } });
+    }
+
+    case 'DELETE_MEAL': {
+      const cur = state.health ?? { workouts: [], weeklyTargetMin: 180, meals: [] };
+      return touch({ ...state, health: { ...cur, meals: cur.meals.filter((m) => m.id !== action.id) } });
+    }
+
+    case 'SAVE_DAILY_JOURNAL': {
+      const cur = state.journalMoments ?? { entries: {}, moments: [] };
+      return touch({
+        ...state,
+        journalMoments: {
+          ...cur,
+          entries: { ...cur.entries, [action.entry.date]: action.entry },
+        },
+      });
+    }
+
+    case 'ADD_MOMENT': {
+      const cur = state.journalMoments ?? { entries: {}, moments: [] };
+      return touch({ ...state, journalMoments: { ...cur, moments: [action.moment, ...cur.moments] } });
+    }
+
+    case 'TOGGLE_MOMENT_FAV': {
+      const cur = state.journalMoments ?? { entries: {}, moments: [] };
+      return touch({
+        ...state,
+        journalMoments: {
+          ...cur,
+          moments: cur.moments.map((m) => (m.id === action.id ? { ...m, favorite: !m.favorite } : m)),
+        },
+      });
+    }
+
+    case 'DELETE_MOMENT': {
+      const cur = state.journalMoments ?? { entries: {}, moments: [] };
+      return touch({
+        ...state,
+        journalMoments: { ...cur, moments: cur.moments.filter((m) => m.id !== action.id) },
+      });
+    }
+
     case 'MARK_SYNCED':
       return {
         ...state,
@@ -1706,6 +1928,13 @@ interface ToastOptions {
   onAction?: () => void;
 }
 
+export interface FloatingXpItem {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+}
+
 interface LifeOSContextValue {
   state: LifeOSState;
   dispatch: React.Dispatch<LifeOSAction>;
@@ -1716,6 +1945,12 @@ interface LifeOSContextValue {
   importBackupFile: (file: File) => Promise<boolean>;
   focusOpen: boolean;
   setFocusOpen: (open: boolean) => void;
+  growthTreeOpen: boolean;
+  setGrowthTreeOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  quickTaskModalOpen: boolean;
+  setQuickTaskModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  floatingXps: FloatingXpItem[];
+  triggerXpPopup: (label: string, x?: number, y?: number) => void;
   focusTaskTitle: string;
   focusTaskId?: string;
   launchFocusForTask: (title: string, taskId?: string) => void;
@@ -1755,6 +1990,9 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [state, dispatch] = useReducer(reducer, initRef.current.state);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [focusOpen, setFocusOpen] = useState(false);
+  const [growthTreeOpen, setGrowthTreeOpen] = useState(false);
+  const [quickTaskModalOpen, setQuickTaskModalOpen] = useState(false);
+  const [floatingXps, setFloatingXps] = useState<FloatingXpItem[]>([]);
   const [focusTaskTitle, setFocusTaskTitle] = useState('Deep Work Session');
   const [focusTaskId, setFocusTaskId] = useState<string | undefined>(undefined);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -1853,10 +2091,27 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, [showToast]);
 
+  // Sync active theme attribute to document root
+  useEffect(() => {
+    applyThemeAttribute(state.profile.theme ?? 'obsidian');
+  }, [state.profile.theme]);
+
   // Persist synchronously on every state change (0ms perceived latency)
   useEffect(() => {
     saveStateToLocal(state);
   }, [state]);
+
+  const triggerXpPopup = useCallback((label: string, x?: number, y?: number) => {
+    const id = createId('xp');
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
+    const px = typeof x === 'number' && Number.isFinite(x) ? x : vw * 0.5;
+    const py = typeof y === 'number' && Number.isFinite(y) ? y : Math.min(200, vh * 0.24);
+    setFloatingXps((prev) => [...prev.slice(-6), { id, label, x: px, y: py }]);
+    window.setTimeout(() => {
+      setFloatingXps((prev) => prev.filter((item) => item.id !== id));
+    }, 1150);
+  }, []);
 
   const exportBackup = useCallback(() => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -1922,6 +2177,12 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         importBackupFile,
         focusOpen,
         setFocusOpen,
+        growthTreeOpen,
+        setGrowthTreeOpen,
+        quickTaskModalOpen,
+        setQuickTaskModalOpen,
+        floatingXps,
+        triggerXpPopup,
         focusTaskTitle,
         focusTaskId,
         launchFocusForTask,

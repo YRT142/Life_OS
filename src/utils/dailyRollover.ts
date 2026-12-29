@@ -404,6 +404,7 @@ export function runDailyRollover(
       },
       dailySleepHrs: null,
       move: 0,
+      steps: 0,
       habits: nextHabits,
       reading: {
         ...state.today.reading,

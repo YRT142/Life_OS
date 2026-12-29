@@ -1,6 +1,12 @@
 import type { LifeOSState, MindMapNode } from '../types/lifeos';
 import { getLocalDateKey, shiftDateKey } from '../utils/dailyRollover';
 import { createStarterSkills, reconcileProgression } from '../utils/progressionEngine';
+import {
+  DEFAULT_SUPPLEMENTS,
+  SAMPLE_BOOKS,
+  SAMPLE_JARS,
+  getStoredTheme,
+} from '../utils/xpSystem';
 import { getTodayKey } from './utils';
 
 export const STORAGE_KEY = 'nap_life_os_v2';
@@ -38,6 +44,7 @@ export function getCleanState(displayName = 'Explorer'): LifeOSState {
         sleep: 7.5,
       },
       focusMinutes: 0,
+      theme: getStoredTheme(),
     },
     skills: createStarterSkills(),
     projects: [],
@@ -45,8 +52,33 @@ export function getCleanState(displayName = 'Explorer'): LifeOSState {
     dailyLogs: {},
     taskCompletionHistory: [],
     weeklyTemplate: {},
+    bookshelf: SAMPLE_BOOKS.map((b) => ({ ...b })),
+    budget: {
+      currency: 'INR',
+      monthlyIncome: 65000,
+      transactions: [
+        { id: 'tx_1', type: 'income', amount: 65000, category: 'Other', title: 'Monthly Income', date: todayKey },
+        { id: 'tx_2', type: 'expense', amount: 4200, category: 'Food', title: 'Groceries & Coffee', date: todayKey },
+        { id: 'tx_3', type: 'expense', amount: 2400, category: 'Health', title: 'Gym & Supplements', date: todayKey },
+        { id: 'tx_4', type: 'expense', amount: 1800, category: 'Learning', title: 'Books & Courses', date: todayKey },
+      ],
+      jars: SAMPLE_JARS.map((j) => ({ ...j })),
+    },
+    health: {
+      workouts: [],
+      weeklyTargetMin: 180,
+      meals: [],
+    },
+    journalMoments: {
+      entries: {},
+      moments: [],
+    },
     today: {
       dateKey: todayKey,
+      skyMode: 'auto',
+      energyPct: 75,
+      steps: 0,
+      supplements: DEFAULT_SUPPLEMENTS.map((s) => ({ ...s, takenDates: [] })),
       top3: [
         { id: 't1', text: '', done: false },
         { id: 't2', text: '', done: false },

@@ -14,6 +14,9 @@ import { FocusTimer } from './components/ui/FocusTimer';
 import { QuickCapturePill } from './components/ui/QuickCapturePill';
 import { ReactiveDotBackground } from './components/ReactiveDotBackground';
 import { AICopilot } from './components/AICopilot';
+import { GrowthTreeModal } from './components/GrowthTreeModal';
+import { GlobalQuickTaskModal } from './components/ui/GlobalQuickTaskModal';
+import { FloatingXpLayer } from './components/FloatingXpLayer';
 import { OnboardingModal } from './components/auth/OnboardingModal';
 import { PasswordRecoveryModal } from './components/auth/PasswordRecoveryModal';
 import { MergeDataModal } from './components/auth/MergeDataModal';
@@ -49,6 +52,18 @@ const MapsView = React.lazy(() =>
 );
 const AnalyticsView = React.lazy(() =>
   import('./components/workspaces/AnalyticsView').then((m) => ({ default: m.AnalyticsView }))
+);
+const BookshelfView = React.lazy(() =>
+  import('./components/workspaces/BookshelfView').then((m) => ({ default: m.BookshelfView }))
+);
+const BudgetView = React.lazy(() =>
+  import('./components/workspaces/BudgetView').then((m) => ({ default: m.BudgetView }))
+);
+const HealthView = React.lazy(() =>
+  import('./components/workspaces/HealthView').then((m) => ({ default: m.HealthView }))
+);
+const JournalView = React.lazy(() =>
+  import('./components/workspaces/JournalView').then((m) => ({ default: m.JournalView }))
 );
 const MeView = React.lazy(() =>
   import('./components/workspaces/MeView').then((m) => ({ default: m.MeView }))
@@ -295,6 +310,30 @@ const AppShell: React.FC = () => {
             <AnalyticsView />
           </ErrorBoundary>
         );
+      case 'bookshelf':
+        return (
+          <ErrorBoundary workspaceName="Bookshelf">
+            <BookshelfView />
+          </ErrorBoundary>
+        );
+      case 'budget':
+        return (
+          <ErrorBoundary workspaceName="Budget & Savings Jars">
+            <BudgetView />
+          </ErrorBoundary>
+        );
+      case 'health':
+        return (
+          <ErrorBoundary workspaceName="Health OS">
+            <HealthView />
+          </ErrorBoundary>
+        );
+      case 'journal':
+        return (
+          <ErrorBoundary workspaceName="Journal & Moments">
+            <JournalView />
+          </ErrorBoundary>
+        );
       case 'me':
         return (
           <ErrorBoundary workspaceName="Me & Analytics">
@@ -305,7 +344,7 @@ const AppShell: React.FC = () => {
   })();
 
   return (
-    <div className="min-h-[100dvh] flex bg-[#090B0A] text-[#FAFAFA] overflow-x-clip relative">
+    <div className="min-h-[100dvh] flex app-shell-surface overflow-x-clip relative">
       <ReactiveDotBackground variant="app" />
 
       <SidebarRail
@@ -364,6 +403,9 @@ const AppShell: React.FC = () => {
       <QuickCapturePill />
       <CommandPalette />
       <AICopilot />
+      <GrowthTreeModal />
+      <GlobalQuickTaskModal />
+      <FloatingXpLayer />
       <PasswordRecoveryModal />
       <ToastContainer />
       <MergeDataModal />
