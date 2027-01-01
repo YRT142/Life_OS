@@ -208,3 +208,24 @@
   .lum-scrim { place-items: center; }
   .lum-panel { width: min(90vw, 560px); padding: 24px; border-radius: var(--radius-3); }
 }
+
+/* Keep the sky local to the paid workspace and fade into the existing shell. */
+.workspace-frame > .lum-scene {
+  background: transparent;
+  color: var(--text-primary);
+}
+.workspace-frame > .lum-scene > .lum-sky {
+  inset: -24px -24px auto;
+  height: 640px;
+  mask-image: linear-gradient(rgb(0 0 0 / .45), transparent);
+}
+.sleep-date {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 12px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-2);
+}

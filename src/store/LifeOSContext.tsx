@@ -85,6 +85,9 @@ export type LifeOSAction =
   | { type: 'UNDO_WATER' }
   | { type: 'SELECT_SLEEP_DAY'; index: number }
   | { type: 'ADJUST_SLEEP'; delta: number }
+  | { type: 'LOG_SLEEP'; date: string; hours: number }
+  | { type: 'SET_ATMOSPHERE'; theme: ThemeId; skyMode: SkyMode }
+  | { type: 'CHECK_HABIT'; id: string; date: string; done: boolean }
   | { type: 'UPDATE_MOVE'; delta: number }
   | {
       type: 'ADD_HABIT';
@@ -456,6 +459,28 @@ export function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
         },
       });
 
+    case 'LOG_SLEEP': {
+      const { date, hours } = action;
+      if (state.today.dateKey !== todayKey || date > todayKey || !Number.isFinite(hours) ||
+          hours < 0 || hours > 12 || !Number.isInteger(hours * 4)) return state;
+      const slot = getWeekdayIndex(date);
+      const days = [...state.today.sleep.days];
+      if (date === todayKey) {
+        days[slot] = hours;
+        return touchAndReconcile({ ...state, today: {
+          ...state.today, dailySleepHrs: hours, sleep: { ...state.today.sleep, days },
+        } });
+      }
+      const log = state.dailyLogs[date];
+      if (!log || log.date !== date) return state;
+      // An older week can share today's weekday index, but never its live slot.
+      if (date >= shiftDateKey(todayKey, -getWeekdayIndex(todayKey))) days[slot] = hours;
+      return touch({ ...state,
+        dailyLogs: { ...state.dailyLogs, [date]: { ...log, sleepHrs: hours } },
+        today: { ...state.today, sleep: { ...state.today.sleep, days } },
+      });
+    }
+
     case 'ADJUST_SLEEP': {
       const idx = state.today.sleep.selectedIndex;
       const nextDays = [...state.today.sleep.days];
@@ -502,6 +527,14 @@ export function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
           ],
         },
       });
+
+    case 'CHECK_HABIT': {
+      const habit = state.today.habits.find(item => item.id === action.id);
+      if (!habit || action.date !== todayKey || action.date !== state.today.dateKey ||
+          !isScheduleDueOnDate(habit.frequency ?? 'daily', action.date) ||
+          habit.completedDates.includes(action.date) === action.done) return state;
+      return reducer(state, { type: 'TOGGLE_HABIT_DAY', id: action.id, dayIndex: 6 });
+    }
 
     case 'TOGGLE_HABIT_DAY': {
       const targetDateKey = shiftDateKey(todayKey, action.dayIndex - 6);
@@ -1741,6 +1774,12 @@ export function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
         maps: nextMaps,
       });
     }
+
+    case 'SET_ATMOSPHERE':
+      return touch({ ...state,
+        profile: { ...state.profile, theme: action.theme },
+        today: { ...state.today, skyMode: action.skyMode },
+      });
 
     case 'SET_PROFILE_THEME':
       return touch({

@@ -151,7 +151,8 @@ export function buildDailySnapshot(state: LifeOSState, snapshotDateKey: string):
   const emotionalWave = shutdownLog?.energyWave ?? state.today.dailyEmotionalWave ?? null;
 
   const weekdaySlot = getWeekdayIndex(snapshotDateKey);
-  const sleepFromSlots = state.today.dailySleepHrs ?? state.today.sleep.days[weekdaySlot];
+  const slot = state.today.sleep.days[weekdaySlot];
+  const sleepFromSlots = state.today.dailySleepHrs ?? (slot > 0 ? slot : null);
 
   const journalNotes = state.today.journal
     .filter((j) => j.isoDate === snapshotDateKey)
@@ -175,7 +176,7 @@ export function buildDailySnapshot(state: LifeOSState, snapshotDateKey: string):
     executionScore,
     emotionalWave,
     mood: state.today.checkin.mood,
-    sleepHrs: sleepFromSlots && sleepFromSlots > 0 ? sleepFromSlots : null,
+    sleepHrs: sleepFromSlots,
     moveMin: state.today.move,
     readingPages: state.today.reading.pagesToday,
     morningGratitude: state.today.morningCheckin?.gratitude?.trim() || undefined,

@@ -1,3 +1,4 @@
+import { WorkspaceFrame } from './WorkspaceFrame';
 import React from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
 
@@ -48,6 +49,6 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
       );
     }
 
-    return this.props.children;
+    return <WorkspaceFrame>{this.props.children}</WorkspaceFrame>;
   }
 }

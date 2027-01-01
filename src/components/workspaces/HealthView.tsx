@@ -2,18 +2,16 @@ import React, { useMemo, useState } from 'react';
 import {
   Dumbbell,
   HeartPulse,
-  Moon,
   Plus,
   Trash2,
   Upload,
   Utensils,
 } from 'lucide-react';
 import { useLifeOS } from '../../store/LifeOSContext';
-import { WaterTracker3D } from '../ui/WaterTracker3D';
-import { SleepArcDial } from '../ui/SleepArcDial';
+import { WorkspaceRhythm } from './WorkspaceRhythm';
 import { Modal } from '../ui/Modal';
 import { createId, formatTimeShort } from '../../lib/utils';
-import { getLocalDateKey, getWeekdayIndex, shiftDateKey } from '../../utils/dailyRollover';
+import { getLocalDateKey, shiftDateKey } from '../../utils/dailyRollover';
 import { downscaleImageFileToDataUrl } from '../../utils/xpSystem';
 import { soundEffects } from '../../utils/soundEffects';
 import type { MealLogEntry, MealSlot, WorkoutType } from '../../types/lifeos';
@@ -33,8 +31,6 @@ export const HealthView: React.FC = () => {
   const { state, dispatch, showToast, triggerXpPopup } = useLifeOS();
   const health = state.health ?? { workouts: [], weeklyTargetMin: 180, meals: [] };
   const todayKey = getLocalDateKey();
-  const todayIdx = getWeekdayIndex(todayKey);
-  const currentSleepHrs = state.today.sleep.days[todayIdx] ?? state.profile.targets.sleep ?? 7.5;
 
   const [workoutModalOpen, setWorkoutModalOpen] = useState(false);
   const [wType, setWType] = useState<WorkoutType>('Gym');
@@ -69,16 +65,6 @@ export const HealthView: React.FC = () => {
   }, [health.workouts, todayKey]);
 
   const maxBar = Math.max(30, ...weekBars.map((b) => b.mins));
-
-  const handleSleepChange = (nextHrs: number) => {
-    if (state.today.sleep.selectedIndex !== todayIdx) {
-      dispatch({ type: 'SELECT_SLEEP_DAY', index: todayIdx });
-    }
-    const delta = Number((nextHrs - currentSleepHrs).toFixed(1));
-    if (delta !== 0) {
-      dispatch({ type: 'ADJUST_SLEEP', delta });
-    }
-  };
 
   const handleAddWorkout = (e: React.FormEvent) => {
     e.preventDefault();
@@ -170,31 +156,7 @@ export const HealthView: React.FC = () => {
 
       {/* Row 1: Synced Hydration + Sleep Dial + Weekly Movement Target */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-4">
-          <WaterTracker3D />
-        </div>
-
-        <div className="bento-card p-5 lg:col-span-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-              <Moon className="w-4 h-4 text-purple-400" />
-              Sleep Arc Dial
-            </span>
-            <span className="text-[11px] font-mono text-zinc-500">
-              Goal {state.profile.targets.sleep}h
-            </span>
-          </div>
-          <div className="my-auto py-2">
-            <SleepArcDial
-              hours={currentSleepHrs}
-              targetHours={state.profile.targets.sleep}
-              onChange={handleSleepChange}
-            />
-          </div>
-          <p className="text-[11px] text-zinc-400 text-center">
-            Drag the glowing handle to sync directly with Today&apos;s sleep log
-          </p>
-        </div>
+        <WorkspaceRhythm health />
 
         <div className="bento-card p-5 lg:col-span-4 flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between">

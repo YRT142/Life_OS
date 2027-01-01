@@ -25,7 +25,6 @@ import {
   Sprout,
   Sun,
   Sunrise,
-  Sunset,
   Target,
   Trash2,
   X,
@@ -49,8 +48,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { useLifeOS } from '../../store/LifeOSContext';
 import { calculateTripleRings } from '../../lib/analytics';
 import { parseBrainDump, parseSinglePlanInput } from '../../lib/nlp';
-import { WaterTracker3D } from '../ui/WaterTracker3D';
-import { SleepArcDial } from '../ui/SleepArcDial';
+import { WorkspaceRhythm } from './WorkspaceRhythm';
 import { GrowthTreeArtwork } from '../GrowthTreeArtwork';
 import { RollingNumber } from '../RollingNumber';
 import { TactileCheckbox } from '../ui/TactileCheckbox';
@@ -77,7 +75,6 @@ import type {
 
 const MOOD_LABELS = ['Rough', 'Low', 'Okay', 'Good', 'Great'];
 const ENERGY_LABELS = ['Empty', 'Drained', 'Steady', 'High', 'Full'];
-const DAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DAY_FULL = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
@@ -309,13 +306,6 @@ export const TodayView: React.FC = () => {
   const habitsPct = state.today.habits.length
     ? Math.round((habitsDoneToday / state.today.habits.length) * 100)
     : 0;
-
-  const sleepDays = state.today.sleep.days;
-  const sleepSel = state.today.sleep.selectedIndex;
-  const loggedSleepDays = sleepDays.filter((d) => d > 0);
-  const sleepAvg = loggedSleepDays.length
-    ? (loggedSleepDays.reduce((a, b) => a + b, 0) / loggedSleepDays.length).toFixed(1)
-    : '0.0';
 
   const moveGoal = Math.max(1, state.profile.targets.move);
   const moveCirc = 2 * Math.PI * 40;
@@ -885,47 +875,6 @@ export const TodayView: React.FC = () => {
                   </p>
                 </div>
 
-                {/* 4 Interactive Lighting-Mode Buttons */}
-                <div
-                  role="group"
-                  aria-label="Lighting mode"
-                  className="inline-flex items-center gap-1 p-1 rounded-xl bg-black/30 backdrop-blur-md border border-white/15 self-start shrink-0"
-                >
-                  {(
-                    [
-                      { id: 'sunrise', label: 'Sunrise', icon: Sunrise },
-                      { id: 'daylight', label: 'Daylight', icon: Sun },
-                      { id: 'golden', label: 'Golden', icon: Sunset },
-                      { id: 'night', label: 'Night', icon: Moon },
-                    ] as const
-                  ).map((mode) => {
-                    const Icon = mode.icon;
-                    const active = effectiveSky === mode.id;
-                    return (
-                      <button
-                        key={mode.id}
-                        type="button"
-                        onClick={() => {
-                          soundEffects.playSoftClick();
-                          dispatch({ type: 'SET_SKY_MODE', skyMode: mode.id });
-                        }}
-                        title={mode.label}
-                        style={{
-                          color: active ? '#09090B' : 'rgba(255, 255, 255, 0.82)',
-                        }}
-                        className={cn(
-                          'px-2.5 py-1.5 rounded-lg text-[11px] font-mono inline-flex items-center gap-1 transition-all active:scale-[0.97] cursor-pointer',
-                          active
-                            ? 'bg-white font-semibold shadow-sm'
-                            : 'hover:bg-white/10'
-                        )}
-                      >
-                        <Icon className="w-3.5 h-3.5" />
-                        <span className="hidden md:inline">{mode.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
 
               {/* Day Progress Glowing Bar */}
@@ -949,6 +898,10 @@ export const TodayView: React.FC = () => {
                 </div>
               </div>
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12">
+            <WorkspaceRhythm />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
@@ -1139,7 +1092,7 @@ export const TodayView: React.FC = () => {
           </div>
 
           {/* 5. TODAY'S PLAN */}
-          <div className="bento-card p-5 lg:col-span-5 flex flex-col justify-between">
+          <div className="bento-card p-5 lg:col-span-8 flex flex-col justify-between">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <Clock className="w-4 h-4 text-[#22C55E]" />
@@ -1234,57 +1187,8 @@ export const TodayView: React.FC = () => {
             </form>
           </div>
 
-          {/* 6. SIGNATURE 3D SVG WATER TRACKER */}
-          <div className="lg:col-span-3">
-            <WaterTracker3D />
-          </div>
-
-          {/* 7. SLEEP TRACKER WITH DRAGGABLE SEMICIRCULAR ARC DIAL */}
-          <div className="bento-card p-5 lg:col-span-4 flex flex-col justify-between gap-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Moon className="w-4 h-4 text-purple-400" />
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-white">Sleep</h2>
-              </div>
-              <span className="text-[11px] font-mono text-zinc-400">
-                {DAY_FULL[sleepSel]} · 7d avg <strong className="text-purple-300">{sleepAvg}h</strong>
-              </span>
-            </div>
-
-            <SleepArcDial
-              hours={sleepDays[sleepSel]}
-              targetHours={state.profile.targets.sleep}
-              onChange={(nextHrs) => {
-                const delta = Number((nextHrs - sleepDays[sleepSel]).toFixed(1));
-                if (delta !== 0) dispatch({ type: 'ADJUST_SLEEP', delta });
-              }}
-            />
-
-            <div className="grid grid-cols-7 gap-1.5 items-end pt-1 border-t border-white/[0.06]">
-              {sleepDays.map((hrs, idx) => {
-                const active = idx === sleepSel;
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => dispatch({ type: 'SELECT_SLEEP_DAY', index: idx })}
-                    aria-label={`${DAY_FULL[idx]}: ${hrs} hours`}
-                    className={cn(
-                      'py-1 rounded-lg text-[10px] font-mono transition-colors cursor-pointer border',
-                      active
-                        ? 'bg-[#22C55E]/20 border-[#22C55E]/40 text-[#22C55E] font-bold'
-                        : 'bg-[#0A0C0B] border-white/[0.05] text-zinc-500 hover:text-white'
-                    )}
-                  >
-                    {DAY_INITIALS[idx]}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
           {/* 8. MOVE RING */}
-          <div className="bento-card p-5 lg:col-span-3 flex flex-col items-center justify-between">
+          <div className="bento-card p-5 lg:col-span-4 flex flex-col items-center justify-between">
             <div className="w-full flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Flame className="w-4 h-4 text-[#22C55E]" />
@@ -1335,12 +1239,12 @@ export const TodayView: React.FC = () => {
           </div>
 
           {/* 9. LIVING HABIT CARDS GRID */}
-          <div className="bento-card p-5 lg:col-span-5 flex flex-col justify-between">
+          <div className="bento-card p-5 lg:col-span-8 flex flex-col justify-between">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#22C55E]" />
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-white">
-                  Living Habits
+                  Manage habits
                 </h2>
               </div>
               <span className="text-xs font-mono font-semibold text-[#22C55E] tabular-nums">
@@ -1448,7 +1352,7 @@ export const TodayView: React.FC = () => {
                   value={habitInput}
                   onChange={(e) => setHabitInput(e.target.value)}
                   placeholder="+ Add habit..."
-                  className="flex-1 bg-[#0A0C0B] border border-white/[0.08] rounded-xl px-3 py-1.5 text-base sm:text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#22C55E]/50"
+                  className="min-w-0 min-h-11 flex-1 bg-[#0A0C0B] border border-white/[0.08] rounded-xl px-3 py-1.5 text-base sm:text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#22C55E]/50"
                 />
                 <button
                   type="button"
