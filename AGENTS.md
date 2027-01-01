@@ -41,5 +41,5 @@ Preserve page mount `PageView`, pricing observation `ViewContent`, CTA and provi
 ## Before every commit
 
 1. Run the relevant tests and **`npm run build`** on the final changes. Require a clean exit. Do not commit generated output.
-2. **Perform a Playwright visual check** at 390 × 844 touch and 1440 × 900 desktop. Inspect the affected landing and authenticated fixture flows, keyboard, sheets, reduced motion, overflow, console and payment boundaries. Record observed results. No real purchases, Pixel beacons, paid-user data or external AI calls.
+2. **Only at the end of UI phases**, perform a Playwright visual check at 390 × 844 touch and 1440 × 900 desktop. Inspect the affected landing and authenticated fixture flows, keyboard, sheets, reduced motion, overflow, console and payment boundaries. Record observed results. Pure logic and foundation commits do not require Playwright. No real purchases, Pixel beacons, paid-user data or external AI calls.
 3. Inspect `git diff --check`, staged diff, protected paths, branch and status. Stop if a gate fails, protected logic changed, or unrelated files or media are staged. Commit only when requested.

@@ -1,0 +1,210 @@
+.lum {
+  --display-font: Georgia, "Noto Serif", serif;
+  --body-font: system-ui, sans-serif;
+  --edge: #ffffff29;
+  --inset: inset 0 1px 0 rgba(255,255,255,.15);
+  --scrim: #09081BCC;
+  --target: 44px;
+  --margin: 16px;
+  --gap: 12px;
+  --section: 56px;
+  --content-max: 1200px;
+  --rail: 208px;
+  --header: 64px;
+  --bottom-nav: calc(64px + env(safe-area-inset-bottom));
+  color: var(--ink);
+  font: var(--type-body);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 48px;
+  --space-9: 64px;
+  --space-10: 96px;
+  --radius-1: 10px;
+  --radius-2: 16px;
+  --radius-3: 24px;
+  --radius-4: 32px;
+  --radius-5: 999px;
+  --elevation-1: 0 3px 10px #08051626;
+  --elevation-2: 0 12px 32px #08051638;
+  --elevation-3: 0 24px 64px #08051666;
+  --type-body: 500 16px/24px var(--body-font);
+  --type-hero: 400 44px/48px var(--display-font);
+  --type-heading: 400 30px/36px var(--display-font);
+  --type-card: 600 20px/26px var(--body-font);
+  --type-caption: 600 13px/18px var(--body-font);
+  --type-numeral: 700 28px/32px var(--body-font);
+}
+@media (min-width: 768px) {
+  .lum {
+    --section: 96px;
+    --margin: 24px;
+    --gap: 16px;
+    --type-body: 500 16px/24px var(--body-font);
+    --type-hero: 400 80px/84px var(--display-font);
+    --type-heading: 400 42px/48px var(--display-font);
+    --type-card: 600 24px/30px var(--body-font);
+    --type-caption: 600 14px/20px var(--body-font);
+    --type-numeral: 700 36px/40px var(--body-font);
+  }
+}
+@media (min-width: 1024px) { .lum { --margin: 32px; --gap: 20px; } }
+
+.lum[data-palette="plum"] {
+  color-scheme: dark;
+  --base: #151122;
+  --surface: #261E37;
+  --ink: #FAF5FF;
+  --muted: #C6B8D9;
+  --action: #E0B9FF;
+  --on-action: #22142E;
+  --glow: #BE83FF;
+  --positive: #84E8BA;
+  --attention: #FFD289;
+  --danger: #FF99AC;
+  --info: #82D9FF;
+}
+
+.lum[data-palette="obsidian"] {
+  color-scheme: dark;
+  --base: #081914;
+  --surface: #142D26;
+  --ink: #EEFFF7;
+  --muted: #AED2C4;
+  --action: #76F2BE;
+  --on-action: #052019;
+  --glow: #39E79A;
+  --positive: #84E8BA;
+  --attention: #FFD289;
+  --danger: #FF99AC;
+  --info: #82D9FF;
+}
+
+.lum[data-palette="twilight"] {
+  color-scheme: dark;
+  --base: #101932;
+  --surface: #1B2A47;
+  --ink: #F2F8FF;
+  --muted: #BACCE7;
+  --action: #94DCFF;
+  --on-action: #10243B;
+  --glow: #50BDFF;
+  --positive: #84E8BA;
+  --attention: #FFD289;
+  --danger: #FF99AC;
+  --info: #82D9FF;
+}
+
+.lum[data-palette="dawn"] {
+  color-scheme: light;
+  --edge: #30203124;
+  --base: #FFF7EF;
+  --surface: #FFFEFC;
+  --ink: #302031;
+  --muted: #725667;
+  --action: #77304C;
+  --on-action: #FFFFFF;
+  --glow: #F79962;
+  --positive: #146044;
+  --attention: #824200;
+  --danger: #9B2141;
+  --info: #145686;
+}
+.lum[data-sky="sunrise"] { --sky: linear-gradient(165deg, #5E507E 0%, #E9949A 56%, #FFE7AB 100%); }
+.lum[data-sky="daylight"] { --sky: linear-gradient(165deg, #276B9B 0%, #91DCF1 56%, #FAE6AF 100%); }
+.lum[data-sky="golden"] { --sky: linear-gradient(165deg, #452960 0%, #C15A78 56%, #FFBF72 100%); }
+.lum[data-sky="night"] { --sky: linear-gradient(165deg, #0E1029 0%, #2D2854 56%, #65446D 100%); }
+
+.lum-glass {
+  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-3);
+  box-shadow: var(--inset), var(--elevation-2);
+}
+.lum[data-opaque="true"] .lum-glass, .lum-glass[data-opaque="true"] {
+  background: var(--surface);
+  backdrop-filter: none;
+}
+.lum :focus-visible, .lum-card:focus-within {
+  outline: 3px solid var(--action);
+  outline-offset: 3px;
+}
+.lum-button {
+  min-width: var(--target, 44px);
+  min-height: var(--target, 44px);
+  background: var(--action);
+  color: var(--on-action);
+  border-radius: var(--radius-5);
+}
+.lum-button:active, .lum-card:active { opacity: .9; }
+.lum-scene, .lum-card { position: relative; isolation: isolate; }
+.lum-scene { background: var(--base); }
+.lum-sky { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--sky); }
+.lum-card { touch-action: pan-y pinch-zoom; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .lum-card { overflow: clip; }
+  .lum-card::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
+    top: -140px;
+    left: -140px;
+    width: 280px;
+    height: 280px;
+    background: radial-gradient(closest-side, var(--glow), transparent);
+    transform: translate3d(var(--spot-x, 0px), var(--spot-y, 0px), 0);
+    opacity: 0;
+    transition: opacity 160ms;
+  }
+  .lum-card[data-lit]::before { opacity: .16; }
+}
+.lum-float { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .lum-float { animation: lum-drift 5s ease-in-out infinite alternate paused; }
+}
+@keyframes lum-drift { to { transform: translateY(-8px); } }
+
+.lum-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: var(--scrim);
+  display: grid;
+  place-items: end center;
+}
+.lum-panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  max-height: 92dvh;
+  overflow-wrap: anywhere;
+  box-shadow: var(--inset), var(--elevation-3);
+  border-radius: var(--radius-3) var(--radius-3) 0 0;
+  padding: 0 max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.lum-handle { touch-action: pinch-zoom; flex: none; padding: 20px; }
+.lum-handle::after {
+  content: "";
+  display: block;
+  margin: auto;
+  background: var(--muted);
+  width: 44px;
+  height: 4px;
+  border-radius: 4px;
+}
+.lum-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lum-bar h2 { font: var(--type-card); }
+.lum-scroll { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; padding: 8px; }
+@media (min-width: 768px) {
+  .lum-scrim { place-items: center; }
+  .lum-panel { width: min(90vw, 560px); padding: 24px; border-radius: var(--radius-3); }
+}
