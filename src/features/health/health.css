@@ -1,0 +1,77 @@
+.health-panel { touch-action: pan-y pinch-zoom; min-width: 0; }
+.health-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-3);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.health-body h2 { font: var(--type-heading); }
+.health-body [role="status"] { font: var(--type-card); font-variant-numeric: tabular-nums; }
+.health-body :is(time, small, details) { font: var(--type-caption); color: var(--muted); }
+.health-body summary { padding: 13px; cursor: pointer; }
+.health-body .lum-button { padding: 8px 14px; font: var(--type-caption); }
+.health-body .lum-button:disabled { opacity: .55; cursor: default; }
+.health-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.health-actions :is(.lum-button, input) {
+  background: var(--base);
+  border: 1px solid var(--edge);
+  color: var(--ink);
+}
+.health-actions input { width: 84px; text-align: center; border-radius: 12px; min-height: 44px; }
+.water-vessel { width: min(100%, 160px); }
+.water-stream { opacity: 0; transform-origin: 80px 2px; }
+.water-level { transform-origin: 80px 162px; }
+.sleep-arc {
+  position: relative;
+  width: min(240px, calc(100% - 44px));
+  aspect-ratio: 2;
+  margin: 24px 0;
+  user-select: none;
+}
+.sleep-halo {
+  position: absolute;
+  inset: 0 0 -20%;
+  background: radial-gradient(ellipse at 50% 80%, color-mix(in srgb, var(--glow) 40%, transparent), transparent 68%);
+}
+.sleep-mask { position: absolute; inset: 0; overflow: hidden; }
+.sleep-mask svg { width: 100%; height: 100%; fill: none; stroke-width: 10; }
+.sleep-fill { transform-origin: 100px 100px; }
+.sleep-arm { position: absolute; bottom: 0; width: 100%; transform-origin: center; pointer-events: none; }
+.sleep-grip {
+  position: absolute;
+  left: 3%;
+  top: 0;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  touch-action: pinch-zoom;
+  pointer-events: auto;
+  cursor: grab;
+}
+.sleep-grip::before {
+  content: "";
+  width: 23px;
+  height: 23px;
+  border: 3px solid var(--base);
+  background: var(--action);
+  box-shadow: 0 0 16px var(--glow);
+  border-radius: 50%;
+}
+.sleep-grip:active { cursor: grabbing; }
+@media (prefers-reduced-motion: no-preference) {
+  .water-level { transition: transform 520ms cubic-bezier(.2,.8,.2,1); }
+  .water-wave { animation: water-slosh 2.4s ease-in-out infinite alternate var(--wave-state, paused); }
+  .water-wave + .water-wave { animation-direction: alternate-reverse; }
+  .sleep-arc[data-dragging="false"] :is(.sleep-fill, .sleep-arm) { transition: transform 180ms ease-out; }
+  .sleep-halo { transition: opacity 180ms; }
+}
+@keyframes water-slosh {
+  from { transform: translateX(-6%); }
+  to { transform: translateX(6%); }
+}
