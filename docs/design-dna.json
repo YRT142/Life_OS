@@ -1,0 +1,729 @@
+{
+  "meta": {
+    "name": "Life OS • luminous UI research",
+    "description": "CSS and interaction measurements from the public landing page. Raster proportions are estimates. Product targets appear only in life_os. Values in CSS pixels and milliseconds unless annotated.",
+    "source_references": ["https://bloom-life-luminous-2027.leanrhino512.chatgpt.site/","Public CSSOM and DOM, inline hero, pricing dialogs, gallery and phone figure, 2027-01-02 IST","Tour A 1440×900 at 0–30.4 s, B 720×960 at 0–28.8 s, C 1120×700 at 0–17.6 s. Step 1.6 s. Extra A seeks around changes. See master-architecture-v2.md."],
+    "created_at": "2027-01-02",
+    "confidence": "CSS values observed. Pixel samples reflect compression and scaling. Inner font names, blur amounts, interpolation and event handlers cannot be recovered from pixels."
+  },
+  "design_system": {
+    "color": {
+      "palette_type": "analogous violet and mauve with complementary amber and cool cyan",
+      "primary": {
+        "hex": "#665080",
+        "role": "muted violet controls and hierarchy"
+      },
+      "secondary": {
+        "hex": "#a389d1",
+        "role": "lavender detail"
+      },
+      "accent": {
+        "hex": "#1e192a",
+        "role": "measured dark accent cluster in hero, including media chrome. Actual CTA fill is #dfc7f9"
+      },
+      "neutral": {
+        "scale": ["#ffffff","#fbf8fc","#efe2f6","#e0d5e7","#71667d","#362b44","#221c30","#211b30","#15121f"],
+        "usage": "Measured #efe2f6 foreground cluster over dark hero. CSS body #221c30 over #fbf8fc, lines #e0d5e7, muted #71667d."
+      },
+      "semantic": {
+        "success": "#6e4a95 completion",
+        "warning": "No explicit warning token. #ffdb9f is decorative",
+        "error": "No separate color verified for media error",
+        "info": "#e7d8f8 mood label"
+      },
+      "surface": {
+        "background": "#362b44",
+        "card": "#ffffff",
+        "elevated": "#1b1724",
+        "page": "#fbf8fc",
+        "habit": "#f9f5fa",
+        "themeControlSelected": "#493657",
+        "priceAction": "#463151",
+        "emphasis": "#f1d4fb",
+        "accentVariable": "#d6b6f5"
+      },
+      "contrast_strategy": "White and lilac on atmospheric dark sections alternating with ink on pale cards. Dark scrim preserves scene detail.",
+      "measurement": {
+        "k": 8,
+        "sampling": {
+          "method": "deterministic_stratified",
+          "max_pixels": 160000,
+          "sampled_pixels": 160000
+        }
+      },
+      "measurement_scope": "1440×900 desktop hero including poster. Design DNA clustering run in memory with Pillow RGB decoding in place of missing sharp.",
+      "measured_palette": [
+        {
+          "hex": "#362b44",
+          "coverage": 0.3358,
+          "role": "background"
+        },
+        {
+          "hex": "#1e192a",
+          "coverage": 0.2441,
+          "role": "accent"
+        },
+        {
+          "hex": "#503c55",
+          "coverage": 0.2092,
+          "role": "unassigned"
+        },
+        {
+          "hex": "#6e5664",
+          "coverage": 0.0856,
+          "role": "unassigned"
+        },
+        {
+          "hex": "#a4848f",
+          "coverage": 0.0585,
+          "role": "unassigned"
+        },
+        {
+          "hex": "#efe2f6",
+          "coverage": 0.0445,
+          "role": "text"
+        },
+        {
+          "hex": "#c8aab0",
+          "coverage": 0.0218,
+          "role": "unassigned"
+        },
+        {
+          "hex": "#2947a9",
+          "coverage": 0.0004,
+          "role": "unassigned"
+        }
+      ]
+    },
+    "typography": {
+      "type_scale": {
+        "display": {
+          "size": "clamp(4.35rem,6.9vw,6.25rem)",
+          "weight": 400,
+          "line_height": 1.035,
+          "tracking": "-0.049em"
+        },
+        "heading_1": {
+          "size": "99.36px / 49.58px mobile",
+          "weight": 400,
+          "line_height": 1.035,
+          "tracking": "-0.049em"
+        },
+        "heading_2": {
+          "size": "75.2px / 44.8px",
+          "weight": 400,
+          "line_height": 1.09,
+          "tracking": "-0.055em"
+        },
+        "heading_3": {
+          "size": "34.4px / 28.8px",
+          "weight": 400,
+          "line_height": 1.09,
+          "tracking": "-0.035em"
+        },
+        "body": {
+          "size": "16px",
+          "weight": 400,
+          "line_height": 1.65,
+          "tracking": "normal"
+        },
+        "body_small": {
+          "size": "14.4px",
+          "weight": 400,
+          "line_height": 1.65,
+          "tracking": "normal"
+        },
+        "caption": {
+          "size": "14px / 12px film control",
+          "weight": 400,
+          "line_height": 1.35,
+          "tracking": "normal"
+        },
+        "overline": {
+          "size": "12.32px",
+          "weight": 700,
+          "line_height": 1.5,
+          "tracking": "0.13em"
+        }
+      },
+      "font_families": {
+        "heading": "Playfair Display, Georgia, serif",
+        "body": "DM Sans, Arial, sans-serif",
+        "mono": "No dedicated mono observed"
+      },
+      "font_style_notes": "Regular serif with selective true italic. UI uses 400 and 700. Hero lead 18/28.8 → 16/24.8."
+    },
+    "spacing": {
+      "base_unit": "4px inferred, many optical exceptions",
+      "scale": [2,4,5,6,7,8,9,10,12,14,15,16,18,20,21,24,25,28,32,36,37,44,55,58,70,105],
+      "content_density": "spacious storefront, compact workspace",
+      "section_rhythm": "105 desktop / 58 narrow block padding. Film top margin 37 / 30. Grid gaps 18 and 24 → 14 and 16."
+    },
+    "layout": {
+      "grid_system": "Centered fluid wrapper min(1180px,100% - 80px), sticky header, asymmetric feature copy",
+      "max_content_width": "1180px body, 1260px sampled nav, 1080px film",
+      "columns": "garden 2, wellness 3, feature 2, editions 3. Collapse to 1 at narrow widths.",
+      "gutter": "40 wide, 16 narrow",
+      "breakpoints": [350,360,380,390,420,620,720,760,920,921,980,1000,1030,1100,1120,1199],
+      "alignment_tendency": "centered hero, left aligned cards",
+      "computed_key": ["selector","width","height","fontPx","radius","padding","gap"],
+      "computed_note": "Viewport 1440×900 and 390×844 with 15px scrollbar. Touch emulation separately confirmed 390px scroll width. Heights depend on content.",
+      "computed": [
+        {
+          "viewport": 1440,
+          "scrollWidth": 1425,
+          "scrollHeight": 12491,
+          "samples": [
+            ["body",1425,12491,16,"0px","0px","normal"],
+            ["nav",1260,72,16,"0px","0px","30px"],
+            [".hero h1",856,206,99.36,"0px","0px","normal"],
+            ["h2",750,82,75.2,"0px","0px","normal"],
+            ["h3",216,37,34.4,"0px","0px","normal"],
+            [".hero-desc",576,58,18,"0px","0px","normal"],
+            [".btn",123,39,14.4,"12px","10px 17px","10.08px"],
+            [".overline",750,18,12.32,"0px","0px","normal"],
+            [".film-control",92,29,14,"7px","4px 9px","normal"],
+            [".hero",1425,1377,16,"0px","55px 0px 0px","normal"],
+            [".growth-card",1180,451,16,"25px","0px","normal"],
+            [".mini-world",589,450,16,"0px","0px","normal"],
+            [".ritual",523,52,16,"12px","12px","12px"],
+            [".sky-switch button",59,38,13.6,"8px","7px 9px","normal"],
+            [".wellness-card",381,411,16,"22px","25px","normal"],
+            [".glass",98,156,16,"10px 10px 23px 23px","0px","normal"],
+            ["#dial",155,155,16,"50%","8px","normal"],
+            [".feature-card",578,689,16,"24px","24px 24px 0px","normal"],
+            ["#capture-text",507,52,16,"9px","12px 13px","normal"],
+            ["#swatches button",165,41,14.4,"24px","8px 14px","8px"],
+            ["#moods button",44,44,20.8,"11px","0px","normal"],
+            ["img[src*=phone]",276,582,16,"35px","0px","normal"]
+          ]
+        },
+        {
+          "viewport": 390,
+          "scrollWidth": 375,
+          "scrollHeight": 14677,
+          "samples": [
+            ["body",375,14677,16,"0px","0px","normal"],
+            ["nav",347,60,16,"0px","0px","10px"],
+            [".hero h1",331,103,49.5808,"0px","0px","normal"],
+            ["h2",343,98,44.8,"0px","0px","normal"],
+            ["h3",180,31,28.8,"0px","0px","normal"],
+            [".hero-desc",331,74,16,"0px","0px","normal"],
+            [".btn",126,50,15.04,"12px","13px 17px","10.528px"],
+            [".overline",343,18,12.32,"0px","0px","normal"],
+            [".film-control",74,24,12,"7px","3px 5px","normal"],
+            [".hero",375,798,16,"0px","34px 0px 0px","normal"],
+            [".growth-card",343,667,16,"18px","0px","normal"],
+            [".mini-world",342,275,16,"0px","0px","normal"],
+            [".ritual",302,50,14.72,"12px","12px","12px"],
+            [".sky-switch button",55,34,13.6,"8px","5px 7px","normal"],
+            [".wellness-card",343,386,16,"22px","21px","normal"],
+            [".glass",97,152,16,"10px 10px 23px 23px","0px","normal"],
+            ["#dial",155,155,16,"50%","8px","normal"],
+            [".feature-card",343,582,16,"18px","20px 20px 0px","normal"],
+            ["#capture-text",312,48,16,"9px","10px","normal"],
+            ["#swatches button",134,36,12.48,"24px","7px 9px","5px"],
+            ["#moods button",44,44,20.8,"11px","0px","normal"],
+            ["img[src*=phone]",261,550,16,"35px","0px","normal"]
+          ]
+        }
+      ]
+    },
+    "shape": {
+      "border_radius": {
+        "small": "7–9px",
+        "medium": "11–15px",
+        "large": "17–25px",
+        "pill": "24px / 50% circles"
+      },
+      "border_usage": "1px #d7c9e2 garden, #8b799b film, #9984aa dialog. Glass rim 2px white 60%.",
+      "divider_style": "1px #e0d5e7, 18px top inset on sky controls"
+    },
+    "elevation": {
+      "shadow_style": "diffuse violet shadows plus firm CTA offset",
+      "levels": {
+        "low": "0 5px 0 #775e98",
+        "medium": "0 16px 48px rgba(76,48,100,.067)",
+        "high": "0 24px 90px rgba(23,15,35,.345), 0 0 0 5px rgba(203,178,224,.11)"
+      },
+      "dialog": "0 20px 80px rgba(0,0,0,.6)",
+      "phone": "0 18px 45px rgba(85,51,96,.22)",
+      "depth_cues": "overlapping hills, dark edge gradients, screen blend, luminous points"
+    },
+    "iconography": {
+      "style": "glyphs and filled shapes on landing, small outline icons in workspace",
+      "stroke_weight": "filled play triangle, workspace ~1–2px estimated",
+      "size_scale": [9,11,12,20,26,36,52],
+      "preferred_set": "mixed glyphs and SVG, no icon package established"
+    },
+    "motion": {
+      "easing": {
+        "default": "ease",
+        "bloom": [0.2,1.7,0.4,1],
+        "growth": [0.2,0.5,0,1],
+        "pour": [0.18,0.8,0.38,1.13],
+        "loop": "ease-in-out"
+      },
+      "duration_scale": {
+        "micro": [200,300],
+        "normal": [450,600,650,700],
+        "macro": [800,900,950,3000,4000,5000,9000]
+      },
+      "entrance_pattern": "state class transitions and native dialog open",
+      "exit_pattern": "reverse toggles and immediate native close; dialog video unloaded",
+      "philosophy": "local feedback with slow ambient loops",
+      "spring_physics": "CSS overshoot. No physical spring constants in inspected landing handlers."
+    },
+    "components": {
+      "button_style": "Primary 55px min-height, 15×25 padding, 12 radius, fill #dfc7f9 with #231733 text, border #e6d0ff. Hover y -2 and 7px shadow in 200ms.",
+      "input_style": "52px high, 9 radius, #faf7fc, 12×13 padding, 120 characters; native range",
+      "card_style": "Garden 25 radius, wellness 22, feature 24. Mobile garden and feature 18.",
+      "navigation_pattern": "72 → 60 sticky nav, anchors and edition shortcut",
+      "modal_style": "Native dialog min(1200px,100% - 32px), radius 17, 36/10/10 padding, 95vh cap, 38px close. Scrim rgba(16,11,27,.85). Tour min(1060px,95vw), portrait min(95vw,70.5dvh - 43.5px), 96dvh cap.",
+      "list_style": "52px pressed habit rows, 12 padding and gap, inset check",
+      "component_notes": "Six palette selectors replace imagery and frame only. Five room selectors replace copy and preview. Native details disclosures."
+    }
+  },
+  "design_style": {
+    "aesthetic": {
+      "mood": ["calm","hopeful","intimate","playful"],
+      "visual_metaphor": "daily actions tend a small landscape",
+      "era_influence": "editorial display type and contemporary digital stationery",
+      "genre": "personal productivity",
+      "personality_traits": ["supportive","reflective","curious"],
+      "adjectives": ["luminous","soft","layered"]
+    },
+    "visual_language": {
+      "complexity": "rich",
+      "ornamentation": "celestial marks, plants and illuminated objects",
+      "whitespace_usage": "ample on public page, narrow gaps inside app",
+      "visual_weight_distribution": "scene first, status objects second, utilities last",
+      "focal_strategy": "one scene per module",
+      "contrast_level": "high titles, low secondary detail",
+      "texture_usage": "soft gradients, painted light, ruled journal"
+    },
+    "composition": {
+      "hierarchy_method": "scale, hue and spatial grouping",
+      "balance_type": "centered introduction, mosaic dashboard",
+      "flow_direction": "vertical discovery, horizontal progress",
+      "grouping_strategy": "one object with its controls and status",
+      "negative_space_role": "rest between dense demonstrations"
+    },
+    "imagery": {
+      "photo_treatment": "rounded cropped meal tiles and paper-framed memories",
+      "illustration_style": "painterly landscapes and isolated highlights",
+      "graphic_elements": "orbit, plant, glass, book, ring",
+      "pattern_usage": "sparse stars and heatmaps",
+      "image_shape": "wide clipped banners and inset rectangles"
+    },
+    "interaction_feel": {
+      "feedback_style": "pressed selection with immediate numerical change",
+      "hover_behavior": "small lift or zoom",
+      "transition_personality": "spring-like blooms, smooth fill",
+      "loading_style": "poster until playback, lazy thumbnails, status message",
+      "microinteraction_density": "high within demos, sparse between sections"
+    },
+    "brand_voice_in_ui": {
+      "tone": "encouraging",
+      "formality": "informal",
+      "cta_style": "short action invitations",
+      "empty_state_approach": "example-led first action",
+      "error_tone": "brief recovery suggestion"
+    }
+  },
+  "visual_effects": {
+    "overview": {
+      "effect_intensity": "moderate",
+      "performance_tier": "lightweight CSS plus user-started media",
+      "fallback_strategy": "reduced-motion rule suppresses animation and transitions; native playback controls on failure",
+      "primary_technology": "CSS, DOM, native video and dialog"
+    },
+    "background_effects": {
+      "type": "radial and linear gradients",
+      "description": "Hero at 50% 60%, stops 0/40/70/93%. Orb 200px, right/top 7%, 85px glow. Halo 46% wide with 1px edge and 45/90px spread rings.",
+      "technology": "CSS",
+      "params": {
+        "color_palette": ["#77516c","#4e3858","#2e253e","#211b30"],
+        "speed": "orb -12px at 4.5s, returns at 9s",
+        "density": "one orb, three ring outlines",
+        "opacity": "orb .34, rings .17/.063/.027",
+        "blend_mode": "normal, garden tree screen"
+      }
+    },
+    "particle_systems": {
+      "enabled": true,
+      "type": "CSS twinkle",
+      "description": "5 absolute glyphs and 2 local water bubbles",
+      "technology": "keyframes",
+      "params": {
+        "count": 7,
+        "shape": "sparkle and 6px circle",
+        "size_range": [6,20],
+        "movement_pattern": "star opacity .25→1→.25 over 5s with delays 0/1.3/2.4/0/3s. Bubbles y 3→-75px, opacity 0/.8/0 over 3s offset 1.5s",
+        "color_behavior": "#e7cffc and translucent white",
+        "interaction": "none",
+        "spawn_area": "hero x/y percentages 14/26,78/12,87/36,26/10,7/43; bubbles x 60%,37%"
+      }
+    },
+    "3d_elements": {
+      "enabled": false,
+      "type": "illustrated depth",
+      "description": "no live 3D viewer",
+      "technology": "CSS and raster",
+      "params": {
+        "renderer": "none",
+        "lighting": "painted",
+        "camera": "fixed",
+        "materials": "simulated glass",
+        "geometry": "flat layers",
+        "post_processing": "none",
+        "interaction_model": "DOM buttons"
+      }
+    },
+    "shader_effects": {
+      "enabled": false,
+      "type": "none",
+      "description": "No shader observed",
+      "technology": "none",
+      "params": {
+        "uniforms": "none",
+        "vertex_manipulation": "none",
+        "fragment_output": "none",
+        "noise_type": "none",
+        "distortion": "none"
+      }
+    },
+    "scroll_effects": {
+      "parallax": {
+        "enabled": false,
+        "layers": 0,
+        "depth_range": 0,
+        "speed_curve": "none"
+      },
+      "scroll_triggered_animations": {
+        "enabled": true,
+        "trigger_points": "hero video intersection becomes false",
+        "animation_type": "pause playback, sticky header and anchor navigation",
+        "scrub_behavior": "none"
+      },
+      "scroll_morphing": {
+        "enabled": false,
+        "description": "No scene timeline bound to scroll"
+      }
+    },
+    "text_effects": {
+      "type": "italic emphasis",
+      "description": "static two-line heading",
+      "technology": "CSS",
+      "params": {
+        "split_strategy": "phrase",
+        "animation_per_unit": "none",
+        "stagger": 0,
+        "effect_style": "lilac italic"
+      }
+    },
+    "cursor_effects": {
+      "enabled": false,
+      "type": "none",
+      "description": "hover transforms only",
+      "params": {
+        "shape": "system",
+        "size": "system",
+        "blend_mode": "normal",
+        "trail": 0,
+        "interaction_zone": "individual targets"
+      }
+    },
+    "image_effects": {
+      "type": "zoom",
+      "description": "contained full image in modal, native Escape/backdrop/close",
+      "technology": "CSS and HTML dialog",
+      "params": {
+        "filter_pipeline": "none on gallery",
+        "hover_transform": "scale(1.015) over 300ms",
+        "reveal_animation": "native open",
+        "distortion_type": "none"
+      }
+    },
+    "glassmorphism_neumorphism": {
+      "enabled": true,
+      "style": "simulated glass",
+      "params": {
+        "blur_radius": "0px backdrop filter on sampled landing surfaces, 12px inner rim shadow. Workspace modal background visibly softened, unknown radius.",
+        "transparency": "vessel 100deg white .263 / #acd9ef .16 at 48% / white .4; mood panel white .055",
+        "border_treatment": "2px white .6 glass, 1px white .14 panel",
+        "shadow_type": "inset 0 0 12px white .467, 0 9px 18px rgba(114,158,182,.173)",
+        "light_source_angle": "100deg fill, 35% 35% orb highlight"
+      }
+    },
+    "canvas_drawings": {
+      "enabled": false,
+      "type": "none",
+      "description": "no canvas scene observed",
+      "technology": "none",
+      "params": {
+        "draw_method": "none",
+        "animation_loop": "none",
+        "color_scheme": "none",
+        "responsiveness": "CSS",
+        "interaction": "none"
+      }
+    },
+    "svg_animations": {
+      "enabled": false,
+      "type": "none",
+      "description": "three inline 12×14 viewBox play triangles rendered 11×12. External decoration and tree imagery. Garden uses CSS stems and glyphs.",
+      "params": {
+        "animation_method": "none verified in inline SVG",
+        "path_morphing": false,
+        "stroke_animation": false,
+        "filter_effects": "none"
+      }
+    },
+    "composite_notes": "CSS transition declarations on gradients do not prove smooth interpolation. Video cuts are distinct from UI animations. No copied artwork or media."
+  },
+  "landing_mechanics": {
+    "sky": {
+      "day": {
+        "deg": 172,
+        "stops": ["#548bad 8%","#a6d8ea 61%","#ffe4ad 100%"],
+        "sunRightTopPct": [74,9]
+      },
+      "sunset": {
+        "key": "dusk",
+        "deg": 172,
+        "stops": ["#3b3153 10%","#92607e 45%","#dda880 72%"],
+        "sunRightTopPct": [10,11]
+      },
+      "night": {
+        "deg": 173,
+        "stops": ["#171932 5%","#2f2652 60%","#674965 100%"],
+        "crescentMask": "57px #251f44 offset 16,-10"
+      },
+      "sun": "60px → 40px, #ffd9ad with 60px glow. 800ms, sky declares 900ms.",
+      "layers": "54% high radial center #1e1837 at .9 alpha, lower scrim .69, rear hill .58, front 150deg #271b36→#443157"
+    },
+    "garden": {
+      "slots": 3,
+      "xpPerToggle": 15,
+      "stem": "4px × 65%, scaleY .2→1 in 600ms",
+      "leaves": "21×10 at 15% and 37%, rotations 25 and -30 degrees",
+      "flowers": ["#eeafd3","#ffdb9f","#c5b2f7"],
+      "head": "52px → 36px, 16px glow. Scale .1→1, rotate -40→0 in 600ms, opacity in 450ms",
+      "tree": "89% × 68%, bottom center scale .80 + .06 per check in 950ms",
+      "completion": "message scales to 1.025 at 40% of 700ms. XP is text, no demonstrated landing floater."
+    },
+    "water": {
+      "initial": 3,
+      "max": 8,
+      "reset": 0,
+      "fill": "12.5% per unit over 650ms height, #3798cd→#89ddfa, inset #6dc9f5",
+      "waves": "155% × 17px, left -25%, top -8/-5px, radius 42%, ±5deg and x -4%→5% alternating in 4s/3s, second delay -2s"
+    },
+    "sleep": {
+      "hours": [0,12],
+      "initial": 7.5,
+      "step": 0.5,
+      "ring": "155px conic #c2a4e7 over #ffffff1e, 8px inset, 28px glow. Percent = hours / 12 × 100"
+    },
+    "reading": {
+      "initial": 45,
+      "add": 15,
+      "cap": 240,
+      "track": "7px, radius 9px, #a689c3 on #d9c8e4, width 450ms"
+    },
+    "savings": {
+      "initial": 245,
+      "add": 25,
+      "cap": 650,
+      "lastAdd": 5,
+      "behavior": "clamp, disable, reset. Counter only."
+    },
+    "mood": "Five 44×44 targets, gap 8, radius 11, pressed translateY(-3px) in 200ms, #e5cafa border",
+    "gallery": {
+      "zoomTriggers": 13,
+      "distinctEnlargements": 22,
+      "primaryRaster": [1944,1215],
+      "phone": [390,844],
+      "phoneInteractive": false,
+      "swatchAndFrame": [
+        ["#b999ec","#1d182c"],
+        ["#5ebde6","#172b37"],
+        ["#76c79b","#182d26"],
+        ["#dd708a","#301e2a"],
+        ["#ffffff","#716687"],
+        ["#ffcbde","#9a6381"]
+      ]
+    }
+  },
+  "workspace_observed": {
+    "basis": "Ratios from visible image area, approximate ±2 percentage points. Sample RGB modes from resized gallery rasters excluding dialog margins.",
+    "midnight_plum": {
+      "canvas": "#120f1a",
+      "secondaryCanvas": "#13101b",
+      "card": "#231f30",
+      "swatch": "#b999ec",
+      "frame": "#1d182c"
+    },
+    "otherCanvasCardPairs": [
+      ["#0b151f","#162836"],
+      ["#0c1615","#172a26"],
+      ["#1e1118","#321e27"],
+      ["#faf9fe","#ffffff"],
+      ["#fff0f5","#ffffff"]
+    ],
+    "desktop": {
+      "railPct": 13.5,
+      "headerHeightPct": 8,
+      "contentLeftPct": 15,
+      "sceneHeightPct": 24,
+      "columnsPct": [58,20,20],
+      "habitGrid": [5,2],
+      "lowerRow": ["tree","12/24 week matrix","2×2 rooms"],
+      "modalWidthPct": {
+        "tree": 33,
+        "deposit": 33,
+        "book": 62
+      },
+      "estimatedPxAt1440": {
+        "outerGap": 16,
+        "cardGap": 12,
+        "cardRadius": [12,18],
+        "stroke": 1,
+        "display": [32,42],
+        "ui": [11,14]
+      }
+    },
+    "portrait": {
+      "railPct": 22,
+      "habitGrid": [2,5],
+      "sceneHeightPct": 36,
+      "themeModalWidthPct": 75,
+      "agendaLeaves": 2,
+      "goalStepCount": 10
+    },
+    "phone": {
+      "topControls": 4,
+      "skyOptions": 5,
+      "navItems": 5,
+      "navHeightPct": 8,
+      "habitGrid": [2,5],
+      "sceneHeightPct": 31
+    },
+    "timingEvidenceSeconds": {
+      "habitGlow": [5.5,6.1],
+      "waterStream": [7,7.6],
+      "sleepChange": [8,8.6],
+      "treeOverlay": [8.9,10.4],
+      "jarCoinAndGlow": [17.9,18.9],
+      "pageTurn": [23.5,24]
+    },
+    "limits": "Timing windows bracket visible samples. Do not infer exact durations, hidden screens, hover behavior or backend actions."
+  },
+  "life_os": {
+    "status": "Proposed original design targets. Persist existing identifiers.",
+    "tokens": {
+      "themeOrder": ["base","surface","text","muted","action","onAction","glow"],
+      "themes": {
+        "plum": ["#151122","#261E37","#FAF5FF","#C6B8D9","#E0B9FF","#22142E","#BE83FF"],
+        "obsidian": ["#081914","#142D26","#EEFFF7","#AED2C4","#76F2BE","#052019","#39E79A"],
+        "twilight": ["#101932","#1B2A47","#F2F8FF","#BACCE7","#94DCFF","#10243B","#50BDFF"],
+        "dawn": ["#FFF7EF","#FFFEFC","#302031","#725667","#77304C","#FFFFFF","#F79962"]
+      },
+      "skyAnglesDeg": 165,
+      "skyStopsPct": [0,56,100],
+      "skies": {
+        "sunrise": ["#5E507E","#E9949A","#FFE7AB"],
+        "daylight": ["#276B9B","#91DCF1","#FAE6AF"],
+        "golden": ["#452960","#C15A78","#FFBF72"],
+        "night": ["#0E1029","#2D2854","#65446D"]
+      },
+      "autoLocalHourStarts": [5,10,16,19],
+      "semanticsDark": {
+        "positive": "#84E8BA",
+        "attention": "#FFD289",
+        "danger": "#FF99AC",
+        "info": "#82D9FF"
+      },
+      "semanticsLight": {
+        "positive": "#146044",
+        "attention": "#824200",
+        "danger": "#9B2141",
+        "info": "#145686"
+      },
+      "glass": {
+        "panel": "surface at .90 with static 12px backdrop blur, opaque on low power",
+        "edge": "1px white .16 dark or ink .14 light",
+        "inset": "inset 0 1px 0 rgba(255,255,255,.15)",
+        "elevations": ["0 3px 10px #08051626","0 12px 32px #08051638","0 24px 64px #08051666"],
+        "dialogScrim": "#09081BCC",
+        "focus": "3px action outline, offset 3px"
+      },
+      "type": {
+        "display": "Georgia, serif with local script fallback",
+        "body": ["16/24","16/24",500],
+        "format": "mobile size/line, desktop size/line, weight",
+        "hero": ["44/48","80/84",400],
+        "heading": ["30/36","42/48",400],
+        "card": ["20/26","24/30",600],
+        "caption": ["13/18","14/20",600],
+        "numeral": ["28/32","36/40",700]
+      },
+      "spacePx": [4,8,12,16,20,24,32,48,64,96],
+      "radiiPx": [10,16,24,32,999],
+      "layout": {
+        "breakpoints": [640,768,1024,1280],
+        "rail": 208,
+        "header": 64,
+        "contentMax": 1200,
+        "margins": [16,24,32],
+        "gridGap": [12,16,20],
+        "bottomNav": "64px + safe inset",
+        "targetsMin": 44,
+        "habitColumns": "2 below 640, 3 from 640, 5 when available panel width ≥600px",
+        "sectionPadding": [56,96]
+      },
+      "icons": "20/24px, 1.75px stroke. 44px minimum hit area."
+    },
+    "motion": {
+      "properties": ["transform","opacity"],
+      "ease": [0.2,0.8,0.2,1],
+      "springs": {
+        "tap": {
+          "stiffness": 470,
+          "damping": 32,
+          "mass": 0.7
+        },
+        "bloom": {
+          "stiffness": 270,
+          "damping": 16,
+          "mass": 0.8
+        },
+        "sheet": {
+          "stiffness": 340,
+          "damping": 32,
+          "mass": 1
+        }
+      },
+      "press": "scale .97, 90ms; hover y -3px 160ms",
+      "scene": "crossfade static sky layers 600ms, shift light ±12px",
+      "route": "Keep frozen App transition 160ms [0.2,0.8,0.2,1], opacity and y 6→0, exit y -4. No nested route animation.",
+      "habit": "0–220ms stem scaleY .3→1, 120–380 leaves, 220–620 petals rotate -18→0 and spring, 260–950 reward y -32px fade; static final state on undo",
+      "particles": "12 desktop / 5 phone fixed star layers 3–7s, max 6 action motes for 600ms",
+      "water": "scaleY fill 520ms, wave x ±6% over 2.4s, stream 260ms",
+      "sleep": "thumb rotate 180deg range, masked dial 180ms settle",
+      "money": "coin y -36→0 in 320ms, glow opacity 420ms, progress scaleX 360ms",
+      "reading": "page layer rotateY 0→-160deg 400ms, progress scaleX 300ms",
+      "scroll": "intersection .18 triggers 16px rise and opacity over 320ms once, optional fine-pointer scene drift ≤12px",
+      "cursor": "280px prepainted radial sprite alpha .16, one transform per frame, fine hover only",
+      "sheet": "close after 30% downward travel or 700px/s on handle; 180ms fade",
+      "reduced": "static scene, immediate progress, optional opacity ≤100ms, no parallax or particles",
+      "budgets": "60Hz 16.7ms frame target. Measure paint and layer memory. Suspend hidden loops."
+    },
+    "input": {
+      "touch": "pan-y on scrollable cards with pinch zoom allowed, isolate handle. Keyboard and button alternatives.",
+      "haptics": "opt-in supported user gesture only, 8ms success, 12ms milestone",
+      "contrast": "4.5:1 normal text, 3:1 large text and controls across worst-case backgrounds"
+    }
+  }
+}
