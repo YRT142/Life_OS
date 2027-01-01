@@ -173,7 +173,7 @@ export function getTreeStageFromLevel(level: number): {
 
 export function calculateLifeXp(state: LifeOSState): XpBreakdown {
   const completedTasks = state.tasks.filter((t) => t.done);
-  const completedPlan = state.today.plan.filter((p) => p.done).length;
+  const completedPlan = state.today.plan.filter((p) => p.done && !p.taskId).length;
   const completedTop3 = state.today.top3.filter((t) => t.done).length;
   const tasksXp =
     completedTasks.reduce((sum, t) => sum + (t.xpValue ?? 10), 0) +
@@ -194,7 +194,9 @@ export function calculateLifeXp(state: LifeOSState): XpBreakdown {
 
   const todayWaterXp = state.today.water * 5;
   const archivedWaterXp = Object.values(state.dailyLogs ?? {}).reduce(
-    (sum, d) => sum + Math.round(d.waterMl / 250) * 5,
+    (sum, d) => d.date === state.today.dateKey
+      ? sum
+      : sum + (d.waterGlasses ?? Math.round(d.waterMl / 250)) * 5,
     0
   );
   const stepsXp = Math.floor((state.today.steps ?? 0) / 1000) * 5;

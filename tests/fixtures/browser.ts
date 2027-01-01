@@ -6,14 +6,20 @@ export async function visit(page: Page, mode: 'paid' | 'expired' | 'public' = 'p
   const unexpected: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(data => {
-    if (data) localStorage.setItem('sb-fixture-auth-token', JSON.stringify(data));
+    if (data) {
+      if (sessionStorage.getItem('visitor') === 'second') {
+        data.user = {id:'00000000-0000-4000-8000-000000000002', email:'other@example.invalid',
+          user_metadata:{full_name:'Second Fixture'}};
+      }
+      localStorage.setItem('sb-fixture-auth-token', JSON.stringify(data));
+    }
     const calls: string[] = [];
     Object.assign(window, { calls, fbq: (kind: string, event: string) => {
       if (kind === 'track') calls.push(event);
     } });
   }, mode === 'public' ? null : session());
 
-  let row: Record<string, unknown> | null = null;
+  const rows = new Map<string, Record<string, unknown>>();
   await page.route('**/*', async route => {
     const req = route.request();
     const url = new URL(req.url());
@@ -33,10 +39,15 @@ export async function visit(page: Page, mode: 'paid' | 'expired' | 'public' = 'p
         return route.fulfill({ json: mode === 'paid' ? [{ id: 'test', status: 'active', plan: 'lifetime' }] : [] });
       }
       if (path.endsWith('/user_life_os_state') && mode === 'paid') {
-        if (req.method() !== 'GET') {
-          row = { ...req.postDataJSON(), updated_at: new Date().toISOString() };
+        const owner = url.searchParams.get('user_id')?.slice(3) ?? req.postDataJSON().user_id;
+        const row = rows.get(owner);
+        if (req.method() === 'GET') return route.fulfill({ json: row ? [row] : [] });
+        if (req.method() === 'PATCH') {
+          expect(url.searchParams.get('updated_at')).toBe('eq.' + row?.updated_at);
         }
-        return route.fulfill({ json: row ? [row] : [] });
+        const saved = { ...req.postDataJSON(), updated_at: new Date().toISOString() };
+        rows.set(owner, saved);
+        return route.fulfill({ json: saved });
       }
     }
     if (url.hostname.startsWith('fonts.')) return route.fulfill({ body: '', contentType: 'text/css' });

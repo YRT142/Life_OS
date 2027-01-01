@@ -93,7 +93,7 @@ export const MeView: React.FC = () => {
 
   const handleDeleteAll = async () => {
     if (user) {
-      await deleteCloudData();
+      if (!(await deleteCloudData())) return;
     }
     dispatch({ type: 'RESET_CLEAN' });
     setDeleteOpen(false);

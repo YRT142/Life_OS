@@ -98,10 +98,12 @@ export function buildDailySnapshot(state: LifeOSState, snapshotDateKey: string):
 
   const filledTop3 = state.today.top3.filter((t) => t.text.trim().length > 0);
   const top3Done = filledTop3.filter((t) => t.done).length;
-  const planDone = state.today.plan.filter((p) => p.done).length;
+  const standalonePlan = state.today.plan.filter((p) => !p.taskId);
+  const planDone = standalonePlan.filter((p) => p.done).length;
 
   const dueTasks = state.tasks.filter((t) => {
     if (t.completedDate === snapshotDateKey) return true;
+    if (state.today.plan.some(p => p.taskId === t.id)) return true;
     if (t.scheduledDate === snapshotDateKey) return true;
     if (t.dueDate === snapshotDateKey) return true;
     return isScheduleDueOnDate(t.recurrence, snapshotDateKey);
@@ -110,7 +112,7 @@ export function buildDailySnapshot(state: LifeOSState, snapshotDateKey: string):
     (t) => t.done && (!t.completedDate || t.completedDate === snapshotDateKey)
   ).length;
 
-  const tasksPlanned = filledTop3.length + state.today.plan.length + dueTasks.length;
+  const tasksPlanned = filledTop3.length + standalonePlan.length + dueTasks.length;
   const tasksCompleted = top3Done + planDone + dueTasksCompleted;
   const taskCompletionPct =
     tasksPlanned > 0 ? Math.min(100, Math.round((tasksCompleted / tasksPlanned) * 100)) : 0;
@@ -149,11 +151,7 @@ export function buildDailySnapshot(state: LifeOSState, snapshotDateKey: string):
   const emotionalWave = shutdownLog?.energyWave ?? state.today.dailyEmotionalWave ?? null;
 
   const weekdaySlot = getWeekdayIndex(snapshotDateKey);
-  const sleepFromSlots =
-    state.today.dailySleepHrs ??
-    (state.today.sleep.days[state.today.sleep.selectedIndex] ||
-      state.today.sleep.days[weekdaySlot] ||
-      null);
+  const sleepFromSlots = state.today.dailySleepHrs ?? state.today.sleep.days[weekdaySlot];
 
   const journalNotes = state.today.journal
     .filter((j) => j.isoDate === snapshotDateKey)
@@ -169,6 +167,7 @@ export function buildDailySnapshot(state: LifeOSState, snapshotDateKey: string):
     habitsDue,
     habitCompletionPct,
     waterMl,
+    waterGlasses: state.today.water,
     waterTargetMl,
     waterGoalMet,
     focusMinutes,
@@ -359,12 +358,13 @@ export function runDailyRollover(
           .filter((b) => b.day === todayWeekdayIdx)
           .map((b) => ({
             id: createId('p'),
+            taskId: b.taskId,
             time: formatHourCompact(b.startHour),
             hour: b.startHour,
             duration: b.duration >= 1 && b.duration % 1 === 0 ? `${b.duration}h` : `${Math.round(b.duration * 60)}m`,
             title: b.title,
             category: b.category,
-            done: false,
+            done: b.taskId ? !!nextTasks.find(t => t.id === b.taskId)?.done : false,
           }))
           .sort((a, b) => a.hour - b.hour);
 
@@ -382,7 +382,7 @@ export function runDailyRollover(
     },
     lastActiveDate: targetTodayKey,
     dailyLogs: nextDailyLogs,
-    taskCompletionHistory: nextCompletionHistory.slice(0, 400),
+    taskCompletionHistory: nextCompletionHistory,
     tasks: nextTasks,
     year2027: {
       ...state.year2027,

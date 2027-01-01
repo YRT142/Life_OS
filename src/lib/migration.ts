@@ -1,3 +1,4 @@
+import { preserveFields, readable } from '../features/state/codec';
 import type {
   DailyLogSnapshot,
   DailyRhythmStage,
@@ -32,8 +33,6 @@ import { getLocalDateKey, shiftDateKey } from '../utils/dailyRollover';
 import { createStarterSkills, reconcileProgression } from '../utils/progressionEngine';
 import {
   DEFAULT_SUPPLEMENTS,
-  SAMPLE_BOOKS,
-  SAMPLE_JARS,
   getStoredTheme,
 } from '../utils/xpSystem';
 import { createId } from './utils';
@@ -116,7 +115,7 @@ function asCategory(v: unknown): TaskCategory {
  * into a strictly valid LifeOSState v2 structure.
  */
 export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSState | null {
-  if (!isRecord(raw)) return null;
+  if (!isRecord(raw) || !readable(raw)) return null;
   if (!isRecord(raw.today) && !isRecord(raw.year2027)) return null;
 
   const base = getCleanState();
@@ -349,6 +348,7 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
           habitsCompleted: Math.max(0, asNumber(val.habitsCompleted, 0)),
           habitsDue: Math.max(0, asNumber(val.habitsDue, 0)),
           habitCompletionPct: Math.max(0, Math.min(100, asNumber(val.habitCompletionPct, 0))),
+          waterGlasses: typeof val.waterGlasses === 'number' ? Math.max(0, val.waterGlasses) : undefined,
           waterMl: Math.max(0, asNumber(val.waterMl, 0)),
           waterTargetMl: Math.max(250, asNumber(val.waterTargetMl, 2000)),
           waterGoalMet: asBoolean(val.waterGoalMet, false),
@@ -389,6 +389,7 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
       if (Array.isArray(arr)) {
         weeklyTemplate[dayKey] = arr.filter(isRecord).map((p) => ({
           id: asString(p.id, createId('tpl')),
+          taskId: typeof p.taskId === 'string' ? p.taskId : undefined,
           time: asString(p.time, '9:00am'),
           hour: asNumber(p.hour, 9),
           duration: asString(p.duration, '45m'),
@@ -456,6 +457,7 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
       plan: Array.isArray(rawToday.plan)
         ? rawToday.plan.filter(isRecord).map((p) => ({
             id: asString(p.id, createId('p')),
+            taskId: typeof p.taskId === 'string' ? p.taskId : undefined,
             time: asString(p.time, '9:00am'),
             hour: asNumber(p.hour, 9),
             duration: asString(p.duration, '45m'),
@@ -582,7 +584,7 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
       energyPct: Math.max(0, Math.min(100, Math.round(asNumber(rawToday.energyPct, 75)))),
       steps: Math.max(0, Math.round(asNumber(rawToday.steps, 0))),
       supplements:
-        Array.isArray(rawToday.supplements) && rawToday.supplements.length > 0
+        Array.isArray(rawToday.supplements)
           ? rawToday.supplements.filter(isRecord).map((sup) => ({
               id: asString(sup.id, createId('sup')),
               name: asString(sup.name, 'Supplement'),
@@ -594,22 +596,22 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
           : DEFAULT_SUPPLEMENTS.map((s) => ({ ...s, takenDates: [] })),
     },
     bookshelf:
-      Array.isArray(raw.bookshelf) && raw.bookshelf.length > 0
+      Array.isArray(raw.bookshelf)
         ? (raw.bookshelf as LifeOSState['bookshelf'])
-        : SAMPLE_BOOKS.map((b) => ({ ...b })),
+        : [],
     budget: isRecord(raw.budget)
-      ? (raw.budget as unknown as LifeOSState['budget'])
+      ? { ...base.budget!, ...raw.budget }
       : {
           currency: 'INR',
-          monthlyIncome: 65000,
+          monthlyIncome: 0,
           transactions: [],
-          jars: SAMPLE_JARS.map((j) => ({ ...j })),
+          jars: [],
         },
     health: isRecord(raw.health)
-      ? (raw.health as unknown as LifeOSState['health'])
+      ? { ...base.health!, ...raw.health }
       : { workouts: [], weeklyTargetMin: 180, meals: [] },
     journalMoments: isRecord(raw.journalMoments)
-      ? (raw.journalMoments as unknown as LifeOSState['journalMoments'])
+      ? { ...base.journalMoments!, ...raw.journalMoments }
       : { entries: {}, moments: [] },
     tasks,
     week: {
@@ -618,8 +620,9 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
       blocks: Array.isArray(rawWeek.blocks)
         ? rawWeek.blocks.filter(isRecord).map((b) => ({
             id: asString(b.id, createId('wb')),
+            taskId: typeof b.taskId === 'string' ? b.taskId : undefined,
             day: Math.max(0, Math.min(6, Math.round(asNumber(b.day, 0)))),
-            startHour: Math.max(6, Math.min(21.5, asNumber(b.startHour, 9))),
+            startHour: Math.max(0, Math.min(23 + 59 / 60, asNumber(b.startHour, 9))),
             duration: Math.max(0.5, Math.min(8, asNumber(b.duration, 1))),
             title: asString(b.title, 'Block'),
             category: asCategory(b.category),
@@ -656,7 +659,7 @@ export function normalizeToV2(raw: unknown, defaultOnboarded = true): LifeOSStat
     },
   };
 
-  return reconcileProgression(migratedState, prevDateKey);
+  return preserveFields(raw, reconcileProgression(migratedState, prevDateKey));
 }
 
 export function loadInitialState(): { state: LifeOSState; migratedFromV1: boolean } {
@@ -675,7 +678,6 @@ export function loadInitialState(): { state: LifeOSState; migratedFromV1: boolea
       if (normalized) {
         normalized.meta.schemaVersion = SCHEMA_VERSION;
         normalized.meta.updatedAt = new Date().toISOString();
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
         return { state: normalized, migratedFromV1: true };
       }
     }
@@ -686,17 +688,6 @@ export function loadInitialState(): { state: LifeOSState; migratedFromV1: boolea
   return { state: getCleanState(), migratedFromV1: false };
 }
 
-export function saveStateToLocal(state: LifeOSState): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Storage quota full or blocked — ignore gracefully
-  }
-}
-
-/**
- * Checks whether local state has meaningful user progress worth prompting to merge into a cloud account.
- */
 export function hasMeaningfulLocalData(state: LifeOSState): boolean {
   if (state.meta.isSampleData) return false;
   return (
@@ -711,6 +702,13 @@ export function hasMeaningfulLocalData(state: LifeOSState): boolean {
     state.week.blocks.length > 0 ||
     state.today.top3.some((t) => t.text.trim().length > 0) ||
     Object.keys(state.maps.nodes).length > 1 ||
+    !!state.bookshelf?.length ||
+    !!state.budget?.transactions.length ||
+    !!state.budget?.jars.length ||
+    !!state.health?.meals.length ||
+    !!state.health?.workouts.length ||
+    !!state.journalMoments?.moments.length ||
+    Object.keys(state.journalMoments?.entries ?? {}).length > 0 ||
     state.profile.focusMinutes > 0
   );
 }

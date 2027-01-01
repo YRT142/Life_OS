@@ -230,6 +230,7 @@ export interface DailyLogSnapshot {
   habitsDue: number;
   habitCompletionPct: number;
   waterMl: number;
+  waterGlasses?: number;
   waterTargetMl: number;
   waterGoalMet: boolean;
   focusMinutes: number;
@@ -261,6 +262,7 @@ export interface PriorityItem {
 }
 
 export interface PlanItem {
+  taskId?: string;
   id: string;
   time: string;
   hour: number;
@@ -322,6 +324,7 @@ export interface FocusSessionEntry {
 }
 
 export interface CalendarBlock {
+  taskId?: string;
   id: string;
   day: number; // 0 (Mon) - 6 (Sun)
   startHour: number; // e.g., 8, 8.5, 9

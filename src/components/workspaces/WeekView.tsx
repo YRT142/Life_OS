@@ -11,9 +11,6 @@ import { Modal } from '../ui/Modal';
 import { cn, createId, formatHourLabel } from '../../lib/utils';
 
 const HOUR_HEIGHT = 56; // px per hour
-const START_HOUR = 6;
-const END_HOUR = 22; // 16 rows (6am..9pm)
-const HOURS = Array.from({ length: END_HOUR - START_HOUR }, (_, i) => i + START_HOUR);
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const QUICK_CHIPS: { title: string; category: TaskCategory; duration: number; color: string }[] = [
@@ -51,7 +48,10 @@ export const WeekView: React.FC = () => {
     [state.week.blocks]
   );
 
-  const unscheduled = state.tasks.filter((t) => !t.done);
+  const START_HOUR = Math.floor(Math.min(6, ...state.week.blocks.map(b => b.startHour)));
+  const END_HOUR = Math.ceil(Math.max(22, ...state.week.blocks.map(b => b.startHour + b.duration)));
+  const HOURS = Array.from({ length: END_HOUR - START_HOUR }, (_, i) => i + START_HOUR);
+  const unscheduled = state.tasks.filter((t) => !t.done && !state.week.blocks.some(b => b.taskId === t.id));
 
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);

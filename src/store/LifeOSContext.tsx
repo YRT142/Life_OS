@@ -49,7 +49,7 @@ import {
   type LifeOSBlueprintV1,
 } from '../types/blueprint';
 import { getCleanState, getSampleState } from '../lib/defaults';
-import { loadInitialState, normalizeToV2, saveStateToLocal } from '../lib/migration';
+import { normalizeToV2 } from '../lib/migration';
 import {
   calculateTaskXpEstimate,
   getLocalDateKey,
@@ -61,8 +61,6 @@ import {
 import { reconcileProgression } from '../utils/progressionEngine';
 import {
   DEFAULT_SUPPLEMENTS,
-  SAMPLE_BOOKS,
-  SAMPLE_JARS,
   applyThemeAttribute,
 } from '../utils/xpSystem';
 import { createId, formatHourCompact, formatShortDate, getTodayKey } from '../lib/utils';
@@ -228,10 +226,35 @@ function touch(state: LifeOSState): LifeOSState {
 
 function touchAndReconcile(state: LifeOSState): LifeOSState {
   const todayKey = getLocalDateKey();
-  return reconcileProgression(touch(state), todayKey);
+  const linked = state.today.plan.map(item => {
+    const task = item.taskId && state.tasks.find(t => t.id === item.taskId);
+    return task && task.done !== item.done ? {...item, done:task.done} : item;
+  });
+  return reconcileProgression(touch({...state, today:{...state.today, plan:linked}}), todayKey);
 }
 
-function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
+function parseHour24(value: string): number {
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(value);
+  return match ? Number(match[1]) + Number(match[2]) / 60 : 9;
+}
+
+function waterProgress(state: LifeOSState, water: number) {
+  const { dateKey, lastWaterGoalDate, waterStreak } = state.today;
+  const goalMet = water >= state.profile.targets.water;
+  if (goalMet && lastWaterGoalDate !== dateKey) {
+    return { waterStreak: waterStreak + 1, lastWaterGoalDate: dateKey };
+  }
+  if (!goalMet && lastWaterGoalDate === dateKey) {
+    const prior = shiftDateKey(dateKey, -1);
+    return {
+      waterStreak: Math.max(0, waterStreak - 1),
+      lastWaterGoalDate: state.dailyLogs[prior]?.waterGoalMet ? prior : undefined,
+    };
+  }
+  return {};
+}
+
+export function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
   const nowIso = new Date().toISOString();
   const todayKey = getLocalDateKey();
 
@@ -331,7 +354,11 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       return touchAndReconcile({ ...state, today: { ...state.today, plan } });
     }
 
-    case 'TOGGLE_PLAN_ITEM':
+    case 'TOGGLE_PLAN_ITEM': {
+      const taskId = state.today.plan.find(item => item.id === action.id)?.taskId;
+      if (taskId && state.tasks.some(task => task.id === taskId)) {
+        return reducer(state, {type:'TOGGLE_TASK', id:taskId});
+      }
       return touchAndReconcile({
         ...state,
         today: {
@@ -339,6 +366,8 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
           plan: state.today.plan.map((p) => (p.id === action.id ? { ...p, done: !p.done } : p)),
         },
       });
+
+    }
 
     case 'DELETE_PLAN_ITEM':
       return touchAndReconcile({
@@ -381,16 +410,13 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
         amount: actualDelta,
         ml: actualDelta * (state.profile.targets.waterMlPerGlass || 250),
       };
-      const crossedGoal =
-        next >= goal && state.today.lastWaterGoalDate !== todayKey;
       return touchAndReconcile({
         ...state,
         today: {
           ...state.today,
           water: next,
           waterHistory: [entry, ...state.today.waterHistory].slice(0, 40),
-          waterStreak: crossedGoal ? state.today.waterStreak + 1 : state.today.waterStreak,
-          lastWaterGoalDate: crossedGoal ? todayKey : state.today.lastWaterGoalDate,
+          ...waterProgress(state, next),
         },
       });
     }
@@ -405,6 +431,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
           ...state.today,
           water: next,
           waterHistory: rest,
+          ...waterProgress(state, next),
         },
       });
     }
@@ -416,6 +443,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
           ...state.today,
           water: 0,
           waterHistory: [],
+          ...waterProgress(state, 0),
         },
       });
 
@@ -439,7 +467,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
           ...state.today,
           sleep: { ...state.today.sleep, days: nextDays },
           dailySleepHrs:
-            idx === todaySlotIdx ? nextDays[idx] : state.today.dailySleepHrs ?? nextDays[idx],
+            idx === todaySlotIdx ? nextDays[idx] : state.today.dailySleepHrs ?? null,
         },
       });
     }
@@ -869,7 +897,11 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       });
 
     case 'DELETE_TASK':
-      return touchAndReconcile({ ...state, tasks: state.tasks.filter((t) => t.id !== action.id) });
+      return touchAndReconcile({
+        ...state, tasks: state.tasks.filter(t => t.id !== action.id),
+        today: {...state.today, plan: state.today.plan.filter(p => p.taskId !== action.id)},
+        week: {...state.week, blocks: state.week.blocks.filter(b => b.taskId !== action.id)},
+      });
 
     case 'MOVE_TASK_STATUS':
       return touchAndReconcile({
@@ -903,8 +935,10 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
     case 'SCHEDULE_TASK_TODAY': {
       const target = state.tasks.find((t) => t.id === action.id);
       if (!target) return state;
+      const linked = state.today.plan.find(p => p.taskId === target.id);
       const planItem: PlanItem = {
-        id: createId('p'),
+        id: linked?.id ?? createId('p'),
+        taskId: target.id,
         time: action.time ?? '4:00pm',
         hour: action.hour ?? 16,
         duration: action.duration ?? (target.estimateMin ? `${target.estimateMin}m` : '45m'),
@@ -914,10 +948,10 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       };
       return touch({
         ...state,
-        tasks: state.tasks.filter((t) => t.id !== action.id),
+        tasks: state.tasks.map(t => t.id === target.id ? { ...t, scheduledDate: todayKey } : t),
         today: {
           ...state.today,
-          plan: [...state.today.plan, planItem].sort((a, b) => a.hour - b.hour),
+          plan: [...state.today.plan.filter(p => p !== linked), planItem].sort((a, b) => a.hour - b.hour),
         },
       });
     }
@@ -925,8 +959,10 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
     case 'SCHEDULE_TASK_WEEK': {
       const target = state.tasks.find((t) => t.id === action.taskId);
       if (!target) return state;
+      const linked = state.week.blocks.find(b => b.taskId === target.id && b.day === action.day);
       const block: CalendarBlock = {
-        id: createId('wb'),
+        id: linked?.id ?? createId('wb'),
+        taskId: target.id,
         day: action.day,
         startHour: action.startHour,
         duration: target.estimateMin ? Math.max(0.5, Math.round((target.estimateMin / 60) * 2) / 2) : 1,
@@ -936,8 +972,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       };
       return touch({
         ...state,
-        tasks: state.tasks.filter((t) => t.id !== action.taskId),
-        week: { ...state.week, blocks: [...state.week.blocks, block] },
+        week: { ...state.week, blocks: [...state.week.blocks.filter(b => b !== linked), block] },
       });
     }
 
@@ -1279,10 +1314,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       };
 
       const newPlanItems: PlanItem[] = action.timeBlocks.map((tb) => {
-        const [hStr, mStr] = tb.startTime.split(':');
-        const h = Number.parseInt(hStr ?? '9', 10) || 9;
-        const m = Number.parseInt(mStr ?? '0', 10) || 0;
-        const hour24 = h + m / 60;
+        const hour24 = parseHour24(tb.startTime);
         const durLabel =
           tb.durationMin >= 60 && tb.durationMin % 60 === 0
             ? `${tb.durationMin / 60}h`
@@ -1371,13 +1403,6 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
     case 'APPLY_BLUEPRINT': {
       const { blueprint: bp, sections, rebuildMode } = action;
       const isRebuild = rebuildMode === 'rebuild';
-
-      const parseHour24 = (hhmm: string): number => {
-        const [hStr, mStr] = hhmm.split(':');
-        const h = Number.parseInt(hStr ?? '9', 10) || 9;
-        const m = Number.parseInt(mStr ?? '0', 10) || 0;
-        return h + m / 60;
-      };
 
       const mapPriority = (
         p: CopilotPriority
@@ -1495,7 +1520,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
             bpBlocks.push({
               id: createId('wb'),
               day: dayIdx,
-              startHour: Math.max(6, Math.min(21.5, h24)),
+              startHour: h24,
               duration: Math.max(0.5, Math.min(8, Number((b.durationMin / 60).toFixed(1)))),
               title: b.title,
               category: b.category,
@@ -1776,7 +1801,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
     case 'UPDATE_BOOK':
       return touch({
         ...state,
-        bookshelf: (state.bookshelf ?? SAMPLE_BOOKS).map((b) => {
+        bookshelf: (state.bookshelf ?? []).map((b) => {
           if (b.id !== action.id) return b;
           const next = { ...b, ...action.patch };
           if (next.currentPage >= next.totalPages && next.totalPages > 0) {
@@ -1797,22 +1822,22 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       });
 
     case 'SET_BUDGET_CURRENCY': {
-      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 65000, transactions: [], jars: SAMPLE_JARS };
+      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 0, transactions: [], jars: [] };
       return touch({ ...state, budget: { ...cur, currency: action.currency } });
     }
 
     case 'SET_MONTHLY_INCOME': {
-      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 65000, transactions: [], jars: SAMPLE_JARS };
+      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 0, transactions: [], jars: [] };
       return touch({ ...state, budget: { ...cur, monthlyIncome: Math.max(0, action.amount) } });
     }
 
     case 'ADD_TRANSACTION': {
-      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 65000, transactions: [], jars: SAMPLE_JARS };
+      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 0, transactions: [], jars: [] };
       return touch({ ...state, budget: { ...cur, transactions: [action.tx, ...cur.transactions] } });
     }
 
     case 'DELETE_TRANSACTION': {
-      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 65000, transactions: [], jars: SAMPLE_JARS };
+      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 0, transactions: [], jars: [] };
       return touch({
         ...state,
         budget: { ...cur, transactions: cur.transactions.filter((t) => t.id !== action.id) },
@@ -1820,12 +1845,12 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
     }
 
     case 'ADD_JAR': {
-      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 65000, transactions: [], jars: SAMPLE_JARS };
+      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 0, transactions: [], jars: [] };
       return touch({ ...state, budget: { ...cur, jars: [...cur.jars, action.jar] } });
     }
 
     case 'UPDATE_JAR_BALANCE': {
-      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 65000, transactions: [], jars: SAMPLE_JARS };
+      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 0, transactions: [], jars: [] };
       return touch({
         ...state,
         budget: {
@@ -1838,7 +1863,7 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
     }
 
     case 'DELETE_JAR': {
-      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 65000, transactions: [], jars: SAMPLE_JARS };
+      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 0, transactions: [], jars: [] };
       return touch({ ...state, budget: { ...cur, jars: cur.jars.filter((j) => j.id !== action.id) } });
     }
 
@@ -1853,7 +1878,19 @@ function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
 
     case 'DELETE_WORKOUT': {
       const cur = state.health ?? { workouts: [], weeklyTargetMin: 180, meals: [] };
-      return touch({ ...state, health: { ...cur, workouts: cur.workouts.filter((w) => w.id !== action.id) } });
+      const deleted = cur.workouts.find(w => w.id === action.id);
+      if (!deleted) return state;
+      const prior = state.dailyLogs[deleted.date];
+      return touchAndReconcile({
+        ...state,
+        today: deleted.date === state.today.dateKey
+          ? { ...state.today, move: Math.max(0, state.today.move - deleted.minutes) }
+          : state.today,
+        dailyLogs: prior && deleted.date !== state.today.dateKey
+          ? { ...state.dailyLogs, [deleted.date]: { ...prior, moveMin: Math.max(0, prior.moveMin - deleted.minutes) } }
+          : state.dailyLogs,
+        health: { ...cur, workouts: cur.workouts.filter(w => w.id !== action.id) },
+      });
     }
 
     case 'ADD_MEAL': {
@@ -1982,12 +2019,8 @@ interface LifeOSContextValue {
 const LifeOSContext = createContext<LifeOSContextValue | null>(null);
 
 export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const initRef = useRef<{ state: LifeOSState; migratedFromV1: boolean } | null>(null);
-  if (!initRef.current) {
-    initRef.current = loadInitialState();
-  }
-
-  const [state, dispatch] = useReducer(reducer, initRef.current.state);
+  // Anonymous renders must never read a previous account's local snapshot.
+  const [state, dispatch] = useReducer(reducer, undefined, () => getCleanState());
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [focusOpen, setFocusOpen] = useState(false);
   const [growthTreeOpen, setGrowthTreeOpen] = useState(false);
@@ -2084,22 +2117,10 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Notify once if legacy v1 data was migrated seamlessly
-  useEffect(() => {
-    if (initRef.current?.migratedFromV1) {
-      showToast('Migrated your Life OS v1 data to v2.0!', 'success');
-    }
-  }, [showToast]);
-
   // Sync active theme attribute to document root
   useEffect(() => {
     applyThemeAttribute(state.profile.theme ?? 'obsidian');
   }, [state.profile.theme]);
-
-  // Persist synchronously on every state change (0ms perceived latency)
-  useEffect(() => {
-    saveStateToLocal(state);
-  }, [state]);
 
   const triggerXpPopup = useCallback((label: string, x?: number, y?: number) => {
     const id = createId('xp');
