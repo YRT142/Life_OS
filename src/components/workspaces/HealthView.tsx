@@ -1,414 +1,150 @@
-import React, { useMemo, useState } from 'react';
-import {
-  Dumbbell,
-  HeartPulse,
-  Plus,
-  Trash2,
-  Upload,
-  Utensils,
-} from 'lucide-react';
+import { useState, type CSSProperties } from 'react';
+import { Activity, Droplet, Dumbbell, Minus, Moon, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useLifeOS } from '../../store/LifeOSContext';
-import { WorkspaceRhythm } from './WorkspaceRhythm';
-import { Modal } from '../ui/Modal';
-import { createId, formatTimeShort } from '../../lib/utils';
-import { getLocalDateKey, shiftDateKey } from '../../utils/dailyRollover';
-import { downscaleImageFileToDataUrl } from '../../utils/xpSystem';
-import { soundEffects } from '../../utils/soundEffects';
-import type { MealLogEntry, MealSlot, WorkoutType } from '../../types/lifeos';
-import { cn } from '../../lib/utils';
+import { getWeekdayIndex, parseLocalDateKey } from '../../utils/dailyRollover';
+import { CursorSpotlightCard } from '../motion/CursorSpotlightCard';
+import { InteractiveModal } from '../motion/InteractiveModal';
+import { BodyStudio } from '../../features/health/BodyStudio';
+import { EnergyMeter } from '../../features/health/EnergyMeter';
+import { FoodJournal } from '../../features/health/FoodJournal';
+import { blankHealth, development, muscleNames, nutrition, regions } from '../../features/health/development';
+import { formatSleep } from '../../features/health/measurements';
+import { soundEffects as sound } from '../../features/audio/engine';
+import '../../features/health/studio.css';
 
-const WORKOUT_TYPES: WorkoutType[] = ['Gym', 'Walk', 'Run', 'Stretch'];
-const WORKOUT_COLORS: Record<WorkoutType, string> = {
-  Gym: '#22C55E',
-  Walk: '#38BDF8',
-  Run: '#F59E0B',
-  Stretch: '#A855F7',
-};
-const MEAL_SLOTS: MealSlot[] = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
-const ENERGY_TAGS: MealLogEntry['energyTag'][] = ['High Energy', 'Balanced', 'Light', 'Heavy'];
+function GoalForm({close}:{close:()=>void}){
+  const {state,dispatch}=useLifeOS();
+  const [protein,setProtein]=useState(String(state.health?.proteinGoalG ?? ''));
+  const [carbs,setCarbs]=useState(String(state.health?.carbsGoalG ?? ''));
+  const dirty=protein!==String(state.health?.proteinGoalG ?? '') || carbs!==String(state.health?.carbsGoalG ?? '');
+  return <InteractiveModal title="Daily nutrition goals" open onOpenChange={open=>{if(!open) close();}}
+    canDismiss={()=>!dirty || window.confirm('Discard your goals?')}>
+    <form className="bio-form" onSubmit={e=>{
+      e.preventDefault();
+      dispatch({type:'SET_MACRO_GOALS',protein:Number(protein),carbs:Number(carbs)});
+      sound.playSoftClick();close();
+    }}>
+      <div className="bio-fields">
+        <label>Protein goal (g)<input type="number" required min="1" max="10000" value={protein}
+          onChange={e=>setProtein(e.target.value)}/></label>
+        <label>Carb goal (g)<input type="number" required min="1" max="10000" value={carbs}
+          onChange={e=>setCarbs(e.target.value)}/></label>
+      </div>
+      <button className="lum-button">Save goals</button>
+    </form>
+  </InteractiveModal>;
+}
 
-export const HealthView: React.FC = () => {
-  const { state, dispatch, showToast, triggerXpPopup } = useLifeOS();
-  const health = state.health ?? { workouts: [], weeklyTargetMin: 180, meals: [] };
-  const todayKey = getLocalDateKey();
+function Macro({name,value,goal,edit}:{name:string;value:number;goal?:number;edit:()=>void}){
+  const pct=goal?Math.min(100,100*value/goal):0;
+  return <button className="bio-macro" onClick={edit} aria-label={name+' '+value+' grams. Edit goals'}>
+    <svg viewBox="0 0 60 60" aria-hidden="true">
+      <circle cx="30" cy="30" r="25" stroke="currentColor" opacity=".15"/>
+      <circle cx="30" cy="30" r="25" stroke="currentColor" pathLength="100" transform="rotate(-90 30 30)"
+        strokeDasharray={pct+' 100'}/>
+      <text x="30" y="34" fill="currentColor" textAnchor="middle">{goal?Math.floor(pct)+'%':'—'}</text>
+    </svg>
+    <span>{name}<strong>{value} g</strong><small>{goal?'of '+goal+' g':'Set goal'}</small></span>
+  </button>;
+}
 
-  const [workoutModalOpen, setWorkoutModalOpen] = useState(false);
-  const [wType, setWType] = useState<WorkoutType>('Gym');
-  const [wMinutes, setWMinutes] = useState('45');
-  const [wNote, setWNote] = useState('');
-
-  const [mealModalOpen, setMealModalOpen] = useState(false);
-  const [mSlot, setMSlot] = useState<MealSlot>('Lunch');
-  const [mTitle, setMTitle] = useState('');
-  const [mEnergy, setMEnergy] = useState<MealLogEntry['energyTag']>('Balanced');
-  const [mPhoto, setMPhoto] = useState<string | undefined>(undefined);
-
-  const { weekBars, weekTotalMin, byType } = useMemo(() => {
-    const days = Array.from({ length: 7 }, (_, i) => {
-      const dk = shiftDateKey(todayKey, i - 6);
-      const mins = health.workouts
-        .filter((w) => w.date === dk)
-        .reduce((s, w) => s + w.minutes, 0);
-      const [y, m, d] = dk.split('-').map(Number);
-      const label = new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('en-US', {
-        weekday: 'short',
-      });
-      return { dk, label, mins };
-    });
-    const total = days.reduce((s, d) => s + d.mins, 0);
-    const typeTotals: Record<WorkoutType, number> = { Gym: 0, Walk: 0, Run: 0, Stretch: 0 };
-    const weekSet = new Set(days.map((d) => d.dk));
-    for (const w of health.workouts) {
-      if (weekSet.has(w.date)) typeTotals[w.type] = (typeTotals[w.type] ?? 0) + w.minutes;
-    }
-    return { weekBars: days, weekTotalMin: total, byType: typeTotals };
-  }, [health.workouts, todayKey]);
-
-  const maxBar = Math.max(30, ...weekBars.map((b) => b.mins));
-
-  const handleAddWorkout = (e: React.FormEvent) => {
-    e.preventDefault();
-    const minutes = Math.max(5, Number(wMinutes) || 30);
-    dispatch({
-      type: 'ADD_WORKOUT',
-      session: {
-        id: createId('wk'),
-        type: wType,
-        minutes,
-        date: todayKey,
-        note: wNote.trim() || undefined,
-      },
-    });
-    soundEffects.playHabitStreak();
-    triggerXpPopup('+20 XP');
-    showToast(`Logged ${minutes}m ${wType} session`, 'success');
-    setWNote('');
-    setWorkoutModalOpen(false);
-  };
-
-  const handleMealPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const dataUrl = await downscaleImageFileToDataUrl(file, 480);
-      setMPhoto(dataUrl);
-    } catch {
-      showToast('Could not read image file', 'error');
-    }
-  };
-
-  const handleAddMeal = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!mTitle.trim()) return;
-    dispatch({
-      type: 'ADD_MEAL',
-      meal: {
-        id: createId('meal'),
-        slot: mSlot,
-        title: mTitle.trim(),
-        energyTag: mEnergy,
-        photoDataUrl: mPhoto,
-        date: todayKey,
-        time: formatTimeShort(new Date().toISOString()),
-      },
-    });
-    soundEffects.playTaskComplete();
-    triggerXpPopup('+5 XP');
-    showToast(`Logged ${mSlot}`, 'success');
-    setMTitle('');
-    setMPhoto(undefined);
-    setMealModalOpen(false);
-  };
-
-  return (
-    <section className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="editorial-serif text-3xl sm:text-4xl text-white flex items-center gap-2.5">
-            <HeartPulse className="w-6 h-6 text-[#22C55E]" />
-            <span>Health OS &amp; Body</span>
-          </h1>
-          <p className="text-xs text-zinc-400 mt-0.5">
-            Synced live with Today hydration, sleep arc, movement studio, and meal energy log
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setMealModalOpen(true)}
-            className="app-btn-secondary min-h-[40px] px-3.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Utensils className="w-3.5 h-3.5 text-amber-400" />
-            <span>Log Meal</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setWorkoutModalOpen(true)}
-            className="obsidian-btn-primary min-h-[40px] px-3.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Log Session</span>
-          </button>
+function Vitals(){
+  const {state,dispatch}=useLifeOS();
+  const [goals,setGoals]=useState(false);
+  const [archive,setArchive]=useState('');
+  const {today,profile,dailyLogs}=state;
+  const health=state.health ?? blankHealth;
+  const {protein,carbs}=nutrition(health.meals,today.dateKey);
+  const waterGoal=profile.targets.water||8;
+  const dates=Object.keys(dailyLogs).filter(date=>date<today.dateKey).sort().reverse();
+  const date=dates.includes(archive)?archive:today.dateKey;
+  const hours=date===today.dateKey ? today.dailySleepHrs ?? (today.sleep.days[getWeekdayIndex(date)]||null)
+    : dailyLogs[date].sleepHrs;
+  function pour(delta:number){
+    dispatch({type:'UPDATE_WATER',delta});
+    if(delta>0) sound.playWaterPour();else sound.playSoftClick();
+  }
+  function sleep(delta:number){
+    dispatch({type:'LOG_SLEEP',date,hours:Math.round(((hours??0)+delta)*4)/4});
+    sound.playMechanicalTick();
+  }
+  return <CursorSpotlightCard>
+    <header><h2><Activity/>Daily balance</h2>
+      <button className="bio-action" onClick={()=>setGoals(true)}><SlidersHorizontal/>Goals</button>
+    </header>
+    <div className="bio-macros">
+      <Macro name="Protein" value={protein} goal={health.proteinGoalG} edit={()=>setGoals(true)}/>
+      <Macro name="Carbs" value={carbs} goal={health.carbsGoalG} edit={()=>setGoals(true)}/>
+    </div>
+    <div className="bio-vitals">
+      <div>
+        <h3><Droplet/>Water</h3>
+        <strong>{today.water} / {waterGoal}</strong>
+        <small>{profile.targets.waterMlPerGlass || 250} ml per glass</small>
+        <div className="bio-ticks" aria-hidden="true">{Array.from({length:Math.min(24,waterGoal)},(_,i)=>
+          <i key={i} data-on={i<today.water}/>)}</div>
+        <div className="bio-step">
+          <button disabled={!today.water} aria-label="Remove a glass" onClick={()=>pour(-1)}><Minus/></button>
+          <button disabled={today.water>=waterGoal+6} aria-label="Pour a glass" onClick={()=>pour(1)}><Plus/></button>
         </div>
       </div>
-
-      {/* Row 1: Synced Hydration + Sleep Dial + Weekly Movement Target */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <WorkspaceRhythm health />
-
-        <div className="bento-card p-5 lg:col-span-4 flex flex-col justify-between gap-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-              <Dumbbell className="w-4 h-4 text-[#22C55E]" />
-              Movement Studio
-            </span>
-            <span className="text-xs font-mono font-bold text-[#22C55E] tabular-nums">
-              {weekTotalMin} / {health.weeklyTargetMin}m
-            </span>
-          </div>
-
-          {/* 7-day bar chart */}
-          <div className="grid grid-cols-7 gap-2 items-end h-28 pt-2">
-            {weekBars.map((bar) => {
-              const hPct = bar.mins > 0 ? Math.max(16, (bar.mins / maxBar) * 100) : 8;
-              return (
-                <div key={bar.dk} className="flex flex-col items-center gap-1 h-full justify-end">
-                  <div
-                    className="w-full rounded-t-md transition-[height] duration-300"
-                    style={{
-                      height: `${hPct}%`,
-                      backgroundColor:
-                        bar.mins > 0 ? 'var(--color-accent)' : 'rgba(255,255,255,0.07)',
-                    }}
-                    title={`${bar.label}: ${bar.mins}m`}
-                  />
-                  <span className="text-[10px] font-mono text-zinc-500">{bar.label.slice(0, 2)}</span>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Category breakdown */}
-          <div className="grid grid-cols-2 gap-2">
-            {WORKOUT_TYPES.map((t) => (
-              <div
-                key={t}
-                className="px-2.5 py-1.5 rounded-lg bg-[#0A0C0B] border border-white/[0.06] flex items-center justify-between text-[11px] font-mono"
-              >
-                <span className="flex items-center gap-1.5 text-zinc-300">
-                  <span
-                    className="w-2 h-2 rounded-full"
-                    style={{ backgroundColor: WORKOUT_COLORS[t] }}
-                  />
-                  {t}
-                </span>
-                <span className="text-white">{byType[t]}m</span>
-              </div>
-            ))}
-          </div>
+      <div>
+        <h3><Moon/>Sleep</h3>
+        <strong>{formatSleep(hours)}</strong>
+        <select aria-label="Sleep log date" value={date} onChange={e=>setArchive(e.target.value)}>
+          <option value={today.dateKey}>Today · {profile.targets.sleep||8}h goal</option>
+          {dates.map(d=><option key={d}>{d}</option>)}
+        </select>
+        <div className="bio-step">
+          <button disabled={!hours} aria-label="Subtract 15 minutes" onClick={()=>sleep(-.25)}><Minus/></button>
+          <button disabled={(hours??0)>=12} aria-label="Add 15 minutes" onClick={()=>sleep(.25)}><Plus/></button>
         </div>
       </div>
+    </div>
+    <EnergyMeter/>
+    {goals && <GoalForm close={()=>setGoals(false)}/>}
+  </CursorSpotlightCard>;
+}
 
-      {/* Row 2: Workouts List + Meal & Energy Log */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="bento-card p-5 lg:col-span-5">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-              Recent Movement Sessions
-            </h2>
-            <span className="text-[11px] font-mono text-zinc-500">{health.workouts.length}</span>
-          </div>
-          {health.workouts.length === 0 ? (
-            <p className="text-xs text-zinc-500 py-8 text-center">
-              Log your first Gym, Walk, Run, or Stretch session above.
-            </p>
-          ) : (
-            <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
-              {health.workouts.map((w) => (
-                <div
-                  key={w.id}
-                  className="px-3 py-2.5 rounded-xl bg-[#0A0C0B] border border-white/[0.06] flex items-center justify-between gap-2"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className="w-2.5 h-7 rounded-full shrink-0"
-                      style={{ backgroundColor: WORKOUT_COLORS[w.type] }}
-                    />
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold text-white">
-                        {w.type} · <span className="font-mono">{w.minutes}m</span>
-                      </div>
-                      <div className="text-[10px] font-mono text-zinc-500 truncate">
-                        {w.date}
-                        {w.note ? ` · ${w.note}` : ''}
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => dispatch({ type: 'DELETE_WORKOUT', id: w.id })}
-                    aria-label="Delete workout"
-                    className="p-1 text-zinc-500 hover:text-rose-400 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+function Movement(){
+  const {state,dispatch,showToast}=useLifeOS();
+  const health=state.health ?? blankHealth;
+  const {week,minutes}=development(health.workouts,state.today.dateKey);
+  const max=Math.max(1,...week.map(d=>d.minutes));
+  return <CursorSpotlightCard>
+    <header><h2><Dumbbell/>Movement</h2><small>Last 7 days</small></header>
+    <div className="bio-week">
+      <div><strong>{minutes} min</strong><small>of {health.weeklyTargetMin} min</small>
+        <small>{state.today.move} min today</small></div>
+      <div className="bio-bars">{week.map(day=>
+        <span key={day.date} title={day.date+' · '+day.minutes+' min'} aria-label={day.date+' '+day.minutes+' minutes'}>
+          <i style={{'--fill':day.minutes/max} as CSSProperties}/>
+          {parseLocalDateKey(day.date).toLocaleDateString('en-US',{weekday:'narrow'})}
+        </span>)}</div>
+    </div>
+    <div className="bio-log">
+      {!health.workouts.length && <p>Your workout history will appear here.</p>}
+      {health.workouts.map(w=><div key={w.id} className="bio-row">
+        <div><strong>{w.type} · {w.minutes} min</strong>
+          <small>{w.date===state.today.dateKey?'Today':w.date} · {regions(w).map(key=>muscleNames[key]).join(', ')||'General'}</small>
+          {w.note && <p>{w.note}</p>}</div>
+        <button aria-label={'Delete '+w.type+' workout'} onClick={()=>{
+          dispatch({type:'DELETE_WORKOUT',id:w.id});
+          sound.playSoftClick();showToast('Workout removed','info');
+        }}><Trash2/></button>
+      </div>)}
+    </div>
+  </CursorSpotlightCard>;
+}
 
-        <div className="bento-card p-5 lg:col-span-7">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-              Meal &amp; Energy Log
-            </h2>
-            <span className="text-[11px] font-mono text-zinc-500">{health.meals.length} logged</span>
-          </div>
-
-          {health.meals.length === 0 ? (
-            <p className="text-xs text-zinc-500 py-8 text-center">
-              Track Breakfast, Lunch, Dinner, or Snacks with energy tags and optional photos.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[340px] overflow-y-auto pr-1">
-              {health.meals.map((meal) => (
-                <div
-                  key={meal.id}
-                  className="p-3 rounded-xl bg-[#0A0C0B] border border-white/[0.07] space-y-2 relative"
-                >
-                  {meal.photoDataUrl && (
-                    <img
-                      src={meal.photoDataUrl}
-                      alt={meal.title}
-                      className="w-full h-28 object-cover rounded-lg border border-white/10"
-                    />
-                  )}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="text-[10px] font-mono uppercase tracking-wider text-[#22C55E]">
-                        {meal.slot} · {meal.time}
-                      </span>
-                      <h3 className="text-xs font-semibold text-white truncate">{meal.title}</h3>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => dispatch({ type: 'DELETE_MEAL', id: meal.id })}
-                      aria-label={`Delete ${meal.title}`}
-                      className="p-1 text-zinc-500 hover:text-rose-400 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <span className="inline-block px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.08] text-[10px] font-mono text-zinc-300">
-                    {meal.energyTag}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Log Session Modal */}
-      <Modal
-        open={workoutModalOpen}
-        onClose={() => setWorkoutModalOpen(false)}
-        title="Log Movement Session"
-        subtitle="Automatically updates Today's Move ring and adds +20 XP."
-      >
-        <form onSubmit={handleAddWorkout} className="space-y-3.5">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {WORKOUT_TYPES.map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setWType(t)}
-                className={cn(
-                  'py-2 rounded-xl text-xs font-mono border cursor-pointer',
-                  wType === t
-                    ? 'bg-[#22C55E]/20 border-[#22C55E]/50 text-[#22C55E]'
-                    : 'bg-[#0A0C0B] border-white/[0.1] text-zinc-400'
-                )}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-          <input
-            type="number"
-            min={5}
-            max={300}
-            value={wMinutes}
-            onChange={(e) => setWMinutes(e.target.value)}
-            placeholder="Duration (minutes)"
-            className="w-full bg-[#0A0C0B] border border-white/[0.12] rounded-xl px-3 py-2 text-base sm:text-sm font-mono text-white"
-          />
-          <input
-            type="text"
-            value={wNote}
-            onChange={(e) => setWNote(e.target.value)}
-            placeholder="Session note (optional, e.g. Upper Push)"
-            className="w-full bg-[#0A0C0B] border border-white/[0.12] rounded-xl px-3 py-2 text-base sm:text-sm text-white"
-          />
-          <button type="submit" className="obsidian-btn-primary w-full min-h-[44px] text-sm cursor-pointer">
-            Save Session
-          </button>
-        </form>
-      </Modal>
-
-      {/* Log Meal Modal */}
-      <Modal
-        open={mealModalOpen}
-        onClose={() => setMealModalOpen(false)}
-        title="Log Meal & Energy"
-        subtitle="Notice which meals boost focus vs make you sluggish."
-      >
-        <form onSubmit={handleAddMeal} className="space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
-            <select
-              value={mSlot}
-              onChange={(e) => setMSlot(e.target.value as MealSlot)}
-              className="w-full bg-[#0A0C0B] border border-white/[0.12] rounded-xl px-3 py-2 text-base sm:text-sm text-white"
-            >
-              {MEAL_SLOTS.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-            <select
-              value={mEnergy}
-              onChange={(e) => setMEnergy(e.target.value as MealLogEntry['energyTag'])}
-              className="w-full bg-[#0A0C0B] border border-white/[0.12] rounded-xl px-3 py-2 text-base sm:text-sm text-white"
-            >
-              {ENERGY_TAGS.map((tag) => (
-                <option key={tag} value={tag}>
-                  {tag}
-                </option>
-              ))}
-            </select>
-          </div>
-          <input
-            type="text"
-            required
-            value={mTitle}
-            onChange={(e) => setMTitle(e.target.value)}
-            placeholder="e.g. Grilled paneer bowl + greens"
-            className="w-full bg-[#0A0C0B] border border-white/[0.12] rounded-xl px-3 py-2 text-base sm:text-sm text-white"
-          />
-          <label className="flex items-center justify-center gap-2 p-3 rounded-xl border border-dashed border-white/20 bg-[#0A0C0B] text-xs text-zinc-400 hover:text-white cursor-pointer">
-            <Upload className="w-4 h-4 text-[#22C55E]" />
-            <span>{mPhoto ? 'Photo attached (click to replace)' : 'Attach meal photo (optional)'}</span>
-            <input type="file" accept="image/*" onChange={handleMealPhoto} className="sr-only" />
-          </label>
-          <button type="submit" className="obsidian-btn-primary w-full min-h-[44px] text-sm cursor-pointer">
-            Log Meal
-          </button>
-        </form>
-      </Modal>
-    </section>
-  );
-};
+export function HealthView(){
+  const {state}=useLifeOS();
+  return <div className="health-os">
+    <header className="bio-heading"><h1>Health OS</h1>
+      <time dateTime={state.today.dateKey}>{parseLocalDateKey(state.today.dateKey).toLocaleDateString('en-US',
+        {weekday:'long',month:'long',day:'numeric'})}</time>
+    </header>
+    <div className="bio-desk"><BodyStudio/><div className="bio-stack"><Vitals/><Movement/></div></div>
+    <FoodJournal/>
+  </div>;
+}

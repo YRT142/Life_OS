@@ -1,5 +1,6 @@
 import type { LifeOSState } from '../../types/lifeos';
 import { record } from './codec';
+import { lockedSex, withBody } from '../health/development';
 
 type Side = 'local' | 'cloud';
 // JSONB can reorder keys and drops undefined properties. Array order matters.
@@ -59,6 +60,24 @@ export function reconcileStates(local: LifeOSState, cloud: LifeOSState, base?: L
     conflicts.push(path);
     return prefer === 'local' ? l : r;
   }
-  const state = merge(local,cloud,base,'') as LifeOSState;
-  return {state, conflicts};
+  let state = merge(local,cloud,base,'') as LifeOSState;
+  // Two devices can log different workouts with identical durations. A scalar
+  // merge loses one session. Rebuild only when both deltas are fully explained
+  // by today's session IDs, leaving independent manual movement edits alone.
+  const date = state.today.dateKey;
+  if (base && [local,cloud,base].every(s=>s.today.dateKey===date) &&
+      !equal(local.health?.workouts,base.health?.workouts) &&
+      !equal(cloud.health?.workouts,base.health?.workouts)) {
+    const minutes = (s:LifeOSState) => (s.health?.workouts ?? []).reduce(
+      (sum,w)=>sum+(w.date===date ? w.minutes : 0),0);
+    const extra = base.today.move-minutes(base);
+    if (extra>=0 && [local,cloud].every(s=>s.today.move-minutes(s)===extra)) {
+      const move = extra + minutes(state);
+      const log = state.dailyLogs[date];
+      state = {...state, today:{...state.today,move}, dailyLogs:log ?
+        {...state.dailyLogs,[date]:{...log,moveMin:move}} : state.dailyLogs};
+    }
+  }
+  const sex = lockedSex(base?.health) ?? lockedSex(cloud.health) ?? lockedSex(local.health);
+  return {state:withBody(state,sex), conflicts};
 }

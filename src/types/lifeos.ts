@@ -66,8 +66,12 @@ export interface BudgetState {
 }
 
 export type WorkoutType = 'Gym' | 'Walk' | 'Run' | 'Stretch';
+export type BodySex = 'male' | 'female';
+export type MuscleGroup = 'chest' | 'back' | 'shoulders' | 'biceps' | 'triceps' | 'forearms'
+  | 'core' | 'quads' | 'hamstrings' | 'glutes' | 'calves' | 'full';
 
 export interface WorkoutSession {
+  muscleGroups?: MuscleGroup[];
   id: string;
   type: WorkoutType;
   minutes: number;
@@ -78,6 +82,9 @@ export interface WorkoutSession {
 export type MealSlot = 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack';
 
 export interface MealLogEntry {
+  proteinG?: number;
+  carbsG?: number;
+  photoPath?: string;
   id: string;
   slot: MealSlot;
   title: string;
@@ -88,6 +95,10 @@ export interface MealLogEntry {
 }
 
 export interface HealthState {
+  bodySex?: BodySex;
+  bodySexLocked?: true;
+  proteinGoalG?: number;
+  carbsGoalG?: number;
   workouts: WorkoutSession[];
   weeklyTargetMin: number;
   meals: MealLogEntry[];

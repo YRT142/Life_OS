@@ -66,11 +66,15 @@ import {
 import { createId, formatHourCompact, formatShortDate } from '../lib/utils';
 
 import { restore, schedule, weekDate, type Removed } from '../features/planner/schedule';
+import { blankHealth, groups, lockedSex, validGrams, withBody } from '../features/health/development';
+import type { BodySex } from '../types/lifeos';
 
 export type LifeOSAction =
   | { type: 'RESTORE_REMOVED'; removed: Removed }
   | { type: 'UNSCHEDULE_TASK'; id: string }
-  | { type: 'SET_STATE'; payload: LifeOSState; preserveTimestamp?: boolean }
+  | { type: 'SET_STATE'; payload: LifeOSState; preserveTimestamp?: boolean; hydratedOwner?: string }
+  | { type: 'LOCK_BODY_SEX'; bodySex: BodySex; confirmed: true }
+  | { type: 'SET_MACRO_GOALS'; protein: number; carbs: number }
   | { type: 'SET_VIEW'; view: WorkspaceView }
   | { type: 'SET_ONBOARDED'; value: boolean }
   | { type: 'LOAD_SAMPLE_TEMPLATE' }
@@ -271,10 +275,12 @@ export function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
   const todayKey = getLocalDateKey();
 
   switch (action.type) {
-    case 'SET_STATE':
+    case 'SET_STATE': {
+      const next = withBody(action.payload, lockedSex(state.health));
       return action.preserveTimestamp
-        ? reconcileProgression(action.payload, action.payload.lastActiveDate || todayKey)
-        : touchAndReconcile(action.payload);
+        ? reconcileProgression(next, next.lastActiveDate || todayKey)
+        : touchAndReconcile(next);
+    }
 
     case 'RUN_ROLLOVER': {
       const target = action.todayKey ?? todayKey;
@@ -296,13 +302,13 @@ export function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
 
     case 'LOAD_SAMPLE_TEMPLATE': {
       const sample = getSampleState(state.profile.name !== 'Explorer' ? state.profile.name : 'Alex');
-      return touchAndReconcile({ ...sample, activeView: state.activeView });
+      return touchAndReconcile(withBody({ ...sample, activeView: state.activeView }, lockedSex(state.health)));
     }
 
     case 'RESET_CLEAN': {
       const clean = getCleanState(state.profile.name);
       clean.meta.onboarded = true;
-      return touchAndReconcile(clean);
+      return touchAndReconcile(withBody(clean, lockedSex(state.health)));
     }
 
     case 'UPDATE_PROFILE_NAME':
@@ -1897,12 +1903,27 @@ export function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       return touch({ ...state, budget: { ...cur, jars: cur.jars.filter((j) => j.id !== action.id) } });
     }
 
+    case 'LOCK_BODY_SEX':
+      if (lockedSex(state.health) || action.confirmed !== true ||
+        (action.bodySex !== 'male' && action.bodySex !== 'female')) return state;
+      return touch(withBody(state, action.bodySex));
+
+    case 'SET_MACRO_GOALS':
+      if (![action.protein,action.carbs].every(v=>validGrams(v) && v>0)) return state;
+      return touch({...state,health:{...(state.health ?? blankHealth),
+        proteinGoalG:action.protein, carbsGoalG:action.carbs}});
+
     case 'ADD_WORKOUT': {
-      const cur = state.health ?? { workouts: [], weeklyTargetMin: 180, meals: [] };
+      const cur = state.health ?? blankHealth;
+      const {id, minutes, muscleGroups} = action.session;
+      if (!id || cur.workouts.some(w=>w.id===id) || !Number.isInteger(minutes) || minutes<1 || minutes>1440 ||
+        (muscleGroups !== undefined && (!Array.isArray(muscleGroups) ||
+          !muscleGroups.length || !muscleGroups.every(key=>groups.includes(key))))) return state;
+      const session = muscleGroups ? {...action.session,muscleGroups:[...new Set(muscleGroups)]} : action.session;
       return touchAndReconcile({
         ...state,
-        today: { ...state.today, move: state.today.move + (action.session.date === todayKey ? action.session.minutes : 0) },
-        health: { ...cur, workouts: [action.session, ...cur.workouts] },
+        today: { ...state.today, move: state.today.move + (session.date === state.today.dateKey ? minutes : 0) },
+        health: { ...cur, workouts: [session, ...cur.workouts] },
       });
     }
 
@@ -1924,7 +1945,11 @@ export function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
     }
 
     case 'ADD_MEAL': {
-      const cur = state.health ?? { workouts: [], weeklyTargetMin: 180, meals: [] };
+      const cur = state.health ?? blankHealth;
+      const {id,proteinG,carbsG,photoDataUrl,photoPath}=action.meal;
+      if (!id || cur.meals.some(m=>m.id===id) || photoDataUrl ||
+        (photoPath && !/^[a-z0-9-]+\/meals\/[a-z0-9_-]+\.jpg$/i.test(photoPath)) ||
+        ![proteinG,carbsG].every(v=>v===undefined || validGrams(v))) return state;
       return touch({ ...state, health: { ...cur, meals: [action.meal, ...cur.meals] } });
     }
 
@@ -2003,6 +2028,7 @@ export interface FloatingXpItem {
 }
 
 interface LifeOSContextValue {
+  confirmBody: React.MutableRefObject<((owner:string, sex:BodySex)=>Promise<boolean>) | null>;
   state: LifeOSState;
   dispatch: React.Dispatch<LifeOSAction>;
   toasts: ToastItem[];
@@ -2048,9 +2074,18 @@ interface LifeOSContextValue {
 
 const LifeOSContext = createContext<LifeOSContextValue | null>(null);
 
+// Owner identity stays outside synced JSON. A new account starts with its own lock.
+export function reduceWorkspace(current: {owner?:string; state:LifeOSState}, action:LifeOSAction) {
+  const owner = action.type==='SET_STATE' ? action.hydratedOwner ?? current.owner : current.owner;
+  const previous = owner===current.owner ? current.state : getCleanState();
+  const state = reducer(previous,action);
+  return state===current.state ? current : {owner,state};
+}
+
 export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Anonymous renders must never read a previous account's local snapshot.
-  const [state, reduce] = useReducer(reducer, undefined, () => getCleanState());
+  const [{state}, reduce] = useReducer(reduceWorkspace, undefined, () => ({state:getCleanState()}));
+  const confirmBody = useRef<LifeOSContextValue['confirmBody']['current']>(null);
   const dispatch = useCallback((action: LifeOSAction) => {
     // An undo callback belongs to the hydrated workspace that created it.
     if (action.type === 'SET_STATE') {
@@ -2227,6 +2262,7 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   return (
     <LifeOSContext.Provider
       value={{
+        confirmBody,
         state,
         dispatch,
         toasts,

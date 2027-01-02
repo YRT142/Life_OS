@@ -3,7 +3,8 @@ import type { User } from '@supabase/supabase-js';
 import { getCleanState } from '../../lib/defaults';
 import { normalizeToV2 } from '../../lib/migration';
 import { supabase } from '../../lib/supabase';
-import { useLifeOS } from '../../store/LifeOSContext';
+import { reducer, useLifeOS } from '../../store/LifeOSContext';
+import { lockedSex, withBody } from '../health/development';
 import type { LifeOSState, SyncStatus } from '../../types/lifeos';
 import { runDailyRollover } from '../../utils/dailyRollover';
 import { reconcileStates } from './merge';
@@ -19,7 +20,7 @@ type Controller = {
 };
 
 export function useStateSync(authorizedId: string | undefined, online: boolean) {
-  const {state, dispatch, showToast} = useLifeOS();
+  const {state, dispatch, showToast, confirmBody} = useLifeOS();
   const [account, setAccount] = useState<User | null>(null);
   const [ready, setReady] = useState<string>();
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('synced');
@@ -56,7 +57,7 @@ export function useStateSync(authorizedId: string | undefined, online: boolean) 
     };
     const publish = (next: LifeOSState) => {
       current = next;
-      dispatch({type:'SET_STATE',payload:next,preserveTimestamp:true});
+      dispatch({type:'SET_STATE',payload:next,preserveTimestamp:true,hydratedOwner:owner});
       setReady(owner);
     };
     const checkpoint = async (backup?: unknown) => {
@@ -156,6 +157,33 @@ export function useStateSync(authorizedId: string | undefined, online: boolean) 
       return running;
     }
     function invalidate() { refresh = true; void flush(); }
+    // Serialize the one-time selection with regular writes. Show it only after
+    // the owner's conditional update wins. A stale device must first refetch.
+    confirmBody.current = async (accountId, bodySex) => {
+      if (accountId !== owner || signal.aborted || !navigator.onLine || running || conflict ||
+          !loaded || !current || !base || pendingWrite(current,base.state) || lockedSex(current.health)) return false;
+      const prior = current;
+      const candidate = reducer(prior,{type:'LOCK_BODY_SEX',bodySex,confirmed:true});
+      let accepted = false;
+      setSyncStatus('saving');
+      running = writeRow(owner,candidate,base,signal).then(async ack=>{
+        if (signal.aborted || !current) return;
+        if (!ack) { refresh = repeat = true; return; }
+        base = ack;
+        if (prior !== current) repeat = true;
+        publish(prior === current ? candidate : withBody(current,bodySex));
+        await checkpoint();
+        if (signal.aborted) return;
+        accepted = true;
+        setLastSyncedAt(ack.updated_at);
+        setSyncStatus('synced');
+      }).catch(fail).finally(()=>{
+        running = undefined;
+        if (repeat && !signal.aborted) { repeat = false; void flush(); }
+      });
+      await running;
+      return accepted;
+    };
     controller.current = {
       flush,
       edit(next) {
@@ -192,6 +220,7 @@ export function useStateSync(authorizedId: string | undefined, online: boolean) 
     void flush();
     return () => {
       abort.abort();
+      confirmBody.current = null;
       controller.current = null;
       window.clearTimeout(deadline);
       window.clearTimeout(timer);
@@ -199,7 +228,7 @@ export function useStateSync(authorizedId: string | undefined, online: boolean) 
       window.removeEventListener('online',invalidate);
       if (channel) void supabase?.removeChannel(channel);
     };
-  },[owner, name, attempt, dispatch, showToast]);
+  },[owner, name, attempt, dispatch, showToast, confirmBody]);
 
   useEffect(() => {
     if (ready && ready === owner && !pendingMerge) controller.current?.edit(state);

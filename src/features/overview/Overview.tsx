@@ -8,6 +8,7 @@ import { soundEffects as sound } from '../audio/engine';
 import { CursorSpotlightCard } from '../../components/motion/CursorSpotlightCard';
 import { InteractiveModal } from '../../components/motion/InteractiveModal';
 import { GrowthTreeCanvas } from './GrowthTreeCanvas';
+import { EnergyMeter } from '../health/EnergyMeter';
 import { Meadow, petals } from './Meadow';
 import { TaskRow, usePlanner } from '../planner/TaskControls';
 import { dailyTasks } from '../planner/schedule';
@@ -176,6 +177,7 @@ export function Overview(){
           <input type="range" aria-label="Hours slept" min="0" max="12" step=".25" value={hours}
             onChange={e=>sleep(e.target.valueAsNumber)}/>
           <button aria-label="Add 15 minutes" disabled={hours>=12} onClick={()=>sleep(hours+.25)}>+</button></footer>
+        <EnergyMeter/>
       </section>
     </div>
     <div className="insights">

@@ -139,6 +139,26 @@ class SoundEngine {
     }
   }
 
+  /** A brief, damped double pulse for a recorded workout. */
+  public playMusclePulse(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    for (const delay of [0, .16]) {
+      const pulse = ctx.createOscillator();
+      const envelope = ctx.createGain();
+      const t = ctx.currentTime + delay;
+      pulse.frequency.setValueAtTime(delay ? 165 : 210, t);
+      pulse.frequency.exponentialRampToValueAtTime(68, t + .18);
+      envelope.gain.setValueAtTime(.0001, t);
+      envelope.gain.exponentialRampToValueAtTime(delay ? .08 : .14, t + .012);
+      envelope.gain.exponentialRampToValueAtTime(.0001, t + .23);
+      pulse.connect(envelope);
+      envelope.connect(ctx.destination);
+      pulse.start(t);
+      pulse.stop(t + .24);
+    }
+  }
+
   /** Warm, crisp two-note marimba/glass chime on task completion. */
   public playTaskComplete(): void {
     this.vibrate(12);
