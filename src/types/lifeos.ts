@@ -325,6 +325,7 @@ export interface FocusSessionEntry {
 }
 
 export interface CalendarBlock {
+  scheduledDate?: string; // Dated appointments only. Legacy weekday blocks remain weekly.
   taskId?: string;
   id: string;
   day: number; // 0 (Mon) - 6 (Sun)

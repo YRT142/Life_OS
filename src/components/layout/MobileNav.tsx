@@ -62,6 +62,7 @@ export const MobileNav: React.FC = () => {
       task: {
         id: createId('t'),
         text: quickTitle.trim(),
+        creationXp: 1,
         done: false,
         status: 'todo',
         priority: 'medium',

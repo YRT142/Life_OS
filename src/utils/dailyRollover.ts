@@ -299,6 +299,7 @@ export function runDailyRollover(
     }
 
     // One-off task scheduled on or before prevDate & unfinished -> carry forward with amber rolloverCount
+    if (task.scheduledDate && task.scheduledDate > prevDate) return task;
     const isDueOnOrBeforePrev =
       (task.scheduledDate && task.scheduledDate <= prevDate) ||
       (task.dueDate && task.dueDate <= prevDate) ||
@@ -350,24 +351,21 @@ export function runDailyRollover(
 
   // 6. Auto-load today's time blocks from matching weekday template OR Week Planner blocks
   const templateBlocks = state.weeklyTemplate?.[todayWeekdayKey] ?? [];
-  const nextTodayPlan: PlanItem[] =
-    templateBlocks.length > 0
-      ? templateBlocks
-          .map((b) => ({ ...b, id: createId('p'), done: false }))
-          .sort((a, b) => a.hour - b.hour)
-      : state.week.blocks
-          .filter((b) => b.day === todayWeekdayIdx)
-          .map((b) => ({
-            id: createId('p'),
-            taskId: b.taskId,
-            time: formatHourCompact(b.startHour),
-            hour: b.startHour,
-            duration: b.duration >= 1 && b.duration % 1 === 0 ? `${b.duration}h` : `${Math.round(b.duration * 60)}m`,
-            title: b.title,
-            category: b.category,
-            done: b.taskId ? !!nextTasks.find(t => t.id === b.taskId)?.done : false,
-          }))
-          .sort((a, b) => a.hour - b.hour);
+  const nextTodayPlan: PlanItem[] = [
+    ...templateBlocks.map(b => ({...b,id:createId('p'),done:false})),
+    ...state.week.blocks
+      .filter(b => {
+        if (b.day !== todayWeekdayIdx || (b.scheduledDate && b.scheduledDate !== targetTodayKey)) return false;
+        if (!b.taskId) return !templateBlocks.length;
+        return !templateBlocks.some(t => t.taskId === b.taskId);
+      })
+      .map(b => ({
+        id:createId('p'), taskId:b.taskId, time:formatHourCompact(b.startHour), hour:b.startHour,
+        duration:Number.isInteger(b.duration) ? b.duration + 'h' : Math.round(b.duration * 60) + 'm',
+        title:b.title, category:b.category,
+        done:!!nextTasks.find(t => t.id === b.taskId)?.done,
+      })),
+  ].sort((a,b) => a.hour - b.hour);
 
   // 7. Reset reading pagesWeek cleanly if crossing into a new Mon..Sun week
   const prevWeekdayIdx = getWeekdayIndex(prevDate);

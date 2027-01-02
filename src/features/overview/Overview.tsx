@@ -9,6 +9,8 @@ import { CursorSpotlightCard } from '../../components/motion/CursorSpotlightCard
 import { InteractiveModal } from '../../components/motion/InteractiveModal';
 import { GrowthTreeCanvas } from './GrowthTreeCanvas';
 import { Meadow, petals } from './Meadow';
+import { TaskRow, usePlanner } from '../planner/TaskControls';
+import { dailyTasks } from '../planner/schedule';
 import './overview.css';
 
 const modes = [['auto','Auto',CloudSun],['sunrise','Dawn',Sunrise],['daylight','Day',Sun],
@@ -62,8 +64,8 @@ export function Overview(){
   const [adding,setAdding]=useState(false);
   const [name,setName]=useState('');
   const xp=calculateLifeXp(state);
-  const tasks=state.tasks.filter(t=>t.done ? t.completedDate===dateKey :
-    (t.scheduledDate??t.dueDate??dateKey)<=dateKey);
+  const tasks=dailyTasks(state);
+  const planner=usePlanner();
   const done=tasks.filter(t=>t.done).length;
   const flowers=habits.map(h=>h.completedDates.includes(dateKey)?'1':'0').join('');
   const due=habits.filter(h=>isScheduleDueOnDate(h.frequency??'daily',dateKey));
@@ -197,11 +199,9 @@ export function Overview(){
       <h2><ListChecks/>Today’s Focus <small>{done}/{tasks.length} complete</small><span className="spacer"/>
         <button onClick={()=>setQuickTaskModalOpen(true)}>+ Add task</button></h2>
       {!tasks.length && <p>Choose one thing to move forward today.</p>}
-      {tasks.map(task=><button key={task.id} aria-pressed={task.done} onClick={()=>{
-        sound.playSoftClick();
-        dispatch({type:'TOGGLE_TASK',id:task.id});
-      }}>{task.done?<Check size={16}/>:<Circle size={16}/>}{task.text}</button>)}
+      {tasks.map(task=><TaskRow key={task.id} task={task} planner={planner}/>)}
     </section>
+    {planner.editor}
     <InteractiveModal title="Plant a ritual" open={adding} onOpenChange={setAdding}>
       <form className="flex gap-2" onSubmit={e=>{e.preventDefault();add(name);setName('');setAdding(false);}}>
         <input className="min-w-0 flex-1" aria-label="Ritual name" placeholder="Ritual name" value={name} onChange={e=>setName(e.target.value)}/>

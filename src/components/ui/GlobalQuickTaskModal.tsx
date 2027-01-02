@@ -21,7 +21,7 @@ export const GlobalQuickTaskModal: React.FC = () => {
       type: 'ADD_TASK',
       task: {
         id: createId('t'),
-        ...(state.activeView === 'today' ? { creationXp: 1 as const } : {}),
+        creationXp: 1,
         text: title.trim(),
         done: false,
         status: 'todo',

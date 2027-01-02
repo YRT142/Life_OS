@@ -63,9 +63,13 @@ import {
   DEFAULT_SUPPLEMENTS,
   applyThemeAttribute,
 } from '../utils/xpSystem';
-import { createId, formatHourCompact, formatShortDate, getTodayKey } from '../lib/utils';
+import { createId, formatHourCompact, formatShortDate } from '../lib/utils';
+
+import { restore, schedule, weekDate, type Removed } from '../features/planner/schedule';
 
 export type LifeOSAction =
+  | { type: 'RESTORE_REMOVED'; removed: Removed }
+  | { type: 'UNSCHEDULE_TASK'; id: string }
   | { type: 'SET_STATE'; payload: LifeOSState; preserveTimestamp?: boolean }
   | { type: 'SET_VIEW'; view: WorkspaceView }
   | { type: 'SET_ONBOARDED'; value: boolean }
@@ -147,7 +151,8 @@ export type LifeOSAction =
   | { type: 'MOVE_TASK_QUADRANT'; id: string; quadrant: EisenhowerQuadrant }
   | { type: 'MOVE_TASK_DRIP'; id: string; drip: DripQuadrant }
   | { type: 'SCHEDULE_TASK_TODAY'; id: string; time?: string; hour?: number; duration?: string }
-  | { type: 'SCHEDULE_TASK_WEEK'; taskId: string; day: number; startHour: number }
+  | { type: 'SCHEDULE_TASK_WEEK'; taskId: string; day: number; startHour: number;
+      date?: string; duration?: number; blockId?: string }
   | { type: 'TOGGLE_WEEKEND' }
   | { type: 'TOGGLE_WEEK_SIDEBAR' }
   | { type: 'ADD_BLOCK'; block: CalendarBlock }
@@ -229,11 +234,15 @@ function touch(state: LifeOSState): LifeOSState {
 
 function touchAndReconcile(state: LifeOSState): LifeOSState {
   const todayKey = getLocalDateKey();
-  const linked = state.today.plan.map(item => {
-    const task = item.taskId && state.tasks.find(t => t.id === item.taskId);
-    return task && task.done !== item.done ? {...item, done:task.done} : item;
-  });
-  return reconcileProgression(touch({...state, today:{...state.today, plan:linked}}), todayKey);
+  const tasks = new Map(state.tasks.map(t => [t.id,t]));
+  function project<T extends CalendarBlock | PlanItem>(item: T): T {
+    const task = item.taskId && tasks.get(item.taskId);
+    if (!task || (item.title === task.text && item.done === task.done && item.category === task.category))
+      return item;
+    return {...item, title:task.text, category:task.category, done:task.done};
+  }
+  return reconcileProgression(touch({...state, today:{...state.today, plan:state.today.plan.map(project)},
+    week:{...state.week, blocks:state.week.blocks.map(project)}}), todayKey);
 }
 
 function parseHour24(value: string): number {
@@ -697,23 +706,14 @@ export function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       });
 
     case 'PUSH_TASK_TOMORROW': {
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      const tomorrowKey = getTodayKey(tomorrow);
-      return touch({
-        ...state,
-        tasks: state.tasks.map((t) =>
-          t.id === action.id
-            ? {
-                ...t,
-                done: false,
-                status: 'todo',
-                rolloverCount: (t.rolloverCount ?? 0) + 1,
-                scheduledDate: tomorrowKey,
-              }
-            : t
-        ),
-      });
+      const task = state.tasks.find(t => t.id === action.id);
+      if (!task) return state;
+      const date = shiftDateKey(todayKey,1);
+      const next = reducer(state,{type:'UPDATE_TASK',id:task.id,patch:{
+        status:'todo', rolloverCount:(task.rolloverCount ?? 0)+1, scheduledDate:date,
+      }});
+      const block = state.week.blocks.find(b => b.taskId === task.id);
+      return block ? schedule(next,task.id,date,block.startHour) : next;
     }
 
     case 'SAVE_SHUTDOWN_LOG': {
@@ -929,6 +929,18 @@ export function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
         }),
       });
 
+    case 'RESTORE_REMOVED': {
+      const next = restore(state,action.removed);
+      return next === state ? state : touchAndReconcile(next);
+    }
+
+    case 'UNSCHEDULE_TASK':
+      return touchAndReconcile({
+        ...state, tasks:state.tasks.map(t => t.id === action.id ? {...t,scheduledDate:undefined} : t),
+        today:{...state.today,plan:state.today.plan.filter(p => p.taskId !== action.id)},
+        week:{...state.week,blocks:state.week.blocks.filter(b => b.taskId !== action.id)},
+      });
+
     case 'DELETE_TASK':
       return touchAndReconcile({
         ...state, tasks: state.tasks.filter(t => t.id !== action.id),
@@ -966,47 +978,18 @@ export function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
       });
 
     case 'SCHEDULE_TASK_TODAY': {
-      const target = state.tasks.find((t) => t.id === action.id);
-      if (!target) return state;
-      const linked = state.today.plan.find(p => p.taskId === target.id);
-      const planItem: PlanItem = {
-        id: linked?.id ?? createId('p'),
-        taskId: target.id,
-        time: action.time ?? '4:00pm',
-        hour: action.hour ?? 16,
-        duration: action.duration ?? (target.estimateMin ? `${target.estimateMin}m` : '45m'),
-        title: target.text,
-        category: target.category,
-        done: false,
-      };
-      return touch({
-        ...state,
-        tasks: state.tasks.map(t => t.id === target.id ? { ...t, scheduledDate: todayKey } : t),
-        today: {
-          ...state.today,
-          plan: [...state.today.plan.filter(p => p !== linked), planItem].sort((a, b) => a.hour - b.hour),
-        },
-      });
+      const duration = action.duration?.match(/^(\d+(?:\.\d+)?)([hm])$/);
+      const hours = duration ? Number(duration[1]) / (duration[2] === 'm' ? 60 : 1) : undefined;
+      const next = schedule(state,action.id,todayKey,action.hour ?? 16,hours);
+      return next === state ? state : touchAndReconcile(next);
     }
 
     case 'SCHEDULE_TASK_WEEK': {
-      const target = state.tasks.find((t) => t.id === action.taskId);
-      if (!target) return state;
-      const linked = state.week.blocks.find(b => b.taskId === target.id && b.day === action.day);
-      const block: CalendarBlock = {
-        id: linked?.id ?? createId('wb'),
-        taskId: target.id,
-        day: action.day,
-        startHour: action.startHour,
-        duration: target.estimateMin ? Math.max(0.5, Math.round((target.estimateMin / 60) * 2) / 2) : 1,
-        title: target.text,
-        category: target.category,
-        done: false,
-      };
-      return touch({
-        ...state,
-        week: { ...state.week, blocks: [...state.week.blocks.filter(b => b !== linked), block] },
-      });
+      if (!Number.isInteger(action.day) || action.day < 0 || action.day > 6) return state;
+      const date = action.date ?? weekDate(todayKey,action.day);
+      if (getWeekdayIndex(date) !== action.day) return state;
+      const next = schedule(state,action.taskId,date,action.startHour,action.duration,action.blockId);
+      return next === state ? state : touchAndReconcile(next);
     }
 
     case 'TOGGLE_WEEKEND':
@@ -1027,14 +1010,22 @@ export function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
         week: { ...state.week, blocks: [...state.week.blocks, action.block] },
       });
 
-    case 'UPDATE_BLOCK':
-      return touch({
-        ...state,
-        week: {
-          ...state.week,
-          blocks: state.week.blocks.map((b) => (b.id === action.id ? { ...b, ...action.patch } : b)),
-        },
-      });
+    case 'UPDATE_BLOCK': {
+      const block = state.week.blocks.find(b => b.id === action.id);
+      if (!block) return state;
+      const {day,startHour,duration,title,category,done} = {...block,...action.patch};
+      const task = state.tasks.find(t => t.id === block.taskId);
+      if (!task) return touch({...state, week:{...state.week, blocks:state.week.blocks.map(b =>
+        b === block ? {...b,day,startHour,duration,title,category,done} : b)}});
+      const date = day === block.day && task.scheduledDate && getWeekdayIndex(task.scheduledDate) === day
+        ? task.scheduledDate : weekDate(todayKey,day);
+      const next = schedule(state,task.id,date,startHour,duration,block.id);
+      if (next === state) return state;
+      return reducer(next,{type:'UPDATE_TASK',id:task.id,patch:{
+        text:action.patch.title ?? task.text, category:action.patch.category ?? task.category,
+        ...(action.patch.done == null ? {} : {done}),
+      }});
+    }
 
     case 'DELETE_BLOCK':
       return touch({
@@ -2059,7 +2050,15 @@ const LifeOSContext = createContext<LifeOSContextValue | null>(null);
 
 export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Anonymous renders must never read a previous account's local snapshot.
-  const [state, dispatch] = useReducer(reducer, undefined, () => getCleanState());
+  const [state, reduce] = useReducer(reducer, undefined, () => getCleanState());
+  const dispatch = useCallback((action: LifeOSAction) => {
+    // An undo callback belongs to the hydrated workspace that created it.
+    if (action.type === 'SET_STATE') {
+      setToasts(items => items.filter(item => !item.onAction));
+      setIslandNotice(item => item?.onAction ? null : item);
+    }
+    reduce(action);
+  }, []);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [focusOpen, setFocusOpen] = useState(false);
   const [growthTreeOpen, setGrowthTreeOpen] = useState(false);

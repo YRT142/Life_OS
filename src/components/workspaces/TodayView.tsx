@@ -48,6 +48,8 @@ import { useLifeOS } from '../../store/LifeOSContext';
 import { calculateTripleRings } from '../../lib/analytics';
 import { parseBrainDump, parseSinglePlanInput } from '../../lib/nlp';
 import { Overview } from '../../features/overview/Overview';
+import { dailyTasks } from '../../features/planner/schedule';
+import { deleteKey, usePlanner } from '../../features/planner/TaskControls';
 import { RollingNumber } from '../RollingNumber';
 import { TactileCheckbox } from '../ui/TactileCheckbox';
 import { SpotlightCard } from '../SpotlightCard';
@@ -66,7 +68,6 @@ import type {
   HabitItem,
   PriorityItem,
   TaskItem,
-  TaskRecurrence,
   TimeOfDaySlot,
 } from '../../types/lifeos';
 
@@ -248,21 +249,10 @@ export const TodayView: React.FC = () => {
 
   const yesterdayKey = shiftDateKey(todayKey, -1);
   const rings = useMemo(() => calculateTripleRings(state), [state]);
-  const todayListTasks = useMemo(
-    () =>
-      state.tasks.filter(
-        (t) =>
-          !(
-            t.done &&
-            (!t.recurrence || t.recurrence === ('none' as TaskRecurrence)) &&
-            t.completedDate &&
-            t.completedDate < todayKey
-          )
-      ),
-    [state.tasks, todayKey]
-  );
-  const openTasks = state.tasks.filter((t) => !t.done);
-  const unfinishedPlan = state.today.plan.filter((p) => !p.done);
+  const {remove} = usePlanner();
+  const todayListTasks = useMemo(() => dailyTasks(state), [state.tasks, state.today.dateKey]);
+  const openTasks = todayListTasks.filter(t => !t.done);
+  const unfinishedPlan = state.today.plan.filter(p => !p.done && !state.tasks.some(t=>t.id===p.taskId));
 
   const filledTop3 = state.today.top3.filter((t) => t.text.trim().length > 0);
   const allTop3Done = filledTop3.length > 0 && filledTop3.every((t) => t.done);
@@ -333,7 +323,7 @@ export const TodayView: React.FC = () => {
       type: 'ADD_TASK',
       task: {
         id: createId('t'),
-        text,
+        text, creationXp: 1,
         done: false,
         status: 'todo',
         priority: slot === 'morning' ? 'high' : 'medium',
@@ -457,7 +447,7 @@ export const TodayView: React.FC = () => {
       type: 'ADD_TASK',
       task: {
         id: createId('t'),
-        text: listInput.trim(),
+        text: listInput.trim(), creationXp: 1,
         done: false,
         status: 'todo',
         priority: 'medium',
@@ -953,7 +943,11 @@ export const TodayView: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => dispatch({ type: 'DELETE_PLAN_ITEM', id: p.id })}
+                      onClick={() => {
+                        const task=state.tasks.find(t=>t.id===p.taskId);
+                        if(task) remove(task);
+                        else dispatch({type:'DELETE_PLAN_ITEM',id:p.id});
+                      }}
                       title="Delete"
                       aria-label={`Delete ${p.title}`}
                       className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 p-1 rounded-lg hover:bg-rose-500/20 text-rose-400 transition-opacity"
@@ -1630,7 +1624,7 @@ export const TodayView: React.FC = () => {
               ) : (
                 todayListTasks.slice(0, 12).map((item) => {
                   const rowBody = (
-                    <div className="group flex items-center gap-2 p-2 rounded-xl bg-[#0E1110] hover:bg-[#141816] transition-colors relative z-10">
+                    <div onKeyDown={e=>deleteKey(e,()=>remove(item))} className="group flex items-center gap-2 p-2 rounded-xl bg-[#0E1110] hover:bg-[#141816] transition-colors relative z-10">
                       <TactileCheckbox
                         checked={item.done}
                         ariaLabel={`Toggle ${item.text}`}
@@ -1667,7 +1661,7 @@ export const TodayView: React.FC = () => {
                       )}
                       <button
                         type="button"
-                        onClick={() => dispatch({ type: 'DELETE_TASK', id: item.id })}
+                        onClick={() => remove(item)}
                         aria-label={`Delete ${item.text}`}
                         className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 text-rose-400 hover:text-rose-300 transition-opacity"
                       >

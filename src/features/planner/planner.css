@@ -1,0 +1,184 @@
+.planner,.task-editor,.task-row {
+ --line:color-mix(in srgb,var(--action) 17%,transparent);
+ --wash:color-mix(in srgb,var(--action) 8%,transparent);
+ --paper:color-mix(in srgb,var(--surface) 65%,var(--base));
+ font:500 13px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);
+}
+.planner {display:grid;gap:16px;grid-template-columns:minmax(0,1fr);padding-bottom:env(safe-area-inset-bottom)}
+.planner :is(.lum-card,.planner-lane,.week-pane,.planner-empty){
+ min-width:0;padding:18px 22px;border-radius:21px;border:1px solid var(--line);
+ background:linear-gradient(125deg,var(--wash),transparent 56%),var(--paper);
+ box-shadow:inset 0 1px 1px #fff1,0 7px 24px #08071822;
+}
+.planner>.lum-card:first-child{
+ background:radial-gradient(ellipse at 78% -25%,color-mix(in srgb,var(--glow) 36%,transparent),transparent 56%),
+ radial-gradient(ellipse at 0 130%,color-mix(in srgb,var(--info) 18%,transparent),transparent 62%),var(--paper);
+}
+.planner>.lum-card:first-child:after {content:"";position:absolute;inset:-130px 8% auto auto;z-index:-1;
+ width:45%;height:200px;border-radius:50%;border:1px solid var(--line);transform:rotate(-11deg);
+ box-shadow:0 10px 0 -9px var(--line),0 27px 0 -26px var(--line),0 52px 0 -51px var(--line);pointer-events:none}
+.planner h1,.planner h2 {font:400 clamp(27px,3vw,38px)/1.17 var(--display-font);letter-spacing:-.025em;color:inherit}
+.planner h2 {font-size:22px;margin-bottom:6px}
+.planner small,.task-row small,.planner-empty p {font:500 12px/1.4 system-ui;color:var(--muted);letter-spacing:0}
+.planner-head,.planner-tools,.planner nav,.quick-line,.task-editor footer {display:flex;align-items:center;gap:8px}
+.planner-head,.task-editor footer {justify-content:space-between}
+.planner-head small {display:block;margin-bottom:4px;letter-spacing:.035em}
+.planner-tools {flex-wrap:wrap}
+.planner-head+.planner-tools,.quick-line {margin-top:16px}
+.planner nav,.quick-line {padding:4px;background:var(--paper);border:1px solid var(--line);border-radius:15px;gap:3px}
+.planner nav:first-child {margin-right:auto}
+.planner .lum-card:focus-within {outline:none}
+.planner button:focus-visible,.planner .week-slot:focus-visible {outline:2px solid var(--action);outline-offset:-3px}
+.planner .week-entry[data-priority=urgent]>div {border-block-start:2px solid var(--danger)}
+.planner .week-entry[data-priority=high]>div {border-block-start:2px solid var(--attention)}
+:is(.planner,.task-row,.task-editor) button {
+ cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ border-radius:11px;min-height:36px;min-width:36px;padding:0 12px;font-weight:600;
+}
+:is(.planner,.task-row,.task-editor) button:disabled {opacity:.45;cursor:default}
+:is(.planner,.task-row,.task-editor) button svg,.task-editor svg {width:16px;height:16px;flex:none}
+:is(.planner,.task-editor) button.lum-button {min-height:44px;padding:0 17px;border-radius:24px;white-space:nowrap}
+:is(.planner,.task-editor) :is(input:not([type=checkbox]),select,textarea){
+ color:var(--ink);background:var(--paper);border:1px solid var(--line);padding:9px 11px;
+ font:500 13px/1.4 system-ui;min-width:0;min-height:44px;border-radius:12px;
+}
+:is(.planner,.task-editor) :is(input,textarea)::placeholder {color:var(--muted)}
+.planner .quick-line input:not([type=checkbox]) {background:transparent;border:0;flex:1}
+.planner .quick-line button,.planner button[aria-pressed=true]{background:var(--wash);color:var(--action)}
+.planner nav button[aria-pressed=true]{background:var(--action);color:var(--on-action)}
+.planner-empty {text-align:center;display:grid;justify-items:center;gap:8px}
+.planner-empty svg {color:var(--action);margin-top:20px}
+.planner-empty p {margin-bottom:20px}
+.planner-board {display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.planner-board .planner-lane {min-height:158px;border-top:2px solid var(--action)}
+.planner-board .planner-lane:nth-child(2){border-top-color:var(--info)}
+.planner-board .planner-lane:nth-child(3){border-top-color:var(--attention)}
+.planner-board .planner-lane:nth-child(4){border-top-color:var(--muted)}
+.planner-lane[data-over=true] {outline:2px dashed var(--action);outline-offset:-4px}
+.task-row {display:flex;align-items:center;padding:5px 0;border-top:1px solid var(--line);min-width:0}
+.overview .task-row {color:inherit;--muted:var(--soft);--action:var(--accent)}
+.task-row button,.week-entry button {padding:0;flex:none}
+.task-row .task-title {
+ display:grid;text-align:left;justify-content:stretch;flex:1;gap:3px;min-width:0;
+ padding:8px;overflow-wrap:anywhere;font-weight:500;
+}
+.task-title strong {font-size:14px;font-weight:600}
+.task-row small {font-size:11px}
+.task-row[data-priority=urgent] small {color:var(--danger)}
+.task-row[data-priority=high] small {color:var(--attention)}
+[data-done=true] strong {text-decoration:line-through;color:var(--muted)}
+.task-check {color:var(--action)}
+.task-delete {color:var(--muted)}
+.task-row .planner-grip,.week-move,.week-resize {touch-action:pinch-zoom;cursor:grab;user-select:none;-webkit-user-select:none}
+.planner .planner-grip {cursor:grab;color:var(--muted)}
+.planner [data-dragging] {cursor:grabbing;opacity:.65}
+.task-editor {display:grid;gap:14px;padding:6px 0}
+.task-editor label {display:grid;gap:5px;color:var(--muted);min-width:0}
+.task-editor input,.task-editor select {width:100%}
+.task-editor input[type=checkbox] {width:20px;height:20px;accent-color:var(--action)}
+.task-editor .planner-tools label {display:flex;align-items:center;flex:1;overflow-wrap:anywhere}
+.task-editor .planner-tools {flex-wrap:nowrap;margin:6px 0}
+.editor-grid {display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.task-editor summary {cursor:pointer;padding:12px 0;border-top:1px solid var(--line);color:var(--action)}
+.task-editor footer {position:sticky;bottom:0;background:var(--surface);padding:9px;border-radius:14px}
+.task-editor footer .lum-button {margin-left:auto}
+.task-editor [role=alert],.task-editor .task-delete {color:var(--danger)}
+.week-layout {display:flex;gap:14px;min-width:0;align-items:flex-start}
+.week-layout .planner-lane {flex:0 0 min(25%,270px);padding:14px}
+.week-tray {max-height:55dvh;overflow-y:auto;scrollbar-width:thin}
+.week-tray .task-row {margin-top:7px}
+.week-tray .task-row button:not(.task-title){min-width:28px}
+.planner .week-pane {padding:0;overflow:hidden;flex:1;position:relative;isolation:isolate}
+.week-days {display:grid;padding:6px 0}
+.week-scroll>.week-days {position:sticky;top:0;z-index:4}
+.week-scroll>.week-days:before {content:"";position:absolute;inset:0;z-index:-1;background:var(--paper)}
+.week-scroll>.week-days>* {background:var(--paper)}
+.week-scroll>.week-days button[aria-pressed=true] {background:color-mix(in srgb,var(--action) 12%,var(--paper))}
+.week-scroll>.week-days span {position:sticky;left:0;z-index:1}
+.week-scroll {--column-size:108px;scroll-padding:60px 0 0 54px}
+.week-scroll:has(>.week-days) {height:clamp(395px,calc(100dvh - 340px),850px)}
+.week-days button {flex-wrap:wrap;color:var(--muted);min-width:0;padding:5px 0;gap:4px}
+.week-days b {font-size:15px}
+.week-days [aria-current=date] {color:var(--action);box-shadow:inset 0 -2px var(--action)}
+.week-scroll {overflow:auto;height:clamp(350px,calc(100dvh - 388px),800px);scrollbar-gutter:stable;
+ scrollbar-color:var(--muted) transparent;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}
+.week-grid {display:grid;min-width:100%}
+.week-hours {position:sticky;left:0;background:var(--paper);z-index:3}
+.week-hours span {display:block;text-align:center;padding-top:4px;color:var(--muted);font-size:11px}
+.week-column {position:relative;min-width:0;border-left:1px solid var(--line)}
+.week-column[data-today=true]{background:var(--wash)}
+.week-column .week-slot {display:block;width:100%;border-radius:0;border-top:1px solid var(--line)}
+.week-column .week-slot:nth-child(even) {border-top:1px dashed var(--wash)}
+.now-line {height:2px;background:var(--attention);position:absolute;left:0;right:0;pointer-events:none}
+.week-entry {--tone:var(--info);position:absolute;min-width:0;padding:1px;z-index:1}
+.week-entry[data-category=health] {--tone:var(--positive)}
+.week-entry[data-category=admin] {--tone:var(--attention)}
+.week-entry[data-category=personal] {--tone:var(--action)}
+.week-entry[data-conflict=true] {--tone:var(--danger)}
+.week-entry>div {position:relative;display:flex;align-items:center;height:100%;border-radius:10px;
+ color:var(--ink);background:color-mix(in srgb,var(--tone) 19%,var(--paper));box-shadow:inset 3px 0 var(--tone)}
+.week-entry button {min-width:25px;padding:0}
+.week-entry .week-move {flex:1;flex-direction:column;align-items:stretch;text-align:left;height:100%;
+ min-width:0;cursor:grab;padding:0 3px;gap:2px}
+.week-move :is(strong,small){overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px}
+.week-entry .week-resize {position:absolute;bottom:0;left:12%;width:76%;min-height:12px;cursor:ns-resize}
+.week-resize:after {content:"";width:28px;height:3px;border-radius:4px;background:var(--tone)}
+.drop-marker {position:absolute;top:0;left:0;z-index:5;pointer-events:none;border-radius:10px;
+ color:var(--on-action);background:var(--action);opacity:.93;padding:6px;font-size:12px;overflow:hidden}
+@media (hover:hover) and (pointer:fine) {
+ :is(.planner,.task-row,.task-editor) button:not(.lum-button,[aria-pressed=true]):hover {background:var(--wash)}
+ :is(.planner,.task-row) button.task-delete:hover {color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,transparent)}
+ .week-entry:hover,.week-entry:focus-within {z-index:2}
+ .week-entry:hover>div,.week-entry:focus-within>div {min-width:105px}
+ .week-slot:hover:after {content:"+";color:var(--action)}
+}
+@media (prefers-reduced-motion:no-preference) {
+ :is(.planner,.task-row,.task-editor) button {transition:transform .17s ease-out,opacity .17s}
+ :is(.planner,.task-row,.task-editor) button:active:not([data-dragging]) {transform:scale(.96)}
+ .task-row {animation:task-in .22s ease-out}
+ @keyframes task-in {from {transform:translateY(4px);opacity:0}}
+}
+@media (max-width:1080px) {
+ .week-layout {display:grid;grid-template-columns:minmax(0,1fr)}
+ .week-layout .planner-lane {flex:auto}
+ .week-tray {max-height:148px}
+ .week-pane .week-scroll {touch-action:pan-x pan-y pinch-zoom}
+ .planner>.planner-tools nav {flex-wrap:wrap}
+}
+@media (max-width:767px) {
+ .planner {gap:10px}
+ .planner :is(.lum-card,.planner-lane,.planner-empty){padding:12px;border-radius:17px}
+ .planner-head h1 {font-size:24px}
+ .planner-head small {font-size:10px}
+ .planner-head button.lum-button {padding:0 11px;font-size:12px}
+ .planner-tools {gap:4px}
+ .planner-tools input {flex:1}
+ .planner nav button,.planner-tools button {font-size:12px;padding:0 8px}
+ .planner>.planner-tools nav {display:grid;grid-template-columns:repeat(3,1fr);width:100%}
+ .planner-board {grid-template-columns:1fr}
+ .planner-head+.planner-tools {margin-top:9px}
+ .week-days {padding:5px 0}
+ .week-days button {display:grid;font-size:11px;gap:0}
+ .week-layout {gap:9px}
+ .week-layout .planner-lane h2 {display:none}
+ .week-layout .planner-lane:not(:has(.task-row)) {display:none}
+ .week-tray {max-height:90px}
+ .week-scroll {height:clamp(360px,49dvh,620px)}
+ .task-row .task-title {padding-inline:3px}
+ .task-row small {font-size:10px}
+ .task-row .task-title strong {font-size:13px}
+ .task-editor :is(input:not([type=checkbox]),select,textarea) {font-size:16px;padding-inline:5px}
+}
+@media(pointer:coarse) {
+ .week-scroll {--column-size:160px}
+ :is(.planner,.task-row,.task-editor) button:not(.week-slot,.week-resize),.week-tray .task-row button:not(.task-title) {min-height:44px;min-width:44px}
+ .week-entry .week-resize {display:none}
+ .week-days button {padding:0}
+ .week-entry>div {min-width:132px}
+ .week-entry:focus-within {z-index:2}
+ .app-shell-surface:has(.planner,.overview) .toast-enter button {min-width:44px;min-height:44px}
+ .app-shell-surface:has(.planner,.overview) .toast-enter:has(button) {padding:2px 8px;overflow-wrap:anywhere}
+}
+.app-shell-surface:has(.planner) .toast-enter:not(:has(button:nth-of-type(2))) {pointer-events:none}
+.app-shell-surface:has(.planner) .toast-enter button {pointer-events:auto}
+.week-entry .week-move strong {white-space:normal;overflow-wrap:anywhere;line-height:1.2;max-height:3.6em}

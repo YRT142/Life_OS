@@ -3,6 +3,7 @@ import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-m
 import { Calendar, Clock, CornerDownLeft, Hash, Layers, Plus, Timer, X, Zap } from 'lucide-react';
 import { useLifeOS } from '../../store/LifeOSContext';
 import { parseLiveQuickCapture } from '../../lib/nlp';
+import { getWeekdayIndex } from '../../utils/dailyRollover';
 import { soundEffects } from '../../utils/soundEffects';
 import { cn, createId, getTodayKey } from '../../lib/utils';
 
@@ -54,11 +55,17 @@ export const QuickCapturePill: React.FC = () => {
     if (!text.trim()) return;
 
     const taskId = createId('t');
-    const isToday = !parsed.dueDate || parsed.dueDate === getTodayKey();
+    const date = parsed.dueDate ?? getTodayKey();
+    const duration = Math.min(8, Math.max(.5, (parsed.estimateMin ?? 45) / 60));
+    if (parsed.hour24 !== undefined && parsed.hour24 + duration > 24) {
+      showToast('Choose a time that ends by midnight', 'warn');
+      return;
+    }
     dispatch({
       type: 'ADD_TASK',
       task: {
         id: taskId,
+        creationXp: 1,
         text: parsed.cleanTitle,
         done: false,
         status: 'todo',
@@ -75,18 +82,10 @@ export const QuickCapturePill: React.FC = () => {
       },
     });
 
-    if (parsed.hour24 !== undefined && parsed.timeStr && isToday) {
+    if (parsed.hour24 !== undefined) {
       dispatch({
-        type: 'ADD_PLAN_ITEM',
-        item: {
-          id: createId('p'),
-          time: parsed.timeStr,
-          hour: parsed.hour24,
-          duration: parsed.estimateMin ? `${parsed.estimateMin}m` : '45m',
-          title: parsed.cleanTitle,
-          category: parsed.category,
-          done: false,
-        },
+        type: 'SCHEDULE_TASK_WEEK', taskId, date, day:getWeekdayIndex(date),
+        startHour:parsed.hour24, duration,
       });
     }
 

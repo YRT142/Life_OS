@@ -43,6 +43,31 @@ main:has(.overview){padding-top:14px}
 .landscape,.horizon:after {position:absolute;inset:0;z-index:-2}
 .horizon:after {content:"";z-index:-1;background:linear-gradient(90deg,#100f29c9,transparent 42%),linear-gradient(0deg,#0a0a22a6,transparent 22%);pointer-events:none}
 .landscape canvas {position:absolute;top:0;left:0}
+.orbit,.terrain {position:absolute;inset:0;pointer-events:none}
+.sun {--ray:#fff2ad;--disc:radial-gradient(circle at 48% 39%,white,#fff8c7 60%,#ffd166)}
+.moon {--ray:#b4daff;--disc:radial-gradient(circle at 30% 60%,#88a6ce66 9%,transparent 11%),radial-gradient(circle at 67% 28%,#90b0d866 11%,transparent 14%),radial-gradient(circle at 37% 45%,#fff,#cfdefa 70%,#93b7ff)}
+.celestial,.lake-light {display:block;position:absolute;pointer-events:none}
+.celestial {z-index:3;left:-24px;top:-24px;width:48px;height:48px;border-radius:50%;background:var(--disc);
+ box-shadow:0 0 17px 4px var(--ray),0 0 65px 21px color-mix(in srgb,var(--ray) 62%,transparent)}
+.moon .celestial {width:40px;height:40px;top:-20px;left:-20px}
+.celestial:before,.lake-light:before {content:"";position:absolute;inset:-175px;background:radial-gradient(closest-side,color-mix(in srgb,var(--ray) 48%,transparent),transparent);z-index:-1}
+.lake-light {top:66%;height:22%;width:190px;left:-95px;z-index:5}
+.lake-light:before {inset:-110px -55px -40px}
+.lake-light:after {content:"";position:absolute;inset:0;
+ background:repeating-linear-gradient(177deg,transparent 0 2px,var(--ray) 3px,transparent 4px 6px),
+ repeating-linear-gradient(2deg,transparent 0 3px,var(--ray) 4px,transparent 5px 9px);
+ mask-image:radial-gradient(ellipse 48% 96% at 50% 0%,black 5%,transparent)}
+@media(prefers-reduced-motion:no-preference) {
+ .terrain[data-arriving] canvas {animation:sky-arrive 1.25s ease-in-out both}
+ .terrain:has(+ .terrain) canvas[role=img] {animation:sky-arrive .85s ease-out reverse both}
+ .terrain canvas[data-plane="2"] {animation-delay:120ms}
+ .terrain canvas[data-plane="3"] {animation-delay:220ms}
+ .terrain[data-arriving]:before {content:"";position:absolute;inset:0;z-index:2;
+  background:radial-gradient(ellipse 70% 34% at 55% 50%,#ffd499ab,transparent);
+  animation:horizon-wave 1.5s ease-in-out both}
+ @keyframes sky-arrive {from{opacity:0}to{opacity:1}}
+ @keyframes horizon-wave {0%{opacity:0;transform:translateY(24%)}45%{opacity:.8}100%{opacity:0;transform:translateY(-38%)}}
+}
 .landscape canvas,.tree-button canvas,.lum-panel canvas{width:100%;height:100%;display:block}
 .hello {margin-top:1%;text-shadow:0 1px 6px #15132770;font-weight:600}
 .overview .hello h1 {font-size:clamp(28px,2.45vw,34px);margin:10px 0 13px;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -154,7 +179,7 @@ main:has(.overview){padding-top:14px}
  .overview .horizon {height:324px;padding:16px}
  .sky-switch {right:10px;top:10px;padding:2px}
  .hello {margin-top:52px}
- .overview .hello h1 {max-width:100%;font-size:28px}
+ .overview .hello h1 {max-width:73%;font-size:clamp(19px,5.85vw,28px)}
  .overview .hello select {margin-top:10px}
  .overview .badges {left:10px;right:10px;bottom:8px}
  .overview .badges>* {padding:6px 9px;font-size:10px}

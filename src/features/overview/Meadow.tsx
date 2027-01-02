@@ -1,27 +1,26 @@
-import { useMemo } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useSurface } from '../surface/ThemeScope';
 import { Canvas, halo, layer, lightSprite, motes, oval, random, type Brush, type Paint } from './Canvas';
 
 const skies = {
-  sunrise:['#615698','#eb98a7','#ffe9ac','#87638d','#49375c','#231e40',.56,.47],
-  daylight:['#336bb5','#91cef2','#fff2ce','#738caa','#365e7e','#112e45',.64,.31],
-  golden:['#543877','#ff8969','#ffda87','#ac5972','#573860','#251b40',.7,.49],
-  night:['#070e32','#254887','#99a7dc','#384d88','#182957','#080e28',.69,.32],
+  sunrise:['#615698','#eb98a7','#ffe9ac','#87638d','#49375c','#231e40'],
+  daylight:['#336bb5','#91cef2','#fff2ce','#738caa','#365e7e','#112e45'],
+  golden:['#543877','#ff8969','#ffda87','#ac5972','#573860','#251b40'],
+  night:['#070e32','#254887','#99a7dc','#384d88','#182957','#080e28'],
 } as const;
 export const petals=['#bea2ff','#79ffcd','#ffbf57','#f898dc','#6deaff','#ffa68f','#99baff','#ff87b4','#ff955e','#e1ff90'];
 
 function landscape(mode:keyof typeof skies,flowers:string):Paint {
   return (c,w,h) => {
-    const [top,mid,light,far,near,dark,u,v]=skies[mode];
-    const night=mode==='night', sx=w*(w<550 ? .82 : u), sy=h*(w<550 ? .31 : v);
+    const [top,mid,light,far,near,dark]=skies[mode];
+    const night=mode==='night';
     const rand=random(115);
     const sky=layer(c,b=>{
       const g=b.createLinearGradient(0,0,0,h*.7);
       [top,mid,light,mid].forEach((col,i)=>g.addColorStop([0,.58,.88,1][i],col));
       b.fillStyle=g;
       b.fillRect(0,0,w,h);
-      halo(b,sx,sy,h*.94,night?'#8fbaffaa':'#fffada');
       if(night) for(let i=0;i<600;i++) oval(b,w*rand(),rand()*h*.6,rand()*.9,.6,'#ffffff99');
     });
     const clouds=layer(c,b=>{
@@ -56,12 +55,10 @@ function landscape(mode:keyof typeof skies,flowers:string):Paint {
       lake.addColorStop(1,near);
       b.fillStyle=lake;
       b.fillRect(0,h*.66,w,h*.34);
-      for(let i=0;i<2600;i++){
+      for(let i=0;i<1900;i++){
         const y=rand()*h*.25;
-        const x=i<700 ? sx+(rand()-.5)*(40+y*3) : rand()*w;
-        oval(b,x,h*.66+y,rand()*18,rand()*.9,i<700?'#fff7ce66':light+'44');
+        oval(b,rand()*w,h*.66+y,rand()*18,rand()*.9,light+'44');
       }
-      halo(b,sx,h*.6,130,night?'#a3c1ff55':'#ffe4a8aa');
     });
     const field=layer(c,b=>{
       for(let k=0;k<3;k++) for(let x=0;x<w;x++){
@@ -78,21 +75,14 @@ function landscape(mode:keyof typeof skies,flowers:string):Paint {
         if(rand()<.35) oval(b,x,y-5,r*1.35,r,petals[i%10]+(night?'66':'bb'),rand()-.5);
       }
     });
-    const orb=layer(c,b=>{
-      const r=night?20:24;
-      halo(b,sx,sy,96,night?'#cddeff':'#fff9ae');
-      halo(b,sx,sy,r*1.8,night?'#e1fbff':'#ffe476');
-      oval(b,sx,sy,r,r,night?'#e5edff':'#fffad5');
-      if(night) for(let i=0;i<28;i++)
-        oval(b,sx+rand()*22-14,sy+rand()*20-11,rand()*5,rand()*4,'#788fc72b');
-    });
-
-    // The browser composites the terrain. Only moving lights and stems need fresh pixels.
-    const planes=[sky,clouds,orb,hills,field];
-    const depth=[3,6,7,10,16];
+    // Leave space in the stacking order for the persistent orbit and lake light.
+    const planes=[sky,clouds,hills,field];
+    const depth=[3,6,10,16];
+    c.canvas.style.zIndex='7';
     planes.forEach((plane,i)=>{
       const extra=i===1 ? 20 : depth[i]/2+1;
       plane.dataset.plane=String(i);
+      plane.style.zIndex=String([0,1,4,6][i]);
       plane.setAttribute('aria-hidden','true');
       plane.style.width='calc(100% + '+2*extra+'px)';
       plane.style.left=-extra+'px';
@@ -182,15 +172,98 @@ function flower(c:Brush,id:number,sway:number){
   }
 }
 
+type Mode = keyof typeof skies;
+const sunPhase = {sunrise:-.72,daylight:0,golden:.72,night:1.22};
+
+function Orbit({mode,still}:{mode:Mode;still:boolean}){
+  const host=useRef<HTMLDivElement>(null);
+  const phase=useRef([sunPhase[mode],mode==='night'?0:1.22]);
+  useLayoutEffect(()=>{
+    const root=host.current!;
+    const bodies=Array.from(root.querySelectorAll<HTMLElement>('.celestial'));
+    const lakes=Array.from(root.querySelectorAll<HTMLElement>('.lake-light'));
+    const from=[...phase.current];
+    // While fully below the ridge, enter the next orbit from the east.
+    if(from[0]>=1.2 && mode!=='night') from[0]=-1.22;
+    if(from[1]>=1.2 && mode==='night') from[1]=-1.22;
+    const to=[sunPhase[mode],mode==='night'?0:1.22];
+    const start=performance.now();
+    let frame=0;
+    function paint(t:number){
+      const narrow=root.clientWidth<550;
+      const w=root.clientWidth, h=root.clientHeight;
+      bodies.forEach((body,i)=>{
+        const a=from[i]+(to[i]-from[i])*t;
+        phase.current[i]=a;
+        const x=w*((narrow ? .815 : .62)+a*(narrow ? .096 : .16));
+        const y=h*((narrow ? .315 : .26)+a*a*.32);
+        const strength=Math.max(0,Math.min(1,(.59-y/h)*4));
+        body.style.transform='translate3d('+x+'px,'+y+'px,0)';
+        body.style.opacity=String(Math.min(1,strength*2));
+        lakes[i].style.transform='translate3d('+x+'px,0,0) scaleX('+(1.4-strength*.55)+')';
+        lakes[i].style.opacity=String(strength);
+      });
+    }
+    function tick(now:number){
+      const t=Math.min(1,Math.max(0,(now-start)/1550));
+      paint(t*t*(3-2*t));
+      if(t<1) frame=requestAnimationFrame(tick);
+    }
+    function settle(){ cancelAnimationFrame(frame); paint(1); }
+    const resize=new ResizeObserver(()=>tickSize());
+    let width=root.clientWidth,height=root.clientHeight;
+    function tickSize(){
+      if(width!==root.clientWidth || height!==root.clientHeight) settle();
+      width=root.clientWidth; height=root.clientHeight;
+    }
+    resize.observe(root);
+    const observer=new IntersectionObserver(([entry])=>{if(!entry.isIntersecting) settle();});
+    observer.observe(root);
+    document.addEventListener('visibilitychange',settle);
+    if(still || document.hidden || from.every((v,i)=>v===to[i])) settle();
+    else tick(start);
+    return ()=>{
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      observer.disconnect();
+      document.removeEventListener('visibilitychange',settle);
+    };
+  },[mode,still]);
+  return <div ref={host} aria-hidden="true" className="orbit">
+    {['sun','moon'].map(name=><div key={name} className={name}>
+      <i className="celestial"/><i className="lake-light"/>
+    </div>)}
+  </div>;
+}
+
 export function Meadow({flowers}:{flowers:string}){
   const count=flowers.replace(/0/g,'').length;
   const mode=useSurface()['data-sky'];
-  const reduced=useReducedMotion();
+  const [reduced,setReduced]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
+  useLayoutEffect(()=>{
+    const media=matchMedia('(prefers-reduced-motion: reduce)');
+    function update(){setReduced(media.matches);}
+    media.addEventListener('change',update);
+    return ()=>media.removeEventListener('change',update);
+  },[]);
+  const previous=useRef(mode);
+  const terrain=useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{
+    if(previous.current===mode) return;
+    previous.current=mode;
+    const node=terrain.current!;
+    node.dataset.arriving='true';
+    const timer=window.setTimeout(()=>delete node.dataset.arriving,1500);
+    return ()=>clearTimeout(timer);
+  },[mode]);
   const paint=useMemo(()=>landscape(mode,flowers),[mode,flowers]);
-  return <AnimatePresence initial={false}>
-    <motion.div className="landscape" key={mode} initial={{opacity:0}} animate={{opacity:1}}
-      exit={{opacity:0}} transition={{duration:reduced?0:.65}}>
-      <Canvas paint={paint} label={mode+' meadow · '+count+(count===1?' bloom':' blooms')}/>
-    </motion.div>
-  </AnimatePresence>;
+  return <div className="landscape">
+    <Orbit mode={mode} still={!!reduced}/>
+    <AnimatePresence initial={false}>
+      <motion.div className="terrain" ref={terrain} key={mode} initial={false}
+        exit={{opacity:0}} transition={{duration:0,delay:reduced?0:1.48}}>
+        <Canvas paint={paint} label={mode+' meadow · '+count+(count===1?' bloom':' blooms')}/>
+      </motion.div>
+    </AnimatePresence>
+  </div>;
 }
