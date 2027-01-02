@@ -17,6 +17,7 @@ export function CursorSpotlightCard({ children }: PropsWithChildren) {
         const rect = card.getBoundingClientRect();
         card.style.setProperty('--spot-x', x - rect.left + 'px');
         card.style.setProperty('--spot-y', y - rect.top + 'px');
+        card.style.setProperty('--tilt', ((x - rect.left) / rect.width - .5) * 2 + 'deg');
         card.dataset.lit = 'true';
       });
     }

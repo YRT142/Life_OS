@@ -19,7 +19,7 @@ const TOKEN_STYLES = {
  * inline composer right where tapped, highlighting time/date/tag tokens live.
  */
 export const QuickCapturePill: React.FC = () => {
-  const { dispatch, showToast } = useLifeOS();
+  const { state, dispatch, showToast } = useLifeOS();
   const prefersReducedMotion = useReducedMotion();
 
   const [open, setOpen] = useState(false);
@@ -96,6 +96,7 @@ export const QuickCapturePill: React.FC = () => {
     setOpen(false);
   };
 
+  if (state.activeView === 'today') return null;
   return (
     <LayoutGroup>
       <div

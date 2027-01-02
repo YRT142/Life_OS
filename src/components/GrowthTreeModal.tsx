@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { BookOpen, CheckSquare, Flame, HeartPulse, Sprout } from 'lucide-react';
-import { Modal } from './ui/Modal';
-import { GrowthTreeArtwork } from './GrowthTreeArtwork';
+import { InteractiveModal } from './motion/InteractiveModal';
+import { GrowthTreeCanvas } from '../features/overview/GrowthTreeCanvas';
 import { useLifeOS } from '../store/LifeOSContext';
 import { buildRhythmHeatmap, calculateLifeXp } from '../utils/xpSystem';
 import { cn } from '../lib/utils';
@@ -16,18 +16,16 @@ export const GrowthTreeModal: React.FC = () => {
   const heatmap = useMemo(() => buildRhythmHeatmap(state, weeks), [state, weeks]);
 
   return (
-    <Modal
+    <InteractiveModal
       open={growthTreeOpen}
-      onClose={() => setGrowthTreeOpen(false)}
+      onOpenChange={setGrowthTreeOpen}
       title="Living Growth Tree & XP"
-      subtitle="Every completed task, habit, glass of water, and page read fuels your canopy."
-      maxWidthClass="max-w-2xl"
     >
       <div className="space-y-6">
         {/* Tree Hero + Level Bar */}
         <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center p-4 rounded-2xl bg-[#0A0C0B] border border-white/[0.08]">
           <div className="sm:col-span-5 flex flex-col items-center justify-center">
-            <GrowthTreeArtwork stage={xp.stage} size={172} />
+            <div className="w-full h-48"><GrowthTreeCanvas xp={xp.totalXp}/></div>
             <span className="text-[11px] font-mono uppercase tracking-wider text-[#22C55E] -mt-2">
               {xp.stageLabel}
             </span>
@@ -67,7 +65,9 @@ export const GrowthTreeModal: React.FC = () => {
                 { label: 'Tasks XP', val: xp.tasksXp, icon: CheckSquare, color: '#22C55E' },
                 { label: 'Habits XP', val: xp.habitsXp, icon: Flame, color: '#F59E0B' },
                 { label: 'Reading XP', val: xp.readingXp, icon: BookOpen, color: '#A855F7' },
-                { label: 'Wellness XP', val: xp.wellnessXp, icon: HeartPulse, color: '#38BDF8' },
+                { label: 'Hydration XP', val: xp.hydrationXp, icon: HeartPulse, color: '#38BDF8' },
+                { label: 'Sleep (tracked only)', val: 0, icon: HeartPulse, color: '#b597ff' },
+                { label: 'Movement & focus', val: xp.wellnessXp-xp.hydrationXp, icon: HeartPulse, color: '#38BDF8' },
               ].map((item) => {
                 const Icon = item.icon;
                 return (
@@ -139,6 +139,6 @@ export const GrowthTreeModal: React.FC = () => {
           </div>
         </div>
       </div>
-    </Modal>
+    </InteractiveModal>
   );
 };

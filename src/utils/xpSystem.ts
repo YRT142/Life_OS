@@ -152,6 +152,7 @@ export interface XpBreakdown {
   habitsXp: number;
   readingXp: number;
   wellnessXp: number;
+  hydrationXp: number;
   totalXp: number;
   level: number;
   xpInLevel: number;
@@ -176,6 +177,7 @@ export function calculateLifeXp(state: LifeOSState): XpBreakdown {
   const completedPlan = state.today.plan.filter((p) => p.done && !p.taskId).length;
   const completedTop3 = state.today.top3.filter((t) => t.done).length;
   const tasksXp =
+    state.tasks.filter(task => task.creationXp === 1).length +
     completedTasks.reduce((sum, t) => sum + (t.xpValue ?? 10), 0) +
     (state.taskCompletionHistory?.reduce((sum, h) => sum + Math.max(5, h.xpAwarded), 0) ?? 0) +
     completedPlan * 5 +
@@ -222,6 +224,7 @@ export function calculateLifeXp(state: LifeOSState): XpBreakdown {
     habitsXp,
     readingXp,
     wellnessXp,
+    hydrationXp: todayWaterXp + archivedWaterXp,
     totalXp,
     level,
     xpInLevel: remaining,

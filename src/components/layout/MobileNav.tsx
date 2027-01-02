@@ -81,7 +81,7 @@ export const MobileNav: React.FC = () => {
   return (
     <>
       {/* Thumb-reachable Mobile Quick Actions FAB */}
-      <div className="md:hidden fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-2">
+      {state.activeView !== 'today' && <div className="md:hidden fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-2">
         {fabOpen && (
           <div className="flex flex-col items-end gap-2 toast-enter">
             <button
@@ -133,7 +133,7 @@ export const MobileNav: React.FC = () => {
         >
           <Plus className="w-5 h-5" />
         </button>
-      </div>
+      </div>}
 
       {/* Bottom Navigation Bar */}
       <nav

@@ -143,6 +143,7 @@ export interface Subtask {
 }
 
 export interface TaskItem {
+  creationXp?: 1;
   id: string;
   text: string;
   notes?: string;

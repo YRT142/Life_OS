@@ -1,0 +1,198 @@
+.shell-bar {font-variant-numeric:tabular-nums}
+.shell-bar>div:last-child>button,.shell-bar [aria-label="Switch Theme"] {
+ display:flex; align-items:center; justify-content:center; gap:6px;
+ min-height:33px; padding:6px 11px; border-radius:11px;
+ font-size:12px; font-weight:600; border:1px solid #ffffff1c;
+}
+.shell-bar>div:last-child>button:not(.obsidian-btn-primary){background:#ffffff06}
+main:has(.overview){padding-top:14px}
+.overview {
+ --rim:color-mix(in srgb,var(--action) 18%,transparent);
+ --panel:color-mix(in srgb,var(--surface) 47%,#171628);
+ --soft:#c7c5d9;
+ --accent:color-mix(in srgb,var(--action) 70%,#fff);
+ font:500 12px/1.4 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+ color:#f9f6ff;display:grid;gap:14px;
+}
+.overview :is(section,.lum-card) {
+ border:1px solid var(--rim); border-radius:19px;min-width:0;
+ box-shadow:inset 0 1px 1px #ffffff12,0 5px 18px #08071820;
+ background:linear-gradient(120deg,#ffffff07,transparent),var(--panel);
+ padding:15px; text-align:left;
+}
+.overview button,.overview select,.day-tools summary {cursor:pointer;transition:transform .24s cubic-bezier(.2,1.5,.4,1)}
+.overview button:active{transform:scale(.94)}
+.overview button:disabled{opacity:.54;cursor:default}
+.overview button:focus-visible,.overview button:hover:not(:disabled){outline:1px solid #fff6;outline-offset:-2px}
+.overview :is(h1,h2){font:400 18px/1.2 var(--display-font);letter-spacing:-.015em;color:inherit;text-align:left;margin:0}
+.overview h2,.overview .row,.overview footer,.hello>div,.focus-strip>button {display:flex;align-items:center;gap:7px}
+.overview .row {justify-content:space-between}
+.overview h2 {min-height:28px;margin-bottom:9px}
+.overview h2 svg {width:16px;color:var(--accent)}
+.overview .spacer {flex:1}
+.overview :is(small,h2 button,.row,.badges>*,select,footer button) {font:500 11px/1.35 system-ui;letter-spacing:0;font-variant-numeric:tabular-nums}
+.overview :is(small,.row,p){color:var(--soft)}
+.overview :is(h2 button,footer button,select,.badges>*) {
+ background:#ffffff08;border:1px solid #ffffff20;border-radius:10px;padding:6px 10px;
+}
+.overview .horizon {
+ height:clamp(300px,36vh,490px);isolation:isolate;position:relative;overflow:hidden;
+ padding:clamp(20px,2.2vw,40px);border-radius:24px;border-color:#fcedff61;
+ box-shadow:0 8px 32px #0a071932; touch-action:pan-y pinch-zoom;
+}
+.landscape,.horizon:after {position:absolute;inset:0;z-index:-2}
+.horizon:after {content:"";z-index:-1;background:linear-gradient(90deg,#100f29c9,transparent 42%),linear-gradient(0deg,#0a0a22a6,transparent 22%);pointer-events:none}
+.landscape canvas {position:absolute;top:0;left:0}
+.landscape canvas,.tree-button canvas,.lum-panel canvas{width:100%;height:100%;display:block}
+.hello {margin-top:1%;text-shadow:0 1px 6px #15132770;font-weight:600}
+.overview .hello h1 {font-size:clamp(28px,2.45vw,34px);margin:10px 0 13px;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.overview meter {display:block;width:100%;height:7px;border:none;background:#ffffff2b;border-radius:12px}
+.overview meter::-webkit-meter-bar {height:7px;border:0;background:transparent}
+.overview meter::-webkit-meter-optimum-value {background:linear-gradient(90deg,#ffa3df,#ffe8a6);border-radius:8px;box-shadow:0 0 10px #ffbdbe8f}
+.hello meter {max-width:120px}
+.overview .hello select {margin-top:18px;background:#19142e66;color:white;width:132px}
+.hello option {background:#1a1931}
+.sky-switch,.badges {position:absolute;right:20px}
+.sky-switch {top:18px;display:flex;background:#16132c80;border:1px solid #ffffff55; border-radius:30px;padding:4px}
+.sky-switch button {width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#ffdea7}
+.sky-switch button:last-child {color:#d6c0ff}
+.sky-switch button[aria-pressed=true],.overview .sky-switch button:last-child[aria-pressed=true] {background:#fff8dd;color:#2e2640;box-shadow:0 0 17px #fff4b698}
+.overview .badges {bottom:16px;left:20px;color:#fff}
+.overview .badges>* {background:#131225ab;border-radius:24px;padding:7px 13px;}
+.xp-spark {position:absolute;bottom:24%;left:54%;font-size:18px;color:#fff6bd;text-shadow:0 0 9px #ff9635;animation:earn 1.4s both}
+@keyframes earn {to{opacity:0;transform:translateY(-55px)}}
+.vitals,.insights,.tiles,.modules>div {display:grid;gap:13px}
+.vitals {grid-template-columns:2.7fr 1fr 1fr}
+.insights {grid-template-columns:1fr 1fr 1.1fr}
+.tiles {grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.tiles button,.modules button {
+ position:relative; text-align:left; border-radius:12px;overflow:hidden;
+ background:radial-gradient(ellipse at 90% 90%,color-mix(in srgb,var(--tint) 18%,transparent),transparent 80%),#1211209e;
+ border:1px solid color-mix(in srgb,var(--tint) 32%,transparent);
+}
+.tiles button {min-height:70px;padding:7px;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.tiles span {display:flex;align-items:center;color:var(--tint);font-size:10px}
+.tiles span svg:first-child {height:17px;width:17px;margin-right:3px}
+.tiles span svg+svg {width:12px;height:12px}
+.tiles [aria-pressed=true] svg:first-child {background:var(--tint);color:#212238;border-radius:100%;padding:2px;box-shadow:0 0 10px var(--tint)}
+.tiles strong {font-size:11px;line-height:1.22;width:78%;overflow-wrap:anywhere;font-weight:600}
+.tiles i {position:absolute;bottom:6px;right:15px;height:22px;width:2px;background:#88c4ac;transform:rotate(9deg)}
+.tiles i:before,.tiles i:after {content:"";position:absolute;background:#80b99e;width:6px;height:11px;border-radius:100% 0;left:-6px;bottom:3px;transform:rotate(-65deg)}
+.tiles i:after {transform:rotate(10deg);left:1px;bottom:11px;background:var(--tint)}
+.tiles [aria-pressed=true] i:after,.tiles button:not([aria-pressed]) i:after {
+ width:10px;height:10px;bottom:19px;left:-4px;border-radius:50%;background:white;
+ box-shadow:0 -5px var(--tint),0 5px var(--tint),5px 0 var(--tint),-5px 0 var(--tint),0 0 14px 6px var(--tint);
+}
+.rituals p,.focus-strip p {margin-top:16px}
+.rituals:has(p) .tiles button {min-height:99px}
+.overview :is(.water,.sleep) {display:flex;flex-direction:column;text-align:center;color:var(--soft);background:radial-gradient(ellipse at 45% 50%,#7387ff26,transparent 70%),#19182d}
+.overview .water {background:radial-gradient(ellipse at 44% 48%,#49caff26,transparent 69%),#142231}
+.overview :is(.water,.sleep) h2 {color:white;margin-bottom:2px}
+.water h2 svg {color:#77d5ff}
+.sleep h2 svg {color:#c6aeff}
+.overview footer {margin-top:10px;gap:6px}
+.overview footer button {min-width:32px;height:32px;color:white;font-size:16px;line-height:1;padding:4px}
+.overview .water footer button+button {flex:1;background:linear-gradient(110deg,#acebff,#79afff);color:#091f38;font-size:11px;font-weight:700}
+.glass {width:70px;height:99px;margin:auto auto 6px;position:relative;overflow:hidden;clip-path:polygon(0 0,100% 0,88% 100%,12% 100%);border-radius:50% / 6%;background:linear-gradient(84deg,#99d3ff12 10%,#defbffab 12%,#bddeff40 15%,#f8ffff0a 31%,transparent 50%,#efffff45 85%);box-shadow:inset 0 -6px 5px #cff8ffbb}
+.glass:after,.glass:before {content:"";position:absolute;inset:0;z-index:1}
+.glass:before {bottom:auto;height:10%;border:1px solid #d3f5ff;border-radius:50%;box-shadow:0 1px 2px #fff7}
+.glass:after {background:linear-gradient(96deg,transparent 15%,#e2ffff65 16%,#ecffff1a 23%,transparent 42%,transparent 75%,#defaff8f 85%,#fff 87%,transparent 90%);border-bottom:4px double #eaffff9e;border-radius:50% / 7%}
+.glass>div {position:absolute;inset:8% 0 3%;background:linear-gradient(#90e6ff,#239ee5 55%,#1b659f);transition:transform .6s ease}
+.glass>div:before {content:"";position:absolute;inset:-5px -4px auto;height:12px;background:#b6f3ff;border-radius:47%;box-shadow:0 3px 8px #efffff;animation:slosh 3s infinite alternate ease-in-out}
+.glass:hover>div:before {animation-duration:.55s}
+.glass i,.glass b {position:absolute;left:15%;top:-6px;border-radius:4px;width:15px;height:15px;background:#efffff93;border:1px solid #fff9;animation:slosh 2s infinite alternate}
+.glass i:nth-child(2),.glass b:nth-of-type(2){left:40%;animation-delay:-1.4s}
+.glass i:nth-child(3),.glass b:nth-of-type(3){left:64%;animation-delay:-.8s}
+.glass b {top:45%;width:4px;height:4px;animation:bubble 2s infinite}
+@keyframes slosh {from{transform:rotate(-6deg)}to{transform:rotate(7deg) translateY(2px)}}
+@keyframes bubble {to{transform:translateY(-40px);opacity:0}}
+.water strong,.dial strong {font:24px var(--display-font);color:white}
+.dial {width:min(100%,162px);aspect-ratio:152/82;position:relative;margin:auto auto 12px}
+.dial svg {stroke-width:6;stroke-linecap:round;fill:none;filter:drop-shadow(0 0 6px #a68cff88)}
+.dial path {transition:stroke-dashoffset .4s}
+.dial i {position:absolute;left:4%;width:46%;top:92%;transform-origin:right;transition:transform .4s}
+.dial i:before {content:"";position:absolute;left:-10px;top:-10px;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 34% 32%,#b098cd 10%,transparent 13%),radial-gradient(circle at 60% 62%,#ccb8e8 14%,#fcf1ff 17%);box-shadow:0 0 13px #dcc0ff}
+.dial strong {position:absolute;bottom:-3px;inset-inline:0}
+.sleep input {width:0;flex:1;min-width:0;accent-color:#c5a7ff;touch-action:pan-y}
+.tree-button {height:140px;width:100%;position:relative;display:block}
+.tree-button svg {position:absolute;bottom:6px;right:0}
+.overview .tree {background:radial-gradient(ellipse at 50% 55%,#482746,#1d172b 75%)}
+.tree meter {margin-top:8px}
+.heat {display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;gap:3px;height:134px;margin:5px 0 13px}
+.heat i {border-radius:4px;background:#c6aaff;box-shadow:0 0 7px #ac78ff55}
+.heat i:last-child {outline:1px solid white;outline-offset:1px}
+.rhythm button[aria-pressed=true]{background:#b998fe4f}
+.modules>div {grid-template-columns:1fr 1fr;gap:8px;height:170px}
+.overview .lum-card {border-radius:13px;padding:0;transition:transform .25s}
+.modules .lum-card[data-lit] {transform:perspective(450px) rotateY(var(--tilt)) translateY(-2px)}
+.modules button {width:100%;height:100%;display:flex;align-items:center;gap:10px;padding:10px;font-weight:650}
+.modules svg {color:var(--tint);filter:drop-shadow(0 0 9px var(--tint));flex:none}
+.modules small {display:block;margin-top:4px}
+.focus-strip>button {width:100%;min-height:40px;border-top:1px solid var(--rim);overflow-wrap:anywhere;text-align:left}
+.focus-strip>button[aria-pressed=true] {color:var(--accent);text-decoration:line-through}
+.day-tools summary {padding:15px;font:17px var(--display-font)}
+@media(min-width:981px) and (max-width:1250px) {
+ .vitals {grid-template-columns:2.4fr 1fr 1fr}
+ .overview section:not(.horizon){padding:10px}
+ .tiles strong {font-size:10px}
+ .tiles i {right:12px}
+}
+@media(max-width:1100px){
+ .vitals,.insights {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rituals,.modules {grid-column:span 2}
+}
+@media(pointer:coarse),(max-width:767px){
+ .overview button,.shell-bar button,.overview select,.sleep input,.lum-panel button {min-height:44px;min-width:44px}
+ .shell-bar>div:last-child>button,.shell-bar [aria-label="Switch Theme"]{padding:4px;min-height:44px}
+}
+@media(max-width:680px){
+ .shell-bar {padding-inline:6px;gap:2px}
+ .shell-bar>div:last-child {gap:2px}
+ .shell-bar>div:last-child>button,.shell-bar [aria-label="Switch Theme"] {padding:2px}
+ .overview,.insights,.vitals {gap:9px}
+ .overview section:not(.horizon){padding:11px}
+ .overview .horizon {height:324px;padding:16px}
+ .sky-switch {right:10px;top:10px;padding:2px}
+ .hello {margin-top:52px}
+ .overview .hello h1 {max-width:100%;font-size:28px}
+ .overview .hello select {margin-top:10px}
+ .overview .badges {left:10px;right:10px;bottom:8px}
+ .overview .badges>* {padding:6px 9px;font-size:10px}
+ .horizon:after {background:linear-gradient(90deg,#10122fb5,transparent 86%),linear-gradient(0deg,#0a0a22c9,transparent 16%)}
+ .tiles {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tiles button,.rituals:has(p) .tiles button {min-height:62px}
+ .tiles button:last-child:nth-child(odd) {grid-column:span 2}
+ .insights {grid-template-columns:minmax(0,1fr)}
+ .modules {grid-column:auto}
+ .overview h2 {font-size:16px;gap:5px}
+ .overview h2 button {padding-inline:7px}
+ .overview footer {gap:3px}
+ .overview .water footer button+button {font-size:10px}
+ .overview .sleep footer button,.overview .water footer button {min-width:44px}
+ .sleep input {min-width:0}
+ .overview .sleep,.overview .water {font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+ .overview *,.overview *:before {animation:none!important;transition:none!important}
+ .xp-spark {display:none}
+}
+
+.glass:not([data-active]) *,.glass:not([data-active])>div:before {animation-play-state:paused}
+.lum[data-palette="dawn"] .overview {--panel:#48364a;--rim:#ffffff30;--accent:#ffd3b0}
+.app-shell-surface:has(.overview) .app-sidebar-surface {
+ background:linear-gradient(170deg,var(--theme-accent-soft),transparent 55%),var(--theme-sidebar-bg);
+}
+.app-shell-surface:has(.overview) aside button[aria-current=page] {
+ background:var(--theme-accent-soft);
+ box-shadow:inset 3px 0 currentColor;
+}
+.app-shell-surface:has(.overview) aside button:not([aria-current]) {color:#c1c2cc}
+.overview .tiles button[aria-pressed=true] {
+ background:radial-gradient(ellipse at bottom right,color-mix(in srgb,var(--tint) 27%,transparent),transparent),#171524;
+}
+@media(max-width:680px) {
+ .overview .hello select {font-size:13px}
+ .shell-bar>div:last-child>button.running-timer {display:none}
+ .overview .sleep footer {display:grid;grid-template-columns:44px minmax(0,1fr) 44px}
+ .overview .sleep input {width:100%}
+}

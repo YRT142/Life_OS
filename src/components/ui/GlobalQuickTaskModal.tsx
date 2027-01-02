@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { Modal } from './Modal';
+import { InteractiveModal } from '../motion/InteractiveModal';
 import { useLifeOS } from '../../store/LifeOSContext';
 import { createId, getTodayKey } from '../../lib/utils';
 import type { TaskCategory, TaskPriority, TimeOfDaySlot } from '../../types/lifeos';
 
 export const GlobalQuickTaskModal: React.FC = () => {
-  const { dispatch, quickTaskModalOpen, setQuickTaskModalOpen, showToast, triggerXpPopup } =
+  const { state, dispatch, quickTaskModalOpen, setQuickTaskModalOpen, showToast, triggerXpPopup } =
     useLifeOS();
 
   const [title, setTitle] = useState('');
@@ -21,6 +21,7 @@ export const GlobalQuickTaskModal: React.FC = () => {
       type: 'ADD_TASK',
       task: {
         id: createId('t'),
+        ...(state.activeView === 'today' ? { creationXp: 1 as const } : {}),
         text: title.trim(),
         done: false,
         status: 'todo',
@@ -35,19 +36,19 @@ export const GlobalQuickTaskModal: React.FC = () => {
         createdAt: new Date().toISOString(),
       },
     });
-    triggerXpPopup('Task Added');
-    showToast(`Added "${title.trim()}" to ${slot}`, 'success');
+    if (state.activeView !== 'today') {
+      triggerXpPopup('Task Added');
+      showToast(`Added "${title.trim()}" to ${slot}`, 'success');
+    }
     setTitle('');
     setQuickTaskModalOpen(false);
   };
 
   return (
-    <Modal
+    <InteractiveModal
       open={quickTaskModalOpen}
-      onClose={() => setQuickTaskModalOpen(false)}
+      onOpenChange={setQuickTaskModalOpen}
       title="New Task"
-      subtitle="Add directly into your Today time-of-day queue."
-      maxWidthClass="max-w-md"
     >
       <form onSubmit={handleSubmit} className="space-y-3.5">
         <div>
@@ -58,7 +59,7 @@ export const GlobalQuickTaskModal: React.FC = () => {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. Finish product landing copy"
-            className="w-full bg-[#0A0C0B] border border-white/[0.12] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#22C55E]/60"
+            className="min-h-[44px] w-full bg-[#0A0C0B] border border-white/[0.12] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#22C55E]/60"
           />
         </div>
 
@@ -68,7 +69,7 @@ export const GlobalQuickTaskModal: React.FC = () => {
             <select
               value={slot}
               onChange={(e) => setSlot(e.target.value as TimeOfDaySlot)}
-              className="w-full bg-[#0A0C0B] border border-white/[0.12] rounded-xl px-2 py-2 text-xs text-white"
+              className="min-h-[44px] w-full bg-[#0A0C0B] border border-white/[0.12] rounded-xl px-2 py-2 text-xs text-white"
             >
               <option value="morning">Morning</option>
               <option value="afternoon">Afternoon</option>
@@ -80,7 +81,7 @@ export const GlobalQuickTaskModal: React.FC = () => {
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as TaskCategory)}
-              className="w-full bg-[#0A0C0B] border border-white/[0.12] rounded-xl px-2 py-2 text-xs text-white"
+              className="min-h-[44px] w-full bg-[#0A0C0B] border border-white/[0.12] rounded-xl px-2 py-2 text-xs text-white"
             >
               <option value="deep">Deep Work</option>
               <option value="health">Health</option>
@@ -93,7 +94,7 @@ export const GlobalQuickTaskModal: React.FC = () => {
             <select
               value={priority}
               onChange={(e) => setPriority(e.target.value as TaskPriority)}
-              className="w-full bg-[#0A0C0B] border border-white/[0.12] rounded-xl px-2 py-2 text-xs text-white"
+              className="min-h-[44px] w-full bg-[#0A0C0B] border border-white/[0.12] rounded-xl px-2 py-2 text-xs text-white"
             >
               <option value="low">Low</option>
               <option value="medium">Medium</option>
@@ -107,6 +108,6 @@ export const GlobalQuickTaskModal: React.FC = () => {
           Add Task
         </button>
       </form>
-    </Modal>
+    </InteractiveModal>
   );
 };

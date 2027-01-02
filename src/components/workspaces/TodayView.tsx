@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Activity,
@@ -22,7 +22,6 @@ import {
   Plus,
   ShieldCheck,
   Sparkles,
-  Sprout,
   Sun,
   Sunrise,
   Target,
@@ -48,8 +47,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { useLifeOS } from '../../store/LifeOSContext';
 import { calculateTripleRings } from '../../lib/analytics';
 import { parseBrainDump, parseSinglePlanInput } from '../../lib/nlp';
-import { WorkspaceRhythm } from './WorkspaceRhythm';
-import { GrowthTreeArtwork } from '../GrowthTreeArtwork';
+import { Overview } from '../../features/overview/Overview';
 import { RollingNumber } from '../RollingNumber';
 import { TactileCheckbox } from '../ui/TactileCheckbox';
 import { SpotlightCard } from '../SpotlightCard';
@@ -67,7 +65,6 @@ import type {
   HabitFrequency,
   HabitItem,
   PriorityItem,
-  SkyMode,
   TaskItem,
   TaskRecurrence,
   TimeOfDaySlot,
@@ -76,7 +73,6 @@ import type {
 const MOOD_LABELS = ['Rough', 'Low', 'Okay', 'Good', 'Great'];
 const ENERGY_LABELS = ['Empty', 'Drained', 'Steady', 'High', 'Full'];
 const DAY_FULL = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 interface SortableTop3Props {
   item: PriorityItem;
@@ -178,14 +174,11 @@ export const TodayView: React.FC = () => {
     launchFocusForTask,
     openCopilotWithPrompt,
     openArchitectTab,
-    setTodayHeaderRingsVisible,
-    setGrowthTreeOpen,
     triggerXpPopup,
   } = useLifeOS();
 
   const prefersReducedMotion = useReducedMotion();
   const rhythmStage: DailyRhythmStage = state.today.rhythmStage ?? 'command';
-  const heroCardRef = useRef<HTMLDivElement | null>(null);
   const [shutdownSweepKey, setShutdownSweepKey] = useState(0);
   const [showShutdownSweep, setShowShutdownSweep] = useState(false);
 
@@ -219,25 +212,7 @@ export const TodayView: React.FC = () => {
     return [saved[0] ?? '', saved[1] ?? '', saved[2] ?? ''];
   });
 
-  useEffect(() => {
-    if (rhythmStage !== 'command') {
-      setTodayHeaderRingsVisible(false);
-      return;
-    }
-    const el = heroCardRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setTodayHeaderRingsVisible(!entry.isIntersecting);
-      },
-      { threshold: 0.08 }
-    );
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      setTodayHeaderRingsVisible(false);
-    };
-  }, [rhythmStage, setTodayHeaderRingsVisible]);
+
 
   useEffect(() => {
     if (shutdownSweepKey === 0) return;
@@ -264,17 +239,8 @@ export const TodayView: React.FC = () => {
   const now = new Date();
   const hour = now.getHours();
   const greeting = hour < 12 ? 'Good Morning' : hour < 18 ? 'Good Afternoon' : 'Good Evening';
-  const dateBig = `${MONTHS[now.getMonth()]} ${now.getDate()}`;
-  const dateFull = now.toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
-
   const target2027 = new Date('2027-01-01T00:00:00');
   const start2026 = new Date('2026-01-01T00:00:00');
-  const diffDays = Math.max(0, Math.ceil((target2027.getTime() - now.getTime()) / 86400000));
   const pctYear = Math.min(
     100,
     Math.max(0, ((now.getTime() - start2026.getTime()) / (target2027.getTime() - start2026.getTime())) * 100)
@@ -282,7 +248,6 @@ export const TodayView: React.FC = () => {
 
   const yesterdayKey = shiftDateKey(todayKey, -1);
   const rings = useMemo(() => calculateTripleRings(state), [state]);
-  const nextTask = state.today.plan.find((p) => !p.done);
   const todayListTasks = useMemo(
     () =>
       state.tasks.filter(
@@ -317,17 +282,6 @@ export const TodayView: React.FC = () => {
   const xp = useMemo(() => calculateLifeXp(state), [state]);
   const medals = useMemo(() => computeMedals(state, xp), [state, xp]);
 
-  const rawSky = state.today.skyMode ?? 'auto';
-  const effectiveSky: Exclude<SkyMode, 'auto'> =
-    rawSky !== 'auto'
-      ? rawSky
-      : hour >= 5 && hour < 10
-        ? 'sunrise'
-        : hour >= 10 && hour < 16
-          ? 'daylight'
-          : hour >= 16 && hour < 19
-            ? 'golden'
-            : 'night';
 
   const currentTimeSlot: TimeOfDaySlot =
     hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
@@ -397,14 +351,6 @@ export const TodayView: React.FC = () => {
     setSlotInputs((prev) => ({ ...prev, [slot]: '' }));
   };
 
-  const skyBannerBg =
-    effectiveSky === 'sunrise'
-      ? 'linear-gradient(125deg, #2b1729 0%, #5e2a3c 44%, #d97757 100%)'
-      : effectiveSky === 'daylight'
-        ? 'linear-gradient(125deg, #0b2434 0%, #144a5c 48%, #2a8a7f 100%)'
-        : effectiveSky === 'golden'
-          ? 'linear-gradient(125deg, #26140c 0%, #612f12 46%, #c27820 100%)'
-          : 'linear-gradient(125deg, #070b15 0%, #10192d 50%, #152b22 100%)';
 
   const handleSortBrainDump = () => {
     if (!brainDump.trim()) {
@@ -576,60 +522,8 @@ export const TodayView: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      {/* Guided 3-Stage Daily Rhythm Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
-        <div
-          role="tablist"
-          aria-label="Daily Rhythm Stages"
-          className="inline-flex items-center bg-[#0E1110] p-1 rounded-xl border border-white/[0.08] overflow-x-auto no-scrollbar"
-        >
-          {(
-            [
-              { id: 'startup', label: 'Morning Startup', icon: Sunrise },
-              { id: 'command', label: 'Command Center', icon: Sun },
-              { id: 'shutdown', label: 'Evening Shutdown', icon: Moon },
-            ] as const
-          ).map((stage) => {
-            const Icon = stage.icon;
-            const active = rhythmStage === stage.id;
-            return (
-              <button
-                key={stage.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-                  soundEffects.playSoftClick();
-                  dispatch({ type: 'SET_RHYTHM_STAGE', stage: stage.id });
-                }}
-                className={cn(
-                  'relative px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer',
-                  active ? 'text-[#05120A] font-semibold' : 'text-zinc-400 hover:text-white'
-                )}
-              >
-                {active && (
-                  <motion.span
-                    layoutId={prefersReducedMotion ? undefined : 'today-rhythm-pill'}
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-lg bg-[#22C55E]"
-                  />
-                )}
-                <Icon className="w-3.5 h-3.5 relative z-10" />
-                <span className="relative z-10">{stage.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
-          <span>{dateFull}</span>
-          {allTop3Done && (
-            <span className="px-2 py-0.5 rounded-full bg-[#22C55E]/15 border border-[#22C55E]/35 text-[#22C55E] text-[10px] font-semibold">
-              Top 3 Complete
-            </span>
-          )}
-        </div>
-      </div>
+      {rhythmStage !== 'command' && <button className="lum-button"
+        onClick={() => dispatch({type:'SET_RHYTHM_STAGE',stage:'command'})}>Back to Overview</button>}
 
       <AnimatePresence mode="wait" initial={false}>
       {/* STAGE 1: MORNING STARTUP (30-SECOND PRIMING) */}
@@ -803,107 +697,9 @@ export const TodayView: React.FC = () => {
           transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
           className="space-y-4"
         >
-          {/* ATMOSPHERIC TIME-OF-DAY HERO BANNER */}
-          <div
-            ref={heroCardRef}
-            style={{ background: skyBannerBg }}
-            className="relative rounded-2xl border border-white/[0.14] p-5 sm:p-6 overflow-hidden shadow-[0_24px_48px_-24px_rgba(0,0,0,0.65)]"
-          >
-            {/* Atmospheric SVG/CSS Sky Decorations */}
-            <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-              {effectiveSky === 'night' && (
-                <>
-                  {[
-                    { l: '12%', t: '18%', d: '0s', s: 2 },
-                    { l: '28%', t: '40%', d: '1.1s', s: 1.5 },
-                    { l: '48%', t: '14%', d: '0.5s', s: 2.5 },
-                    { l: '66%', t: '30%', d: '1.8s', s: 2 },
-                    { l: '80%', t: '16%', d: '0.9s', s: 1.8 },
-                    { l: '91%', t: '42%', d: '2.1s', s: 2 },
-                  ].map((st, idx) => (
-                    <span
-                      key={idx}
-                      className="sky-star absolute rounded-full bg-white"
-                      style={{
-                        left: st.l,
-                        top: st.t,
-                        width: st.s,
-                        height: st.s,
-                        animationDelay: st.d,
-                      }}
-                    />
-                  ))}
-                </>
-              )}
-              {effectiveSky !== 'night' && (
-                <div
-                  className="absolute -right-14 -top-16 w-64 h-64 rounded-full blur-3xl opacity-45"
-                  style={{
-                    background:
-                      effectiveSky === 'sunrise'
-                        ? 'radial-gradient(circle, #fde68a 0%, #fb7185 60%, transparent 100%)'
-                        : effectiveSky === 'golden'
-                          ? 'radial-gradient(circle, #fef08a 0%, #f97316 60%, transparent 100%)'
-                          : 'radial-gradient(circle, #bae6fd 0%, #34d399 65%, transparent 100%)',
-                  }}
-                />
-              )}
-            </div>
-
-            <div className="relative z-10 flex flex-col gap-5">
-              {/* Top row: Greeting + 4 Lighting Mode Buttons */}
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div
-                    className="text-[11px] font-mono uppercase tracking-wider"
-                    style={{ color: 'rgba(255, 255, 255, 0.78)' }}
-                  >
-                    {dateFull} · {diffDays === 0 ? 'Welcome to 2027' : `${diffDays}d to 2027`}
-                  </div>
-                  <h1
-                    className="editorial-serif text-4xl sm:text-5xl tracking-tight mt-1 leading-none"
-                    style={{ color: '#FFFFFF' }}
-                  >
-                    {greeting}, {state.profile.name}.
-                  </h1>
-                  <p
-                    className="text-xs sm:text-sm mt-1.5 font-mono tabular-nums"
-                    style={{ color: 'rgba(255, 255, 255, 0.84)' }}
-                  >
-                    {habitsDoneToday} of {state.today.habits.length} habits complete ·{' '}
-                    {dateBig} · {nextTask ? `Next: ${nextTask.title}` : 'Open lane ahead'}
-                  </p>
-                </div>
-
-              </div>
-
-              {/* Day Progress Glowing Bar */}
-              <div className="space-y-1.5">
-                <div
-                  className="flex items-center justify-between text-xs font-mono"
-                  style={{ color: 'rgba(255, 255, 255, 0.88)' }}
-                >
-                  <span>Day Progress</span>
-                  <span className="font-bold tabular-nums">{rings.pulse}%</span>
-                </div>
-                <div className="w-full h-2.5 rounded-full bg-black/35 overflow-hidden border border-white/10">
-                  <div
-                    className="h-full rounded-full transition-[width] duration-500"
-                    style={{
-                      width: `${Math.max(4, rings.pulse)}%`,
-                      background: 'linear-gradient(90deg, var(--accent-primary), var(--accent-secondary))',
-                      boxShadow: '0 0 18px var(--accent-glow)',
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12">
-            <WorkspaceRhythm />
-          </div>
-
+          <Overview />
+          <details className="day-tools">
+            <summary>Daily tools &amp; planning</summary>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
           {/* 1. INTERACTIVE ENERGY RULER (0% - 100%) */}
           <SpotlightCard liftOnHover={false} className="p-5 lg:col-span-5 flex flex-col justify-between gap-3">
@@ -1625,35 +1421,6 @@ export const TodayView: React.FC = () => {
               </div>
             </div>
 
-            {/* Living Growth Tree Preview Card */}
-            <button
-              type="button"
-              onClick={() => setGrowthTreeOpen(true)}
-              className="bento-card p-4 lg:col-span-3 flex items-center gap-3 text-left cursor-pointer"
-            >
-              <div className="shrink-0">
-                <GrowthTreeArtwork stage={xp.stage} size={78} />
-              </div>
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-[#22C55E] inline-flex items-center gap-1">
-                  <Sprout className="w-3 h-3" />
-                  <span>Growth Tree</span>
-                </div>
-                <div className="text-lg font-bold font-mono text-white tabular-nums">
-                  Lv {xp.level} · {xp.totalXp} XP
-                </div>
-                <div className="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#22C55E]"
-                    style={{ width: `${xp.progressPct}%` }}
-                  />
-                </div>
-                <div className="text-[10px] font-mono text-zinc-400 truncate">
-                  {xp.stageLabel} · Open Heatmap
-                </div>
-              </div>
-            </button>
-
             {/* Medals Shelf */}
             <div className="bento-card p-4 lg:col-span-3 flex flex-col justify-between gap-2.5">
               <div className="flex items-center justify-between">
@@ -2118,6 +1885,7 @@ export const TodayView: React.FC = () => {
             </div>
           </div>
           </div>
+          </details>
         </motion.section>
       )}
 
