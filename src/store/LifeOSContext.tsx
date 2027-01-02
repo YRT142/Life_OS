@@ -9,7 +9,6 @@ import React, {
 } from 'react';
 import type {
   BookItem,
-  BudgetTransaction,
   CalendarBlock,
   DailyJournalEntry,
   DailyRhythmStage,
@@ -24,7 +23,6 @@ import type {
   PlanItem,
   ProfileTargets,
   QuarterMilestone,
-  SavingsJar,
   SkillItem,
   SkyMode,
   TaskCategory,
@@ -49,6 +47,7 @@ import {
   type LifeOSBlueprintV1,
 } from '../types/blueprint';
 import { getCleanState, getSampleState } from '../lib/defaults';
+import { changeBudget, emptyLedger, type MoneyAction } from '../features/money/ledger';
 import { normalizeToV2 } from '../lib/migration';
 import {
   calculateTaskXpEstimate,
@@ -209,13 +208,7 @@ export type LifeOSAction =
   | { type: 'ADD_BOOK'; book: BookItem }
   | { type: 'UPDATE_BOOK'; id: string; patch: Partial<BookItem> }
   | { type: 'DELETE_BOOK'; id: string }
-  | { type: 'SET_BUDGET_CURRENCY'; currency: 'INR' | 'USD' }
-  | { type: 'SET_MONTHLY_INCOME'; amount: number }
-  | { type: 'ADD_TRANSACTION'; tx: BudgetTransaction }
-  | { type: 'DELETE_TRANSACTION'; id: string }
-  | { type: 'ADD_JAR'; jar: SavingsJar }
-  | { type: 'UPDATE_JAR_BALANCE'; id: string; delta: number }
-  | { type: 'DELETE_JAR'; id: string }
+  | MoneyAction
   | { type: 'ADD_WORKOUT'; session: WorkoutSession }
   | { type: 'DELETE_WORKOUT'; id: string }
   | { type: 'ADD_MEAL'; meal: MealLogEntry }
@@ -1834,22 +1827,21 @@ export function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
         bookshelf: [action.book, ...(state.bookshelf ?? [])],
       });
 
-    case 'UPDATE_BOOK':
-      return touch({
-        ...state,
-        bookshelf: (state.bookshelf ?? []).map((b) => {
-          if (b.id !== action.id) return b;
-          const next = { ...b, ...action.patch };
-          if (next.currentPage >= next.totalPages && next.totalPages > 0) {
-            next.currentPage = next.totalPages;
-            next.status = 'finished';
-            next.finishedAt = next.finishedAt ?? todayKey;
-          } else if (action.patch.currentPage !== undefined && next.currentPage > 0 && next.status === 'queued') {
-            next.status = 'reading';
-          }
-          return next;
-        }),
-      });
+    case 'UPDATE_BOOK': {
+      const book = state.bookshelf?.find(b => b.id === action.id);
+      if (!book) return state;
+      const next = { ...book, ...action.patch, id: book.id };
+      if (action.patch.currentPage !== undefined || action.patch.totalPages !== undefined) {
+        if (!Number.isSafeInteger(next.currentPage) || !Number.isSafeInteger(next.totalPages) ||
+            next.totalPages < 1) return state;
+        next.currentPage = Math.max(0, Math.min(next.currentPage, next.totalPages));
+        const finished = next.currentPage === next.totalPages;
+        next.status = finished ? 'finished' : 'reading';
+        if (finished) next.finishedAt = book.finishedAt ?? todayKey;
+        else delete next.finishedAt;
+      }
+      return touch({ ...state, bookshelf: state.bookshelf!.map(b => b === book ? next : b) });
+    }
 
     case 'DELETE_BOOK':
       return touch({
@@ -1857,50 +1849,16 @@ export function reducer(state: LifeOSState, action: LifeOSAction): LifeOSState {
         bookshelf: (state.bookshelf ?? []).filter((b) => b.id !== action.id),
       });
 
-    case 'SET_BUDGET_CURRENCY': {
-      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 0, transactions: [], jars: [] };
-      return touch({ ...state, budget: { ...cur, currency: action.currency } });
-    }
-
-    case 'SET_MONTHLY_INCOME': {
-      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 0, transactions: [], jars: [] };
-      return touch({ ...state, budget: { ...cur, monthlyIncome: Math.max(0, action.amount) } });
-    }
-
-    case 'ADD_TRANSACTION': {
-      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 0, transactions: [], jars: [] };
-      return touch({ ...state, budget: { ...cur, transactions: [action.tx, ...cur.transactions] } });
-    }
-
-    case 'DELETE_TRANSACTION': {
-      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 0, transactions: [], jars: [] };
-      return touch({
-        ...state,
-        budget: { ...cur, transactions: cur.transactions.filter((t) => t.id !== action.id) },
-      });
-    }
-
-    case 'ADD_JAR': {
-      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 0, transactions: [], jars: [] };
-      return touch({ ...state, budget: { ...cur, jars: [...cur.jars, action.jar] } });
-    }
-
-    case 'UPDATE_JAR_BALANCE': {
-      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 0, transactions: [], jars: [] };
-      return touch({
-        ...state,
-        budget: {
-          ...cur,
-          jars: cur.jars.map((j) =>
-            j.id === action.id ? { ...j, saved: Math.max(0, j.saved + action.delta) } : j
-          ),
-        },
-      });
-    }
-
+    case 'SET_BUDGET_CURRENCY':
+    case 'SET_MONTHLY_INCOME':
+    case 'SET_MONTHLY_CAP':
+    case 'ADD_TRANSACTION':
+    case 'DELETE_TRANSACTION':
+    case 'ADD_JAR':
+    case 'UPDATE_JAR_BALANCE':
     case 'DELETE_JAR': {
-      const cur = state.budget ?? { currency: 'INR', monthlyIncome: 0, transactions: [], jars: [] };
-      return touch({ ...state, budget: { ...cur, jars: cur.jars.filter((j) => j.id !== action.id) } });
+      const budget = changeBudget(state.budget ?? emptyLedger(), action);
+      return budget === state.budget ? state : touch({ ...state, budget });
     }
 
     case 'LOCK_BODY_SEX':

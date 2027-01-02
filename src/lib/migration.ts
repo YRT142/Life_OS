@@ -703,8 +703,8 @@ export function hasMeaningfulLocalData(state: LifeOSState): boolean {
     state.today.top3.some((t) => t.text.trim().length > 0) ||
     Object.keys(state.maps.nodes).length > 1 ||
     !!state.bookshelf?.length ||
-    !!state.budget?.transactions.length ||
-    !!state.budget?.jars.length ||
+    [state.budget, state.budget?.alternate].some(ledger => ledger &&
+      (ledger.transactions.length || ledger.jars.length || Object.keys(ledger.monthlyCaps ?? {}).length)) ||
     !!state.health?.meals.length ||
     !!state.health?.workouts.length ||
     !!state.journalMoments?.moments.length ||

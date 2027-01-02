@@ -81,6 +81,48 @@ class SoundEngine {
     }
   }
 
+  public playCoins(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      // Short, inharmonic impacts follow the falling coin and its bounce.
+      for (const [delay, pitch, level] of [[.32, 1870, .044], [.41, 2320, .026], [.49, 1920, .014]]) {
+        const at = ctx.currentTime + delay;
+        for (const ratio of [1, 1.67, 2.13]) {
+          const osc = ctx.createOscillator(), gain = ctx.createGain();
+          osc.frequency.value = pitch * ratio;
+          gain.gain.setValueAtTime(level / ratio, at);
+          gain.gain.exponentialRampToValueAtTime(.0001, at + .23 / ratio);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(at);
+          osc.stop(at + .24);
+        }
+      }
+    } catch { /* Optional feedback */ }
+  }
+
+  public playPaper(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      const at = ctx.currentTime;
+      const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * .45), ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+      source.buffer = buffer;
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(850, at);
+      filter.frequency.exponentialRampToValueAtTime(3500, at + .18);
+      filter.frequency.exponentialRampToValueAtTime(1100, at + .4);
+      for (const [time, volume] of [[0,.0001],[.07,.032],[.21,.012],[.29,.047],[.43,.0001]]) {
+        gain.gain.linearRampToValueAtTime(volume, at + time);
+      }
+      source.connect(filter).connect(gain).connect(ctx.destination);
+      source.start(at);
+    } catch { /* Optional feedback */ }
+  }
+
   /** Soft filtered stream + rising aqua droplet harmonics timed with pouring water jug. */
   public playWaterPour(): void {
     this.vibrate(14);

@@ -294,7 +294,8 @@ export function computeMedals(state: LifeOSState, xp: XpBreakdown): MedalItem[] 
   const finishedBooks = (state.bookshelf ?? []).filter(
     (b) => b.status === 'finished' || b.currentPage >= b.totalPages
   ).length;
-  const jarFull = (state.budget?.jars ?? []).some((j) => j.target > 0 && j.saved >= j.target);
+  const jarFull = [state.budget, state.budget?.alternate].some(ledger =>
+    ledger?.jars.some(j => j.target > 0 && j.saved >= j.target));
 
   return [
     {

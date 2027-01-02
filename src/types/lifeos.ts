@@ -35,6 +35,7 @@ export interface BookItem {
   status: 'reading' | 'finished' | 'queued';
   quote: string;
   notes: string;
+  chapterNotes?: string;
   finishedAt?: string;
 }
 
@@ -58,11 +59,17 @@ export interface SavingsJar {
   icon: 'shield' | 'laptop' | 'plane' | 'sparkles' | 'target';
 }
 
-export interface BudgetState {
+export interface BudgetLedger {
   currency: 'INR' | 'USD';
   monthlyIncome: number;
+  monthlyCaps?: Record<string, number>;
   transactions: BudgetTransaction[];
   jars: SavingsJar[];
+}
+
+export interface BudgetState extends BudgetLedger {
+  selectedCurrency?: BudgetLedger['currency'];
+  alternate?: BudgetLedger;
 }
 
 export type WorkoutType = 'Gym' | 'Walk' | 'Run' | 'Stretch';

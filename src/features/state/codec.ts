@@ -20,12 +20,17 @@ export function preserveFields<T>(raw: unknown, normalized: T): T {
 export function readable(raw: Record<string, unknown>) {
   if (record(raw.meta) && Number(raw.meta.schemaVersion) > 2) return false;
   if (raw.luminous !== undefined && (!record(raw.luminous) || raw.luminous.version !== 1)) return false;
+  const alternate = record(raw.budget) ? raw.budget.alternate : undefined;
+  if (alternate !== undefined && (!record(alternate) || !Array.isArray(alternate.jars) ||
+      !Array.isArray(alternate.transactions) || !record(raw.budget) ||
+      alternate.currency !== (raw.budget.currency === 'USD' ? 'INR' : 'USD'))) return false;
   const collections: [unknown, string[]][] = [
     [raw, ['tasks','bookshelf','skills','projects','taskCompletionHistory']],
     [raw.today, ['habits','plan','waterHistory','journal','top3','focusHistory','supplements']],
     [raw.week, ['blocks']],
     [raw.health, ['workouts','meals']],
     [raw.budget, ['transactions','jars']],
+    [alternate, ['transactions','jars']],
     [raw.journalMoments, ['moments']],
   ];
   return collections.every(([parent, keys]) => parent === undefined ||

@@ -105,7 +105,7 @@ export function Overview(){
   }
   const modules=[
     ['health','Health OS',Activity,(state.health?.workouts.length??0)+' workouts'],
-    ['budget','Budget & Jars',Wallet,(state.budget?.jars.length??0)+' jars'],
+    ['budget','Budget & Jars',Wallet,((state.budget?.jars.length??0)+(state.budget?.alternate?.jars.length??0))+' jars'],
     ['bookshelf','Bookshelf',BookOpen,(state.bookshelf?.length??0)+' books'],
     ['journal','Journal & Moments',NotebookPen,(state.journalMoments?.moments.length??0)+' moments'],
   ] as const;

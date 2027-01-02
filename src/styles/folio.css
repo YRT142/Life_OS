@@ -1,0 +1,70 @@
+.folio {
+  --line:color-mix(in srgb,var(--action) 16%,transparent);
+  --veil:color-mix(in srgb,var(--action) 8%,transparent);
+  --paper:color-mix(in srgb,var(--surface) 68%,#1b182d);
+  --accent:color-mix(in srgb,var(--action) 78%,#ddd0ff);
+  --quiet:#c1c4d5;
+  --text:#faf8ff;
+  --on:#161326;
+  color:var(--text);font:500 13px/1.45 var(--body-font);font-variant-numeric:tabular-nums;
+  display:grid;gap:16px;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;
+}
+.lum[data-palette=dawn] .folio {
+  --paper:#382b3c;--accent:#ffd3a6;--veil:#ffcfbe13;--line:#ffcfbe33;
+}
+.folio .lum-card {min-width:0;padding:clamp(16px,2vw,24px);background:var(--paper);border-color:var(--line);border-radius:22px}
+main .folio {padding-bottom:calc(54px + env(safe-area-inset-bottom))}
+.folio .lum-card:focus-within:not(:has(:focus-visible)) {outline:none}
+.folio h1,.folio h2,.folio h3 {color:inherit;letter-spacing:-.025em;line-height:1.15}
+.folio h1 {font:400 clamp(29px,3vw,40px)/1.14 var(--display-font)}
+.folio h2 {font:400 23px/1.2 var(--display-font)}
+.folio h3 {font-size:16px;font-weight:650}
+.folio small {color:var(--quiet);font:500 12px/1.5 var(--body-font)}
+.folio :is(button,select,input) {
+  font:600 13px/1.25 var(--body-font);color:inherit;background:var(--veil);border:1px solid var(--line);
+  border-radius:12px;min-height:42px;min-width:0;padding:0 13px;
+}
+.folio button {display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;transition:transform .17s,opacity .17s}
+.folio button:has(>svg:only-child):not(.solid) {min-width:42px}
+.folio :is(button,select):disabled {opacity:.44;cursor:default}
+.folio button:not(:disabled):active {transform:scale(.97)}
+.folio button.solid {background:var(--accent);color:var(--on);box-shadow:0 3px 18px var(--line)}
+.folio button.plain {min-width:42px;background:transparent;border:none;padding:0;color:var(--quiet)}
+.folio .lucide {width:17px;height:17px;flex:none}
+.folio select {cursor:pointer;color-scheme:dark}
+.folio option {background:var(--paper);color:var(--text)}
+.folio-head,.folio-row,.folio-between {display:flex;gap:8px;align-items:center}
+.folio-head,.folio-between {justify-content:space-between}
+.folio-head {flex-wrap:wrap;gap:14px}
+.folio-meter {height:7px;border-radius:9px;background:#06081066}
+.folio-meter i {display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--accent),#ffedc2);
+  box-shadow:0 0 14px var(--line);transform-origin:left;transition:transform .65s cubic-bezier(.2,.8,.2,1)}
+.entry-form {color:var(--ink);padding:8px 2px 2px;--line:var(--edge)}
+.entry-form label {display:grid;gap:6px}
+.entry-form :is(input,select) {width:100%;min-height:46px;background:var(--base);color:var(--ink);font-size:16px;font-weight:450;color-scheme:inherit}
+.entry-form option {background:var(--base);color:var(--ink)}
+.entry-form [role=alert] {color:var(--danger)}
+.folio-colors {display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.folio-colors label {display:grid;place-items:center;width:44px;height:44px;cursor:pointer}
+.folio-colors input {appearance:none;width:30px;min-height:30px;cursor:pointer;border-radius:50%}
+.folio-colors input:checked {box-shadow:0 0 0 3px var(--base),0 0 0 5px var(--action)}
+@media(hover:hover) and (pointer:fine){
+  .folio button:enabled:hover {border-color:var(--accent);transform:translateY(-2px)}
+  .folio .plain:enabled:hover {color:var(--text)}
+}
+@media(pointer:coarse){
+  .folio :is(button,select) {min-height:44px;min-width:44px}
+  .folio button:has(>svg:only-child):not(.solid) {min-width:44px}
+}
+@media(max-width:640px){
+  .app-shell-surface:has(main .folio) [aria-label="Open Quick Capture"] {width:44px;padding:0;justify-content:center}
+  .app-shell-surface:has(main .folio) [aria-label="Open Quick Capture"] span {display:none}
+  .folio {gap:12px}
+  .folio h2 {font-size:21px}
+  .folio :is(button,select) {padding:0 9px;font-size:12px}
+  .folio-head>.folio-row {width:100%}
+  .folio h1 {margin-right:auto}
+}
+@media(prefers-reduced-motion:reduce){
+  .folio *,.folio *::before,.folio *::after {transition:none!important;animation:none!important}
+}
